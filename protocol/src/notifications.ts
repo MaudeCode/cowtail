@@ -9,6 +9,25 @@ import {
   timeZoneSchema,
 } from "./shared.ts";
 
+export const serviceNotificationPreferenceSchema = sourceInfoSchema.extend({
+  notificationsEnabled: z.boolean(),
+  allowUrgentWhileMuted: z.boolean(),
+  mode: z.enum(["all", "urgent_only", "muted"]),
+});
+export const servicePreferencesPageSchema = z.object({
+  ok: z.literal(true),
+  services: z.array(serviceNotificationPreferenceSchema),
+  nextCursor: nonEmptyStringSchema.optional(),
+});
+export const servicePreferenceResponseSchema = z.object({
+  ok: z.literal(true),
+  service: serviceNotificationPreferenceSchema,
+});
+export const servicePreferenceUpdateSchema = z.strictObject({
+  field: z.enum(["notificationsEnabled", "allowUrgentWhileMuted"]),
+  enabled: z.boolean(),
+});
+
 const clockTimeSchema = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Expected HH:MM");
 
 // Quiet hours hold back `today` pushes; a window whose end comes before its start runs past
@@ -108,6 +127,7 @@ export const roundupTestResultSchema = z.object({
   results: z.array(jsonObjectSchema),
 });
 
+export type ServiceNotificationPreference = z.infer<typeof serviceNotificationPreferenceSchema>;
 export type QuietHours = z.infer<typeof quietHoursSchema>;
 export type UrgencyOverrides = z.infer<typeof urgencyOverridesSchema>;
 export type ItemNotificationCategory = z.infer<typeof itemNotificationCategorySchema>;

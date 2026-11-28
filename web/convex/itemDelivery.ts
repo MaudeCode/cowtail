@@ -18,7 +18,7 @@ import type { ApnsDelivery, ApsExtras } from "./apns";
 import { appendItemEvent, ownerBadgeCount, type ItemDeliveryReason } from "./items";
 import { itemIsLive, itemKindTakesAck } from "./itemModel";
 import { coveringWindow } from "./maintenance";
-import { effectivePreferences, preferencesRow } from "./notificationPreferences";
+import { effectivePreferences, preferencesRow, senderMutes } from "./notificationPreferences";
 import { cowtailOwnerUserId } from "./owner";
 import { sendPushToUser } from "./pushDelivery";
 import { sourceInfo } from "./sources";
@@ -294,8 +294,23 @@ export const planDelivery = internalMutation({
     const userId = cowtailOwnerUserId();
     if (!userId) return await skip("no_owner");
     if (item.state !== "open") return await skip("not_open");
-    // The owner asked to be reminded at this time: one push now, at least as loud as `today`.
-    // The owner asked to be reminded at this time; the snooze took it out of its batch.
+    // Producer remindAt and owner snoozes both wake as reminders. Only a snooze has a
+    // recorded owner action, including snoozes scheduled by older versions.
+    const latestAction =
+      reason === "reminder"
+        ? await ctx.db
+            .query("itemEvents")
+            .withIndex("by_item_type_at", (q) => q.eq("itemId", itemId).eq("type", "action_taken"))
+            .order("desc")
+            .first()
+        : null;
+    if (latestAction?.payload.type !== "snooze") {
+      const held = await heldForMaintenance(ctx, item, now);
+      if (held) return await skip("maintenance", held);
+      if (await senderMutes(ctx, userId, item.source, item.urgency))
+        return await skip("source_muted");
+    }
+    // A requested reminder pushes once, at least as loud as today.
     if (reason === "reminder") {
       const urgency = item.urgency === "now" ? "now" : "today";
       return {
@@ -304,9 +319,6 @@ export const planDelivery = internalMutation({
         itemIds: [itemId],
       };
     }
-    // A reminder the owner set pushes even during maintenance; every other covered push waits.
-    const held = await heldForMaintenance(ctx, item, now);
-    if (held) return await skip("maintenance", held);
     if (item.urgency === "whenever") return await skip("whenever");
     if (reason === "resend" && item.urgency !== "now") return await skip("not_now");
     if (
@@ -369,23 +381,35 @@ export const planBatch = internalMutation({
     const decided = { trigger: "batch", batchId: String(batchId) };
     // An item a maintenance window started since covers leaves the batch silently.
     const items: Doc<"items">[] = [];
+    const removed = new Set<Id<"items">>();
+    const muteBySource = new Map<string, boolean>();
     for (const item of await Promise.all(batch.itemIds.map((id) => ctx.db.get(id)))) {
       if (!item) continue;
       const held = item.state === "open" && (await heldForMaintenance(ctx, item, now));
-      if (!held) {
+      if (
+        !held &&
+        item.state === "open" &&
+        item.urgency === "today" &&
+        !muteBySource.has(item.source)
+      ) {
+        muteBySource.set(item.source, await senderMutes(ctx, userId, item.source, "today"));
+      }
+      const muted =
+        item.state === "open" && item.urgency === "today" && muteBySource.get(item.source);
+      if (!held && !muted) {
         items.push(item);
         continue;
       }
-      await ctx.db.patch(batchId, {
-        itemIds: (await ctx.db.get(batchId))!.itemIds.filter((id) => id !== item._id),
-      });
+      removed.add(item._id);
       await recordDecision(ctx, item._id, now, {
         ...decided,
         decision: "skipped",
-        why: "maintenance",
+        why: held ? "maintenance" : "source_muted",
         ...held,
       });
     }
+    if (removed.size)
+      await ctx.db.patch(batchId, { itemIds: batch.itemIds.filter((id) => !removed.has(id)) });
     // An item raised to `now` was pushed on its own.
     const due = items.filter((item) => item.state === "open" && item.urgency === "today");
 

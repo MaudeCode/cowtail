@@ -33,6 +33,7 @@ export const pushUnregisterResponseSchema = z.object({
 
 export const pushSendRequestSchema = z.object({
   source: sourceSlugSchema.optional(),
+  priority: z.enum(["normal", "urgent"]).optional(),
   idempotencyKey: nonEmptyStringSchema.max(500).optional(),
   userId: nonEmptyStringSchema,
   title: nonEmptyStringSchema,

@@ -63,6 +63,16 @@ internal protocol APIProtocol: Sendable {
     /// - Remark: HTTP `PUT /me/notification-preferences`.
     /// - Remark: Generated from `#/paths//me/notification-preferences/put(updateNotificationPreferences)`.
     func updateNotificationPreferences(_ input: Operations.UpdateNotificationPreferences.Input) async throws -> Operations.UpdateNotificationPreferences.Output
+    /// List registered senders and their notification modes
+    ///
+    /// - Remark: HTTP `GET /me/notification-preferences/services`.
+    /// - Remark: Generated from `#/paths//me/notification-preferences/services/get(getServiceNotificationPreferences)`.
+    func getServiceNotificationPreferences(_ input: Operations.GetServiceNotificationPreferences.Input) async throws -> Operations.GetServiceNotificationPreferences.Output
+    /// Set one notification switch for a registered sender
+    ///
+    /// - Remark: HTTP `PUT /me/notification-preferences/services/{source}`.
+    /// - Remark: Generated from `#/paths//me/notification-preferences/services/{source}/put(setServiceNotificationPreference)`.
+    func setServiceNotificationPreference(_ input: Operations.SetServiceNotificationPreference.Input) async throws -> Operations.SetServiceNotificationPreference.Output
     /// Apply an owner disposition or retry an alert investigation
     ///
     /// - Remark: HTTP `POST /me/alerts/{id}/actions`.
@@ -310,6 +320,34 @@ extension APIProtocol {
         body: Operations.UpdateNotificationPreferences.Input.Body
     ) async throws -> Operations.UpdateNotificationPreferences.Output {
         try await updateNotificationPreferences(Operations.UpdateNotificationPreferences.Input(
+            headers: headers,
+            body: body
+        ))
+    }
+    /// List registered senders and their notification modes
+    ///
+    /// - Remark: HTTP `GET /me/notification-preferences/services`.
+    /// - Remark: Generated from `#/paths//me/notification-preferences/services/get(getServiceNotificationPreferences)`.
+    internal func getServiceNotificationPreferences(
+        query: Operations.GetServiceNotificationPreferences.Input.Query = .init(),
+        headers: Operations.GetServiceNotificationPreferences.Input.Headers = .init()
+    ) async throws -> Operations.GetServiceNotificationPreferences.Output {
+        try await getServiceNotificationPreferences(Operations.GetServiceNotificationPreferences.Input(
+            query: query,
+            headers: headers
+        ))
+    }
+    /// Set one notification switch for a registered sender
+    ///
+    /// - Remark: HTTP `PUT /me/notification-preferences/services/{source}`.
+    /// - Remark: Generated from `#/paths//me/notification-preferences/services/{source}/put(setServiceNotificationPreference)`.
+    internal func setServiceNotificationPreference(
+        path: Operations.SetServiceNotificationPreference.Input.Path,
+        headers: Operations.SetServiceNotificationPreference.Input.Headers = .init(),
+        body: Operations.SetServiceNotificationPreference.Input.Body
+    ) async throws -> Operations.SetServiceNotificationPreference.Output {
+        try await setServiceNotificationPreference(Operations.SetServiceNotificationPreference.Input(
+            path: path,
             headers: headers,
             body: body
         ))

@@ -134,6 +134,7 @@ export default defineSchema({
     payload: v.record(v.string(), v.any()),
   })
     .index("by_item_at", ["itemId", "at"])
+    .index("by_item_type_at", ["itemId", "type", "at"])
     .index("by_incident_at", ["incidentId", "at"]),
 
   // Planned work: alerts it covers are silenced in Alertmanager, and items it covers do not
@@ -351,6 +352,8 @@ export default defineSchema({
     body: v.string(),
     dataJson: v.optional(v.string()),
     idempotencyKey: v.optional(v.string()),
+    effectiveUrgency: v.optional(itemUrgencyValidator),
+    suppressedReason: v.optional(v.union(v.literal("source_muted"), v.literal("whenever"))),
     deliveryResultJson: v.optional(v.string()),
     finishedAt: v.optional(v.number()),
   })
@@ -375,6 +378,13 @@ export default defineSchema({
     .index("by_deviceToken", ["deviceToken"])
     .index("by_enabled", ["enabled"])
     .index("by_userId_enabled", ["userId", "enabled"]),
+
+  serviceNotificationPreferences: defineTable({
+    userId: v.string(),
+    source: v.string(),
+    notificationsEnabled: v.boolean(),
+    allowUrgentWhileMuted: v.boolean(),
+  }).index("by_user_source", ["userId", "source"]),
 
   userNotificationPreferences: defineTable({
     userId: v.string(),
