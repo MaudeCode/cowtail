@@ -107,3 +107,13 @@ body {
 .data-table th:last-child {
   padding-right: 0;
 }
+
+.mail-field {
+  width: 100%;
+  min-width: 0;
+  padding: 0.45rem 0.6rem;
+  border: 1px solid var(--color-line);
+  border-radius: 0.4rem;
+  background: var(--color-bg);
+  color: var(--color-txt);
+}

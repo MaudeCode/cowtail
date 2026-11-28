@@ -9,11 +9,14 @@ import {
   timeZoneSchema,
 } from "./shared.ts";
 
-export const serviceNotificationPreferenceSchema = sourceInfoSchema.extend({
-  notificationsEnabled: z.boolean(),
-  allowUrgentWhileMuted: z.boolean(),
-  mode: z.enum(["all", "urgent_only", "muted"]),
-});
+export const serviceNotificationPreferenceSchema = sourceInfoSchema
+  .extend({
+    revision: z.number().int().nonnegative().optional(),
+    notificationsEnabled: z.boolean(),
+    allowUrgentWhileMuted: z.boolean(),
+    mode: z.enum(["all", "urgent_only", "muted"]),
+  })
+  .meta({ id: "ServiceNotificationPreference" });
 export const servicePreferencesPageSchema = z.object({
   ok: z.literal(true),
   services: z.array(serviceNotificationPreferenceSchema),
@@ -26,6 +29,7 @@ export const servicePreferenceResponseSchema = z.object({
 export const servicePreferenceUpdateSchema = z.strictObject({
   field: z.enum(["notificationsEnabled", "allowUrgentWhileMuted"]),
   enabled: z.boolean(),
+  expectedRevision: z.number().int().nonnegative().optional(),
 });
 
 const clockTimeSchema = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Expected HH:MM");

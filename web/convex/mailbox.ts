@@ -183,6 +183,10 @@ async function row(ctx: QueryCtx, message: Doc<"mailboxMessages">) {
   };
 }
 
+function matchesText(m: Doc<"mailboxMessages">, needle?: string) {
+  return !needle || [m.title, m.body, m.source].some((s) => s.toLowerCase().includes(needle));
+}
+
 export const list = internalQuery({
   args: mailboxPageArgs,
   returns: v.object({
@@ -209,9 +213,7 @@ export const list = internalQuery({
           : messages.withIndex("by_recipient_received", (i) => i.eq("userId", userId));
     const page = await query.order("desc").paginate({ numItems: limit, cursor: cursor ?? null });
     const needle = q?.trim().toLowerCase();
-    const kept = page.page.filter(
-      (m) => !needle || [m.title, m.body, m.source].some((s) => s.toLowerCase().includes(needle)),
-    );
+    const kept = page.page.filter((m) => matchesText(m, needle));
     const account = await accountFor(ctx, userId);
     return {
       messages: await Promise.all(kept.map((m) => row(ctx, m))),
@@ -273,16 +275,31 @@ export const batch = internalQuery({
     v.null(),
     v.object({ messages: mailboxRows, nextOffset: v.optional(v.number()) }),
   ),
-  args: { userId: v.string(), id: v.string(), offset: v.number(), limit: v.number() },
-  handler: async (ctx, { userId, id, offset, limit }) => {
+  args: {
+    userId: v.string(),
+    id: v.string(),
+    offset: v.number(),
+    limit: v.number(),
+    source: v.optional(v.string()),
+    q: v.optional(v.string()),
+    unread: v.optional(v.boolean()),
+  },
+  handler: async (ctx, { userId, id, offset, limit, source, q, unread }) => {
     const key = ctx.db.normalizeId("itemPushBatches", id);
     const b = key && (await ctx.db.get(key));
     if (!b || b.recipient !== userId || !b.sentMailboxIds) return null;
+    const needle = q?.trim().toLowerCase();
     const slice = b.sentMailboxIds.slice(offset, offset + limit);
     const messages = [];
     for (const mid of slice) {
       const m = await ctx.db.get(mid);
-      if (m?.userId === userId) messages.push(await row(ctx, m));
+      if (
+        m?.userId === userId &&
+        (!source || m.source === source) &&
+        (unread === undefined || (m.read === false) === unread) &&
+        matchesText(m, needle)
+      )
+        messages.push(await row(ctx, m));
     }
     return {
       messages,

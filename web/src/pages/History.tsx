@@ -6,11 +6,11 @@ import {
   type ItemStatsResponse,
 } from "@maudecode/cowtail-protocol";
 import { keepPreviousData, useInfiniteQuery, useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import ListFilter from "../components/ui/ListFilter";
 import { useSearchParams } from "react-router-dom";
 
 import ItemTable from "../components/items/ItemTable";
-import { Badge, Empty, Icon, IconButton, KeyValue, QueryError, Section } from "../components/ui";
+import { Empty, IconButton, KeyValue, QueryError, Section } from "../components/ui";
 import { parseLocalDate, parseLocalDateEnd } from "../lib/dates";
 import { formatDuration, formatPercent, formatShortDate } from "../lib/format";
 import { outcomeColor } from "../lib/itemPresentation";
@@ -127,11 +127,7 @@ function FilterPopup({
   const sources = useQuery(sourcesQuery);
   const value = (key: FilterKey) => params.get(key) ?? "";
   return (
-    <dialog
-      open
-      aria-label="Filter"
-      className="absolute top-full left-0 z-10 m-0 mt-1.5 grid w-[270px] max-w-[calc(100vw-32px)] gap-2 rounded-[10px] border border-gray-200 bg-surface-2 p-3 shadow-[0_14px_34px_#000c]"
-    >
+    <>
       <input
         type="search"
         aria-label="Search"
@@ -168,13 +164,12 @@ function FilterPopup({
         <DateField label="From" value={value("from")} onChange={(v) => set("from", v)} />
         <DateField label="To" value={value("to")} onChange={(v) => set("to", v)} />
       </div>
-    </dialog>
+    </>
   );
 }
 
 export default function History() {
   const [params, setParams] = useSearchParams();
-  const [open, setOpen] = useState(false);
 
   const set = (key: FilterKey, value: string) =>
     setParams(
@@ -240,30 +235,16 @@ export default function History() {
       </div>
       {stats.error && <QueryError error={stats.error} />}
 
-      <div className="relative mt-[18px] flex flex-wrap items-center gap-1.5">
-        <IconButton
-          icon="filter"
-          label="Filter"
-          tone={active.length > 0 ? "yes" : "plain"}
-          aria-expanded={open}
-          aria-haspopup="dialog"
-          onClick={() => setOpen(!open)}
-        />
-        {active.map(([key, value]) => (
-          <Badge key={key}>
-            {chipText(key, value)}
-            <button
-              type="button"
-              title={`Remove ${key} filter`}
-              aria-label={`Remove ${key} filter`}
-              onClick={() => set(key, key === "range" ? "all" : "")}
-              className="cursor-pointer"
-            >
-              <Icon name="x" className="size-2.5" />
-            </button>
-          </Badge>
-        ))}
-        {open && <FilterPopup params={params} set={set} />}
+      <div className="mt-[18px]">
+        <ListFilter
+          chips={active.map(([key, value]) => ({
+            key,
+            text: chipText(key, value),
+            remove: () => set(key, key === "range" ? "all" : ""),
+          }))}
+        >
+          <FilterPopup params={params} set={set} />
+        </ListFilter>
       </div>
 
       {items.error && <QueryError error={items.error} />}

@@ -34,10 +34,14 @@ function senderPreferences(ctx: QueryCtx, userId: string, source: string) {
     .unique();
 }
 
-function senderRow(source: Doc<"sources">, stored: typeof defaults | null) {
+function senderRow(
+  source: Doc<"sources">,
+  stored: (typeof defaults & { revision?: number }) | null,
+) {
   const { notificationsEnabled, allowUrgentWhileMuted } = stored ?? defaults;
   return {
     ...registeredSourceInfo(source),
+    revision: stored?.revision ?? 0,
     notificationsEnabled,
     allowUrgentWhileMuted,
     mode: senderMode({ notificationsEnabled, allowUrgentWhileMuted }),
@@ -55,6 +59,7 @@ export async function senderMutes(
 }
 
 const senderRowValidator = v.object({
+  revision: v.number(),
   ...sourceInfoValidator.fields,
   notificationsEnabled: v.boolean(),
   allowUrgentWhileMuted: v.boolean(),
@@ -62,9 +67,14 @@ const senderRowValidator = v.object({
 });
 
 export const listServices = internalQuery({
-  args: { userId: v.string(), cursor: v.optional(v.string()) },
+  args: {
+    userId: v.string(),
+    cursor: v.optional(v.string()),
+    q: v.optional(v.string()),
+    mode: v.optional(v.string()),
+  },
   returns: v.object({ services: v.array(senderRowValidator), nextCursor: v.optional(v.string()) }),
-  handler: async (ctx, { userId, cursor }) => {
+  handler: async (ctx, { userId, cursor, q, mode }) => {
     const page = await ctx.db
       .query("sources")
       .withIndex("by_slug")
@@ -72,7 +82,15 @@ export const listServices = internalQuery({
     const services = await Promise.all(
       page.page.map(async (s) => senderRow(s, await senderPreferences(ctx, userId, s.slug))),
     );
-    return { services, nextCursor: page.isDone ? undefined : page.continueCursor };
+    return {
+      services: services.filter(
+        (s) =>
+          (!mode || s.mode === mode) &&
+          (!q ||
+            [s.slug, s.displayName].some((name) => name.toLowerCase().includes(q.toLowerCase()))),
+      ),
+      nextCursor: page.isDone ? undefined : page.continueCursor,
+    };
   },
 });
 
@@ -82,24 +100,24 @@ export const updateService = internalMutation({
     source: v.string(),
     field: v.union(v.literal("notificationsEnabled"), v.literal("allowUrgentWhileMuted")),
     enabled: v.boolean(),
+    expectedRevision: v.optional(v.number()),
   },
-  returns: v.union(v.null(), senderRowValidator),
-  handler: async (ctx, { userId, source, field, enabled }) => {
+  returns: v.union(v.null(), v.literal("conflict"), senderRowValidator),
+  handler: async (ctx, { userId, source, field, enabled, expectedRevision }) => {
     const registered = await sourceBySlug(ctx, source);
     if (!registered) return null;
     const row = await senderPreferences(ctx, userId, source);
+    const revision = row?.revision ?? 0;
+    if (expectedRevision !== undefined && expectedRevision !== revision) return "conflict" as const;
+    if ((row ?? defaults)[field] === enabled) return senderRow(registered, row);
     const next = {
       notificationsEnabled: row?.notificationsEnabled ?? true,
       allowUrgentWhileMuted: row?.allowUrgentWhileMuted ?? true,
       [field]: enabled,
+      revision: revision + 1,
     };
-    if (next.notificationsEnabled && next.allowUrgentWhileMuted) {
-      if (row) await ctx.db.delete(row._id);
-    } else if (row) {
-      if (row[field] !== enabled) await ctx.db.patch(row._id, { [field]: enabled });
-    } else {
-      await ctx.db.insert("serviceNotificationPreferences", { userId, source, ...next });
-    }
+    if (row) await ctx.db.patch(row._id, { [field]: enabled, revision: next.revision });
+    else await ctx.db.insert("serviceNotificationPreferences", { userId, source, ...next });
     return senderRow(registered, next);
   },
 });

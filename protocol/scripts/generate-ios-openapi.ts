@@ -388,7 +388,13 @@ registry.registerPath({
   tags: ["notifications"],
   summary: "List registered senders and their notification modes",
   security: [{ appSession: [] }],
-  request: { query: z.object({ cursor: nonEmptyStringSchema.optional() }) },
+  request: {
+    query: z.object({
+      cursor: nonEmptyStringSchema.optional(),
+      q: z.string().optional(),
+      mode: z.enum(["all", "urgent_only", "muted"]).optional(),
+    }),
+  },
   responses: {
     200: jsonResponse(
       "Sender preferences.",

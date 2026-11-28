@@ -1,5 +1,29 @@
 // The mockup's icon set, as 24×24 strokes.
 const paths = {
+  bell: (
+    <>
+      <path d="M5 16h14l-2-3V9a5 5 0 0 0-10 0v4z" />
+      <path d="M10 19a2 2 0 0 0 4 0" />
+    </>
+  ),
+  mute: (
+    <>
+      <path d="m3 3 18 18M7 8v5l-2 3h11M11 4a5 5 0 0 1 6 5v4M10 19a2 2 0 0 0 4 0" />
+    </>
+  ),
+  mail: (
+    <>
+      <rect x="3" y="5" width="18" height="14" rx="2" />
+      <path d="m3 6 9 7 9-7" />
+    </>
+  ),
+  more: (
+    <>
+      <circle cx="4" cy="12" r="1" />
+      <circle cx="12" cy="12" r="1" />
+      <circle cx="20" cy="12" r="1" />
+    </>
+  ),
   check: <path d="M20 6 9 17l-5-5" />,
   x: <path d="M18 6 6 18M6 6l12 12" />,
   play: <path d="M7 4v16l13-8z" />,

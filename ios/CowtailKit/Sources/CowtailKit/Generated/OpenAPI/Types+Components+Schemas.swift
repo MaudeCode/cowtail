@@ -1103,63 +1103,8 @@ extension Components {
         internal struct ServicePreferencesPage: Codable, Hashable, Sendable {
             /// - Remark: Generated from `#/components/schemas/ServicePreferencesPage/ok`.
             internal var ok: Swift.Bool
-            /// - Remark: Generated from `#/components/schemas/ServicePreferencesPage/ServicesPayload`.
-            internal struct ServicesPayloadPayload: Codable, Hashable, Sendable {
-                /// - Remark: Generated from `#/components/schemas/ServicePreferencesPage/ServicesPayload/slug`.
-                internal var slug: Swift.String
-                /// - Remark: Generated from `#/components/schemas/ServicePreferencesPage/ServicesPayload/displayName`.
-                internal var displayName: Swift.String
-                /// - Remark: Generated from `#/components/schemas/ServicePreferencesPage/ServicesPayload/iconUrl`.
-                internal var iconUrl: Swift.String?
-                /// - Remark: Generated from `#/components/schemas/ServicePreferencesPage/ServicesPayload/notificationsEnabled`.
-                internal var notificationsEnabled: Swift.Bool
-                /// - Remark: Generated from `#/components/schemas/ServicePreferencesPage/ServicesPayload/allowUrgentWhileMuted`.
-                internal var allowUrgentWhileMuted: Swift.Bool
-                /// - Remark: Generated from `#/components/schemas/ServicePreferencesPage/ServicesPayload/mode`.
-                internal enum ModePayload: String, Codable, Hashable, Sendable, CaseIterable {
-                    case all = "all"
-                    case urgentOnly = "urgent_only"
-                    case muted = "muted"
-                }
-                /// - Remark: Generated from `#/components/schemas/ServicePreferencesPage/ServicesPayload/mode`.
-                internal var mode: Components.Schemas.ServicePreferencesPage.ServicesPayloadPayload.ModePayload
-                /// Creates a new `ServicesPayloadPayload`.
-                ///
-                /// - Parameters:
-                ///   - slug:
-                ///   - displayName:
-                ///   - iconUrl:
-                ///   - notificationsEnabled:
-                ///   - allowUrgentWhileMuted:
-                ///   - mode:
-                internal init(
-                    slug: Swift.String,
-                    displayName: Swift.String,
-                    iconUrl: Swift.String? = nil,
-                    notificationsEnabled: Swift.Bool,
-                    allowUrgentWhileMuted: Swift.Bool,
-                    mode: Components.Schemas.ServicePreferencesPage.ServicesPayloadPayload.ModePayload
-                ) {
-                    self.slug = slug
-                    self.displayName = displayName
-                    self.iconUrl = iconUrl
-                    self.notificationsEnabled = notificationsEnabled
-                    self.allowUrgentWhileMuted = allowUrgentWhileMuted
-                    self.mode = mode
-                }
-                internal enum CodingKeys: String, CodingKey {
-                    case slug
-                    case displayName
-                    case iconUrl
-                    case notificationsEnabled
-                    case allowUrgentWhileMuted
-                    case mode
-                }
-            }
             /// - Remark: Generated from `#/components/schemas/ServicePreferencesPage/services`.
-            internal typealias ServicesPayload = [Components.Schemas.ServicePreferencesPage.ServicesPayloadPayload]
-            /// - Remark: Generated from `#/components/schemas/ServicePreferencesPage/services`.
-            internal var services: Components.Schemas.ServicePreferencesPage.ServicesPayload
+            internal var services: [Components.Schemas.ServiceNotificationPreference]
             /// - Remark: Generated from `#/components/schemas/ServicePreferencesPage/nextCursor`.
             internal var nextCursor: Swift.String?
             /// Creates a new `ServicePreferencesPage`.
@@ -1170,7 +1115,7 @@ extension Components {
             ///   - nextCursor:
             internal init(
                 ok: Swift.Bool,
-                services: Components.Schemas.ServicePreferencesPage.ServicesPayload,
+                services: [Components.Schemas.ServiceNotificationPreference],
                 nextCursor: Swift.String? = nil
             ) {
                 self.ok = ok
@@ -1183,65 +1128,71 @@ extension Components {
                 case nextCursor
             }
         }
+        /// - Remark: Generated from `#/components/schemas/ServiceNotificationPreference`.
+        internal struct ServiceNotificationPreference: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/ServiceNotificationPreference/slug`.
+            internal var slug: Swift.String
+            /// - Remark: Generated from `#/components/schemas/ServiceNotificationPreference/displayName`.
+            internal var displayName: Swift.String
+            /// - Remark: Generated from `#/components/schemas/ServiceNotificationPreference/iconUrl`.
+            internal var iconUrl: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/ServiceNotificationPreference/revision`.
+            internal var revision: Swift.Int?
+            /// - Remark: Generated from `#/components/schemas/ServiceNotificationPreference/notificationsEnabled`.
+            internal var notificationsEnabled: Swift.Bool
+            /// - Remark: Generated from `#/components/schemas/ServiceNotificationPreference/allowUrgentWhileMuted`.
+            internal var allowUrgentWhileMuted: Swift.Bool
+            /// - Remark: Generated from `#/components/schemas/ServiceNotificationPreference/mode`.
+            internal enum ModePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case all = "all"
+                case urgentOnly = "urgent_only"
+                case muted = "muted"
+            }
+            /// - Remark: Generated from `#/components/schemas/ServiceNotificationPreference/mode`.
+            internal var mode: Components.Schemas.ServiceNotificationPreference.ModePayload
+            /// Creates a new `ServiceNotificationPreference`.
+            ///
+            /// - Parameters:
+            ///   - slug:
+            ///   - displayName:
+            ///   - iconUrl:
+            ///   - revision:
+            ///   - notificationsEnabled:
+            ///   - allowUrgentWhileMuted:
+            ///   - mode:
+            internal init(
+                slug: Swift.String,
+                displayName: Swift.String,
+                iconUrl: Swift.String? = nil,
+                revision: Swift.Int? = nil,
+                notificationsEnabled: Swift.Bool,
+                allowUrgentWhileMuted: Swift.Bool,
+                mode: Components.Schemas.ServiceNotificationPreference.ModePayload
+            ) {
+                self.slug = slug
+                self.displayName = displayName
+                self.iconUrl = iconUrl
+                self.revision = revision
+                self.notificationsEnabled = notificationsEnabled
+                self.allowUrgentWhileMuted = allowUrgentWhileMuted
+                self.mode = mode
+            }
+            internal enum CodingKeys: String, CodingKey {
+                case slug
+                case displayName
+                case iconUrl
+                case revision
+                case notificationsEnabled
+                case allowUrgentWhileMuted
+                case mode
+            }
+        }
         /// - Remark: Generated from `#/components/schemas/ServicePreferenceResponse`.
         internal struct ServicePreferenceResponse: Codable, Hashable, Sendable {
             /// - Remark: Generated from `#/components/schemas/ServicePreferenceResponse/ok`.
             internal var ok: Swift.Bool
             /// - Remark: Generated from `#/components/schemas/ServicePreferenceResponse/service`.
-            internal struct ServicePayload: Codable, Hashable, Sendable {
-                /// - Remark: Generated from `#/components/schemas/ServicePreferenceResponse/service/slug`.
-                internal var slug: Swift.String
-                /// - Remark: Generated from `#/components/schemas/ServicePreferenceResponse/service/displayName`.
-                internal var displayName: Swift.String
-                /// - Remark: Generated from `#/components/schemas/ServicePreferenceResponse/service/iconUrl`.
-                internal var iconUrl: Swift.String?
-                /// - Remark: Generated from `#/components/schemas/ServicePreferenceResponse/service/notificationsEnabled`.
-                internal var notificationsEnabled: Swift.Bool
-                /// - Remark: Generated from `#/components/schemas/ServicePreferenceResponse/service/allowUrgentWhileMuted`.
-                internal var allowUrgentWhileMuted: Swift.Bool
-                /// - Remark: Generated from `#/components/schemas/ServicePreferenceResponse/service/mode`.
-                internal enum ModePayload: String, Codable, Hashable, Sendable, CaseIterable {
-                    case all = "all"
-                    case urgentOnly = "urgent_only"
-                    case muted = "muted"
-                }
-                /// - Remark: Generated from `#/components/schemas/ServicePreferenceResponse/service/mode`.
-                internal var mode: Components.Schemas.ServicePreferenceResponse.ServicePayload.ModePayload
-                /// Creates a new `ServicePayload`.
-                ///
-                /// - Parameters:
-                ///   - slug:
-                ///   - displayName:
-                ///   - iconUrl:
-                ///   - notificationsEnabled:
-                ///   - allowUrgentWhileMuted:
-                ///   - mode:
-                internal init(
-                    slug: Swift.String,
-                    displayName: Swift.String,
-                    iconUrl: Swift.String? = nil,
-                    notificationsEnabled: Swift.Bool,
-                    allowUrgentWhileMuted: Swift.Bool,
-                    mode: Components.Schemas.ServicePreferenceResponse.ServicePayload.ModePayload
-                ) {
-                    self.slug = slug
-                    self.displayName = displayName
-                    self.iconUrl = iconUrl
-                    self.notificationsEnabled = notificationsEnabled
-                    self.allowUrgentWhileMuted = allowUrgentWhileMuted
-                    self.mode = mode
-                }
-                internal enum CodingKeys: String, CodingKey {
-                    case slug
-                    case displayName
-                    case iconUrl
-                    case notificationsEnabled
-                    case allowUrgentWhileMuted
-                    case mode
-                }
-            }
-            /// - Remark: Generated from `#/components/schemas/ServicePreferenceResponse/service`.
-            internal var service: Components.Schemas.ServicePreferenceResponse.ServicePayload
+            internal var service: Components.Schemas.ServiceNotificationPreference
             /// Creates a new `ServicePreferenceResponse`.
             ///
             /// - Parameters:
@@ -1249,7 +1200,7 @@ extension Components {
             ///   - service:
             internal init(
                 ok: Swift.Bool,
-                service: Components.Schemas.ServicePreferenceResponse.ServicePayload
+                service: Components.Schemas.ServiceNotificationPreference
             ) {
                 self.ok = ok
                 self.service = service
@@ -1270,21 +1221,27 @@ extension Components {
             internal var field: Components.Schemas.ServicePreferenceUpdate.FieldPayload
             /// - Remark: Generated from `#/components/schemas/ServicePreferenceUpdate/enabled`.
             internal var enabled: Swift.Bool
+            /// - Remark: Generated from `#/components/schemas/ServicePreferenceUpdate/expectedRevision`.
+            internal var expectedRevision: Swift.Int?
             /// Creates a new `ServicePreferenceUpdate`.
             ///
             /// - Parameters:
             ///   - field:
             ///   - enabled:
+            ///   - expectedRevision:
             internal init(
                 field: Components.Schemas.ServicePreferenceUpdate.FieldPayload,
-                enabled: Swift.Bool
+                enabled: Swift.Bool,
+                expectedRevision: Swift.Int? = nil
             ) {
                 self.field = field
                 self.enabled = enabled
+                self.expectedRevision = expectedRevision
             }
             internal enum CodingKeys: String, CodingKey {
                 case field
                 case enabled
+                case expectedRevision
             }
             internal init(from decoder: any Swift.Decoder) throws {
                 let container = try decoder.container(keyedBy: CodingKeys.self)
@@ -1296,9 +1253,14 @@ extension Components {
                     Swift.Bool.self,
                     forKey: .enabled
                 )
+                self.expectedRevision = try container.decodeIfPresent(
+                    Swift.Int.self,
+                    forKey: .expectedRevision
+                )
                 try decoder.ensureNoAdditionalProperties(knownKeys: [
                     "field",
-                    "enabled"
+                    "enabled",
+                    "expectedRevision"
                 ])
             }
         }

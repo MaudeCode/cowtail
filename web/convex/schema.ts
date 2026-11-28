@@ -400,6 +400,7 @@ export default defineSchema({
     .index("by_userId_enabled", ["userId", "enabled"]),
 
   serviceNotificationPreferences: defineTable({
+    revision: v.optional(v.number()),
     userId: v.string(),
     source: v.string(),
     notificationsEnabled: v.boolean(),
