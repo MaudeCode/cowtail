@@ -88,6 +88,12 @@ import {
   pushResultSchema,
   pushSendRequestSchema,
   mailboxMessageResponseSchema,
+  mailboxPageResponseSchema,
+  mailboxPageQuerySchema,
+  mailboxReadRequestSchema,
+  mailboxReadResponseSchema,
+  mailboxBatchQuerySchema,
+  mailboxBatchResponseSchema,
   mailboxPushRoutingSchema,
   pushTestRequestSchema,
   pushUnregisterRequestSchema,
@@ -3121,7 +3127,10 @@ app.post("/api/push/send", async (c) => {
     userId,
     title,
     body: messageBody,
-    aps: accepted.urgent ? { interruptionLevel: "time-sensitive" } : undefined,
+    aps: {
+      ...(accepted.urgent ? { interruptionLevel: "time-sensitive" as const } : {}),
+      badge: accepted.badge,
+    },
     data: {
       source: accepted.source,
       ...normalizedData.data,
@@ -3136,19 +3145,79 @@ app.post("/api/push/send", async (c) => {
   return c.json(receipt);
 });
 
+app.get("/api/me/messages", async (c) => {
+  const auth = await requireAppSession(c);
+  if ("error" in auth) return auth.error;
+  const parsed = mailboxPageQuerySchema.safeParse(c.req.query());
+  if (!parsed.success) return jsonError(formatIssues(parsed.error.issues));
+  const { unread, limit, ...filters } = parsed.data;
+  const userId = auth.userId;
+  if (!filters.cursor)
+    await c.env.runMutation((internal as any).mailbox.prepareHistory, { userId });
+  try {
+    const page = await c.env.runQuery((internal as any).mailbox.list, {
+      userId,
+      ...filters,
+      unread: unread === undefined ? undefined : unread === "true",
+      limit: limit ?? 40,
+    });
+    return c.json(mailboxPageResponseSchema.parse({ ok: true, ...page }));
+  } catch (error) {
+    if (filters.cursor && error instanceof Error && /cursor/i.test(error.message))
+      return jsonError("Invalid cursor");
+    throw error;
+  }
+});
+
+app.get("/api/me/messages/batches/:id", async (c) => {
+  const auth = await requireAppSession(c);
+  if ("error" in auth) return auth.error;
+  const q = mailboxBatchQuerySchema.safeParse(c.req.query());
+  if (!q.success) return jsonError(formatIssues(q.error.issues));
+  const batch = await c.env.runQuery((internal as any).mailbox.batch, {
+    userId: auth.userId,
+    id: c.req.param("id"),
+    offset: q.data.offset ?? 0,
+    limit: q.data.limit ?? 40,
+  });
+  if (!batch) return jsonError("Batch not found", 404);
+  return c.json(mailboxBatchResponseSchema.parse({ ok: true, ...batch }));
+});
+
+function wireMailboxMessage<T extends { dataJson?: string }>(message: T) {
+  const { dataJson, ...fields } = message;
+  return { ...fields, data: dataJson === undefined ? undefined : JSON.parse(dataJson) };
+}
+
 app.get("/api/me/messages/:id", async (c) => {
   const auth = await requireAppSession(c);
   if ("error" in auth) return auth.error;
-  const message = await c.env.runQuery(internal.push.getMailboxMessage, {
+  const message = await c.env.runMutation((internal as any).mailbox.get, {
     userId: auth.userId,
     id: c.req.param("id"),
   });
   if (!message) return jsonError("Message not found", 404);
-  const { dataJson, ...fields } = message;
   return c.json(
-    mailboxMessageResponseSchema.parse({
+    mailboxMessageResponseSchema.parse({ ok: true, message: wireMailboxMessage(message) }),
+  );
+});
+
+app.put("/api/me/messages/:id/read", async (c) => {
+  const auth = await requireAppSession(c);
+  if ("error" in auth) return auth.error;
+  const parsed = mailboxReadRequestSchema.safeParse(await c.req.json().catch(() => null));
+  if (!parsed.success) return jsonError(formatIssues(parsed.error.issues));
+  const updated = await c.env.runMutation((internal as any).mailbox.setRead, {
+    userId: auth.userId,
+    id: c.req.param("id"),
+    read: parsed.data.read,
+  });
+  if (!updated) return jsonError("Message not found", 404);
+  return c.json(
+    mailboxReadResponseSchema.parse({
       ok: true,
-      message: { ...fields, data: dataJson && JSON.parse(dataJson) },
+      badge: updated.badge,
+      message: wireMailboxMessage(updated.message),
     }),
   );
 });

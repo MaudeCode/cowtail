@@ -21,6 +21,7 @@ import { coveringWindow } from "./maintenance";
 import { effectivePreferences, preferencesRow, senderMutes } from "./notificationPreferences";
 import { cowtailOwnerUserId } from "./owner";
 import { sendPushToUser } from "./pushDelivery";
+import { saveItemMessage } from "./mailbox";
 import { sourceInfo } from "./sources";
 
 export const RESEND_INTERVAL_MS = 10 * 60_000;
@@ -50,7 +51,7 @@ export type Push = {
 
 type PushItem = Pick<
   Doc<"items">,
-  "_id" | "kind" | "urgency" | "title" | "body" | "dedupeKey" | "alertId" | "message"
+  "_id" | "kind" | "urgency" | "title" | "body" | "dedupeKey" | "alertId" | "message" | "mailboxId"
 > & { sourceInfo: SourceInfo; approvalNeedsAuth?: boolean };
 
 // The owner's setting decides the approval category, so every device protects it alike.
@@ -88,6 +89,7 @@ function fit(text: string, maxBytes: number) {
 
 export function itemPush(item: PushItem, badge: number): Push {
   const data: ItemPushData = { itemId: String(item._id), source: item.sourceInfo };
+  if (item.mailboxId) data.mailboxMessageId = String(item.mailboxId);
   if (item.alertId) data.alertId = String(item.alertId);
   return {
     title: fit(item.title, TITLE_BYTES),
@@ -104,13 +106,23 @@ export function itemPush(item: PushItem, badge: number): Push {
 }
 
 // One item keeps its own push; more become one summary from Cowtail.
-export function batchPush(items: PushItem[], badge: number, cowtail: SourceInfo): Push {
+export function batchPush(
+  items: PushItem[],
+  badge: number,
+  cowtail: SourceInfo,
+  batchId?: string,
+): Push {
   if (items.length === 1) return itemPush(items[0], badge);
   const shown = items.slice(0, 2).map((item) => item.title);
   const more = items.length - shown.length;
   const suffix = more > 0 ? `, ${more} more` : "";
   const itemIds = items.map((item) => String(item._id));
-  const data: ItemBatchPushData = { type: "item_batch", count: items.length, source: cowtail };
+  const data: ItemBatchPushData = {
+    type: "item_batch",
+    count: items.length,
+    source: cowtail,
+    ...(batchId ? { batchId } : {}),
+  };
   if (encoder.encode(JSON.stringify(itemIds)).length <= BATCH_IDS_BYTES) data.itemIds = itemIds;
   return {
     title: `${items.length} new items`,
@@ -429,7 +441,9 @@ export const planBatch = internalMutation({
       return null;
     }
 
-    await ctx.db.patch(batchId, { sentAt: now });
+    const sentMailboxIds = [];
+    for (const item of due) sentMailboxIds.push(await saveItemMessage(ctx, userId, item, true));
+    await ctx.db.patch(batchId, { sentAt: now, recipient: userId, sentMailboxIds });
     for (const item of items) {
       if (due.includes(item)) continue;
       await recordDecision(ctx, item._id, now, {
@@ -445,6 +459,7 @@ export const planBatch = internalMutation({
         await Promise.all(due.map((item) => pushItem(ctx, item))),
         await ownerBadgeCount(ctx),
         await sourceInfo(ctx, "cowtail"),
+        String(batchId),
       ),
       itemIds: due.map((item) => item._id),
     };

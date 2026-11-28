@@ -1,0 +1,321 @@
+import { makeFunctionReference, type WithoutSystemFields } from "convex/server";
+import { v } from "convex/values";
+import type { Doc, Id } from "./_generated/dataModel";
+import {
+  internalAction,
+  internalMutation,
+  internalQuery,
+  type MutationCtx,
+  type QueryCtx,
+} from "./_generated/server";
+import { sourceInfo, sourceInfoValidator } from "./sources";
+import { cowtailOwnerUserId } from "./owner";
+import { sendPushToUser } from "./pushDelivery";
+
+export const accountFor = (ctx: QueryCtx, userId: string) =>
+  ctx.db
+    .query("mailboxAccounts")
+    .withIndex("by_user", (q) => q.eq("userId", userId))
+    .unique();
+
+const syncBadge = makeFunctionReference<"action", { userId: string }>("mailbox:sendBadge");
+const continueHistory = makeFunctionReference<"mutation", { userId: string }>(
+  "mailbox:importHistoryPage",
+);
+
+async function changeUnread(ctx: MutationCtx, userId: string, delta: number) {
+  const account = await accountFor(ctx, userId);
+  const unread = (account?.unread ?? 0) + delta;
+  if (unread < 0) throw Error("Invalid mailbox unread count");
+  if (!account) {
+    await ctx.db.insert("mailboxAccounts", { userId, unread });
+    return unread;
+  }
+  const schedule = account.active && !account.badgePending;
+  await ctx.db.patch(account._id, { unread, ...(schedule ? { badgePending: true } : {}) });
+  if (schedule) await ctx.scheduler.runAfter(1000, syncBadge, { userId });
+  return unread;
+}
+
+export async function saveMessage(
+  ctx: MutationCtx,
+  fields: WithoutSystemFields<Doc<"mailboxMessages">>,
+  read = false,
+) {
+  const id = await ctx.db.insert("mailboxMessages", {
+    ...fields,
+    receivedAt: fields.receivedAt ?? Date.now(),
+    read,
+  });
+  if (!read) await changeUnread(ctx, fields.userId, 1);
+  return id;
+}
+
+export async function saveItemMessage(
+  ctx: MutationCtx,
+  userId: string,
+  item: Doc<"items">,
+  historical = false,
+) {
+  if (item.mailboxId) return item.mailboxId;
+  const id = await saveMessage(
+    ctx,
+    {
+      userId,
+      source: item.source,
+      title: item.title,
+      body: item.body,
+      links: item.links,
+      itemId: item._id,
+      hasTitle: !item.message || item.message.title !== undefined,
+      receivedAt: item.createdAt,
+    },
+    historical,
+  );
+  await ctx.db.patch(item._id, { mailboxId: id });
+  return id;
+}
+
+export async function removeItemMessage(ctx: MutationCtx, id: Id<"mailboxMessages">) {
+  const message = await ctx.db.get(id);
+  if (!message) return;
+  await ctx.db.delete(id);
+  if (message.read === false) await changeUnread(ctx, message.userId, -1);
+}
+
+// Historical messages predate read receipts. Import them as read so an upgrade never
+// badges the whole archive. New messages are projected atomically at acceptance.
+async function prepare(ctx: MutationCtx, userId: string) {
+  const account = await accountFor(ctx, userId);
+  if (account?.historyComplete) return false;
+  const limit = 8;
+  const oldItems =
+    userId === cowtailOwnerUserId()
+      ? await ctx.db
+          .query("items")
+          .withIndex("by_mailbox", (q) => q.eq("mailboxId", undefined))
+          .order("desc")
+          .take(limit)
+      : [];
+  for (const item of oldItems) await saveItemMessage(ctx, userId, item, true);
+  const oldDirect = await ctx.db
+    .query("mailboxMessages")
+    .withIndex("by_recipient_read_received", (q) => q.eq("userId", userId).eq("read", undefined))
+    .take(limit);
+  for (const message of oldDirect)
+    await ctx.db.patch(message._id, { receivedAt: Math.floor(message._creationTime), read: true });
+  const pending = oldItems.length === limit || oldDirect.length === limit;
+  const flags = { active: true, historyComplete: !pending };
+  if (account) await ctx.db.patch(account._id, flags);
+  else await ctx.db.insert("mailboxAccounts", { userId, unread: 0, ...flags });
+  return pending;
+}
+
+async function importPage(ctx: MutationCtx, userId: string) {
+  const pending = await prepare(ctx, userId);
+  const account = await accountFor(ctx, userId);
+  if (account) {
+    const importJob = pending
+      ? await ctx.scheduler.runAfter(0, continueHistory, { userId })
+      : undefined;
+    if (importJob || account.importJob) await ctx.db.patch(account._id, { importJob });
+  }
+}
+
+export const importHistoryPage = internalMutation({
+  args: { userId: v.string() },
+  returns: v.null(),
+  handler: async (ctx, { userId }) => {
+    await importPage(ctx, userId);
+    return null;
+  },
+});
+
+export const prepareHistory = internalMutation({
+  args: { userId: v.string() },
+  returns: v.null(),
+  handler: async (ctx, { userId }) => {
+    const a = await accountFor(ctx, userId);
+    if (a?.historyComplete) return null;
+    const job = a?.importJob && (await ctx.db.system.get(a.importJob));
+    if (job?.state.kind !== "pending" && job?.state.kind !== "inProgress")
+      await importPage(ctx, userId);
+    return null;
+  },
+});
+
+const rowFields = {
+  id: v.string(),
+  source: sourceInfoValidator,
+  title: v.string(),
+  hasTitle: v.boolean(),
+  bodyPreview: v.string(),
+  receivedAt: v.number(),
+  unread: v.boolean(),
+  itemId: v.optional(v.id("items")),
+};
+const mailboxRows = v.array(v.object(rowFields));
+const mailboxDetail = v.object({
+  ...rowFields,
+  body: v.string(),
+  links: v.array(v.object({ label: v.string(), url: v.string() })),
+  dataJson: v.optional(v.string()),
+});
+
+const mailboxPageArgs = {
+  userId: v.string(),
+  source: v.optional(v.string()),
+  unread: v.optional(v.boolean()),
+  q: v.optional(v.string()),
+  cursor: v.optional(v.string()),
+  limit: v.number(),
+};
+async function row(ctx: QueryCtx, message: Doc<"mailboxMessages">) {
+  return {
+    id: String(message._id),
+    source: await sourceInfo(ctx, message.source),
+    title: message.title,
+    hasTitle: message.hasTitle ?? true,
+    bodyPreview: Array.from(message.body).slice(0, 220).join(""),
+    receivedAt: message.receivedAt ?? Math.floor(message._creationTime),
+    unread: message.read === false,
+    itemId: message.itemId,
+  };
+}
+
+export const list = internalQuery({
+  args: mailboxPageArgs,
+  returns: v.object({
+    messages: mailboxRows,
+    badge: v.number(),
+    historyPending: v.boolean(),
+    nextCursor: v.optional(v.string()),
+  }),
+  handler: async (ctx, { userId, source, unread, q, cursor, limit }) => {
+    const messages = ctx.db.query("mailboxMessages");
+    const query =
+      source !== undefined
+        ? unread !== undefined
+          ? messages.withIndex("by_recipient_source_read_received", (i) =>
+              i.eq("userId", userId).eq("source", source).eq("read", !unread),
+            )
+          : messages.withIndex("by_recipient_source_received", (i) =>
+              i.eq("userId", userId).eq("source", source),
+            )
+        : unread !== undefined
+          ? messages.withIndex("by_recipient_read_received", (i) =>
+              i.eq("userId", userId).eq("read", !unread),
+            )
+          : messages.withIndex("by_recipient_received", (i) => i.eq("userId", userId));
+    const page = await query.order("desc").paginate({ numItems: limit, cursor: cursor ?? null });
+    const needle = q?.trim().toLowerCase();
+    const kept = page.page.filter(
+      (m) => !needle || [m.title, m.body, m.source].some((s) => s.toLowerCase().includes(needle)),
+    );
+    const account = await accountFor(ctx, userId);
+    return {
+      messages: await Promise.all(kept.map((m) => row(ctx, m))),
+      badge: account?.unread ?? 0,
+      historyPending: !account?.historyComplete,
+      nextCursor: page.isDone ? undefined : page.continueCursor,
+    };
+  },
+});
+
+async function findMessage(ctx: MutationCtx, userId: string, id: string) {
+  let key = ctx.db.normalizeId("mailboxMessages", id);
+  if (!key && userId === cowtailOwnerUserId()) {
+    const item = ctx.db.normalizeId("items", id);
+    const legacy = item && (await ctx.db.get(item));
+    key = legacy ? await saveItemMessage(ctx, userId, legacy, true) : null;
+  }
+  const message = key && (await ctx.db.get(key));
+  return message?.userId === userId ? message : null;
+}
+
+async function detail(ctx: QueryCtx, message: Doc<"mailboxMessages">) {
+  return {
+    ...(await row(ctx, message)),
+    body: message.body,
+    links: message.links ?? [],
+    dataJson: message.dataJson,
+  };
+}
+
+export const get = internalMutation({
+  returns: v.union(v.null(), mailboxDetail),
+  args: { userId: v.string(), id: v.string() },
+  handler: async (ctx, { userId, id }) => {
+    const m = await findMessage(ctx, userId, id);
+    return m ? await detail(ctx, m) : null;
+  },
+});
+
+export const setRead = internalMutation({
+  returns: v.union(v.null(), v.object({ badge: v.number(), message: mailboxDetail })),
+  args: { userId: v.string(), id: v.string(), read: v.boolean() },
+  handler: async (ctx, { userId, id, read }) => {
+    const m = await findMessage(ctx, userId, id);
+    if (!m) return null;
+    const account = await accountFor(ctx, userId);
+    if (!account?.active) await importPage(ctx, userId);
+    let badge;
+    if ((m.read ?? true) !== read) {
+      await ctx.db.patch(m._id, { read, receivedAt: m.receivedAt ?? Math.floor(m._creationTime) });
+      badge = await changeUnread(ctx, userId, read ? -1 : 1);
+    } else badge = (await accountFor(ctx, userId))?.unread ?? 0;
+    return { message: await detail(ctx, { ...m, read }), badge };
+  },
+});
+
+export const batch = internalQuery({
+  returns: v.union(
+    v.null(),
+    v.object({ messages: mailboxRows, nextOffset: v.optional(v.number()) }),
+  ),
+  args: { userId: v.string(), id: v.string(), offset: v.number(), limit: v.number() },
+  handler: async (ctx, { userId, id, offset, limit }) => {
+    const key = ctx.db.normalizeId("itemPushBatches", id);
+    const b = key && (await ctx.db.get(key));
+    if (!b || b.recipient !== userId || !b.sentMailboxIds) return null;
+    const slice = b.sentMailboxIds.slice(offset, offset + limit);
+    const messages = [];
+    for (const mid of slice) {
+      const m = await ctx.db.get(mid);
+      if (m?.userId === userId) messages.push(await row(ctx, m));
+    }
+    return {
+      messages,
+      nextOffset: offset + limit < b.sentMailboxIds.length ? offset + limit : undefined,
+    };
+  },
+});
+
+export const takeBadge = internalMutation({
+  args: { userId: v.string() },
+  returns: v.union(v.null(), v.number()),
+  handler: async (ctx, { userId }) => {
+    const a = await accountFor(ctx, userId);
+    if (!a?.badgePending) return null;
+    await ctx.db.patch(a._id, { badgePending: false });
+    return a.unread;
+  },
+});
+const takeBadgeRef = makeFunctionReference<"mutation", { userId: string }, number | null>(
+  "mailbox:takeBadge",
+);
+export const sendBadge = internalAction({
+  args: { userId: v.string() },
+  returns: v.null(),
+  handler: async (ctx, { userId }) => {
+    const badge = await ctx.runMutation(takeBadgeRef, { userId });
+    if (badge !== null)
+      await sendPushToUser(ctx, {
+        userId,
+        data: { type: "item_sync", badge, itemIds: [] },
+        pushType: "background",
+        priority: 5,
+      });
+    return null;
+  },
+});

@@ -67,6 +67,7 @@ export const itemNotificationCategorySchema = z.enum(itemNotificationCategories)
 // pushes set `mutable-content`, and the Notification Service Extension shows `source`.
 export const itemPushDataSchema = z.object({
   itemId: nonEmptyStringSchema,
+  mailboxMessageId: nonEmptyStringSchema.optional(),
   alertId: nonEmptyStringSchema.optional(),
   source: sourceInfoSchema,
 });
@@ -76,6 +77,7 @@ export const itemPushDataSchema = z.object({
 // is live; it is absent when the list would not fit in the push, and the push then stays.
 export const itemBatchPushDataSchema = z.object({
   type: z.literal("item_batch"),
+  batchId: nonEmptyStringSchema.optional(),
   count: z.number().int().min(2),
   itemIds: z.array(nonEmptyStringSchema).min(2).optional(),
   source: sourceInfoSchema,
@@ -88,7 +90,7 @@ export const itemBatchPushDataSchema = z.object({
 export const itemSyncPushDataSchema = z.object({
   type: z.literal("item_sync"),
   badge: z.number().int().nonnegative(),
-  itemIds: z.array(nonEmptyStringSchema).min(1),
+  itemIds: z.array(nonEmptyStringSchema), // Empty for a badge-only sync.
 });
 
 export const notificationPreferencesResponseSchema = z.object({

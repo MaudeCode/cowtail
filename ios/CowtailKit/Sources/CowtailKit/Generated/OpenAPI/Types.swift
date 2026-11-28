@@ -83,6 +83,21 @@ internal protocol APIProtocol: Sendable {
     /// - Remark: HTTP `POST /me/items/{id}/actions`.
     /// - Remark: Generated from `#/paths//me/items/{id}/actions/post(performItemAction)`.
     func performItemAction(_ input: Operations.PerformItemAction.Input) async throws -> Operations.PerformItemAction.Output
+    /// List received messages in reverse chronological order
+    ///
+    /// - Remark: HTTP `GET /me/messages`.
+    /// - Remark: Generated from `#/paths//me/messages/get(listMailboxMessages)`.
+    func listMailboxMessages(_ input: Operations.ListMailboxMessages.Input) async throws -> Operations.ListMailboxMessages.Output
+    /// Mark a message read or unread
+    ///
+    /// - Remark: HTTP `PUT /me/messages/{id}/read`.
+    /// - Remark: Generated from `#/paths//me/messages/{id}/read/put(setMailboxRead)`.
+    func setMailboxRead(_ input: Operations.SetMailboxRead.Input) async throws -> Operations.SetMailboxRead.Output
+    /// Read the messages named by a batch notification
+    ///
+    /// - Remark: HTTP `GET /me/messages/batches/{id}`.
+    /// - Remark: Generated from `#/paths//me/messages/batches/{id}/get(getMailboxBatch)`.
+    func getMailboxBatch(_ input: Operations.GetMailboxBatch.Input) async throws -> Operations.GetMailboxBatch.Output
     /// Read a message addressed to the signed-in account
     ///
     /// - Remark: HTTP `GET /me/messages/{id}`.
@@ -382,6 +397,49 @@ extension APIProtocol {
             query: query,
             headers: headers,
             body: body
+        ))
+    }
+    /// List received messages in reverse chronological order
+    ///
+    /// - Remark: HTTP `GET /me/messages`.
+    /// - Remark: Generated from `#/paths//me/messages/get(listMailboxMessages)`.
+    internal func listMailboxMessages(
+        query: Operations.ListMailboxMessages.Input.Query = .init(),
+        headers: Operations.ListMailboxMessages.Input.Headers = .init()
+    ) async throws -> Operations.ListMailboxMessages.Output {
+        try await listMailboxMessages(Operations.ListMailboxMessages.Input(
+            query: query,
+            headers: headers
+        ))
+    }
+    /// Mark a message read or unread
+    ///
+    /// - Remark: HTTP `PUT /me/messages/{id}/read`.
+    /// - Remark: Generated from `#/paths//me/messages/{id}/read/put(setMailboxRead)`.
+    internal func setMailboxRead(
+        path: Operations.SetMailboxRead.Input.Path,
+        headers: Operations.SetMailboxRead.Input.Headers = .init(),
+        body: Operations.SetMailboxRead.Input.Body
+    ) async throws -> Operations.SetMailboxRead.Output {
+        try await setMailboxRead(Operations.SetMailboxRead.Input(
+            path: path,
+            headers: headers,
+            body: body
+        ))
+    }
+    /// Read the messages named by a batch notification
+    ///
+    /// - Remark: HTTP `GET /me/messages/batches/{id}`.
+    /// - Remark: Generated from `#/paths//me/messages/batches/{id}/get(getMailboxBatch)`.
+    internal func getMailboxBatch(
+        path: Operations.GetMailboxBatch.Input.Path,
+        query: Operations.GetMailboxBatch.Input.Query = .init(),
+        headers: Operations.GetMailboxBatch.Input.Headers = .init()
+    ) async throws -> Operations.GetMailboxBatch.Output {
+        try await getMailboxBatch(Operations.GetMailboxBatch.Input(
+            path: path,
+            query: query,
+            headers: headers
         ))
     }
     /// Read a message addressed to the signed-in account

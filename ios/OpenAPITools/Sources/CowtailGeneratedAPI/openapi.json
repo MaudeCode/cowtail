@@ -1634,6 +1634,251 @@
           }
         ]
       },
+      "MailboxPage": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          },
+          "messages": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MailboxRow"
+            }
+          },
+          "badge": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "historyPending": {
+            "type": "boolean"
+          },
+          "nextCursor": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "ok",
+          "messages",
+          "badge",
+          "historyPending"
+        ]
+      },
+      "MailboxRow": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "source": {
+            "type": "object",
+            "properties": {
+              "slug": {
+                "type": "string",
+                "minLength": 1
+              },
+              "displayName": {
+                "type": "string",
+                "minLength": 1
+              },
+              "iconUrl": {
+                "type": "string",
+                "format": "uri"
+              }
+            },
+            "required": [
+              "slug",
+              "displayName"
+            ]
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1
+          },
+          "hasTitle": {
+            "type": "boolean"
+          },
+          "bodyPreview": {
+            "type": "string"
+          },
+          "receivedAt": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "unread": {
+            "type": "boolean"
+          },
+          "itemId": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "id",
+          "source",
+          "title",
+          "hasTitle",
+          "bodyPreview",
+          "receivedAt",
+          "unread"
+        ]
+      },
+      "MailboxReadResponse": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          },
+          "message": {
+            "$ref": "#/components/schemas/MailboxDetail"
+          },
+          "badge": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "ok",
+          "message",
+          "badge"
+        ]
+      },
+      "MailboxDetail": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "source": {
+            "type": "object",
+            "properties": {
+              "slug": {
+                "type": "string",
+                "minLength": 1
+              },
+              "displayName": {
+                "type": "string",
+                "minLength": 1
+              },
+              "iconUrl": {
+                "type": "string",
+                "format": "uri"
+              }
+            },
+            "required": [
+              "slug",
+              "displayName"
+            ]
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1
+          },
+          "hasTitle": {
+            "type": "boolean"
+          },
+          "bodyPreview": {
+            "type": "string"
+          },
+          "receivedAt": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "unread": {
+            "type": "boolean"
+          },
+          "itemId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "body": {
+            "type": "string"
+          },
+          "links": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "label": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "url": {
+                  "type": "string",
+                  "format": "uri"
+                }
+              },
+              "required": [
+                "label",
+                "url"
+              ]
+            }
+          },
+          "data": {
+            "type": "object",
+            "additionalProperties": {
+              "nullable": true
+            }
+          }
+        },
+        "required": [
+          "id",
+          "source",
+          "title",
+          "hasTitle",
+          "bodyPreview",
+          "receivedAt",
+          "unread",
+          "body",
+          "links"
+        ]
+      },
+      "MailboxReadRequest": {
+        "type": "object",
+        "properties": {
+          "read": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "read"
+        ],
+        "additionalProperties": false
+      },
+      "MailboxBatch": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          },
+          "messages": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MailboxRow"
+            }
+          },
+          "nextOffset": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "ok",
+          "messages"
+        ]
+      },
       "MailboxMessageResponse": {
         "type": "object",
         "properties": {
@@ -1644,59 +1889,7 @@
             ]
           },
           "message": {
-            "type": "object",
-            "properties": {
-              "id": {
-                "type": "string",
-                "minLength": 1
-              },
-              "source": {
-                "type": "object",
-                "properties": {
-                  "slug": {
-                    "type": "string",
-                    "minLength": 1
-                  },
-                  "displayName": {
-                    "type": "string",
-                    "minLength": 1
-                  },
-                  "iconUrl": {
-                    "type": "string",
-                    "format": "uri"
-                  }
-                },
-                "required": [
-                  "slug",
-                  "displayName"
-                ]
-              },
-              "title": {
-                "type": "string",
-                "minLength": 1
-              },
-              "body": {
-                "type": "string",
-                "minLength": 1
-              },
-              "receivedAt": {
-                "type": "integer",
-                "minimum": 0
-              },
-              "data": {
-                "type": "object",
-                "additionalProperties": {
-                  "nullable": true
-                }
-              }
-            },
-            "required": [
-              "id",
-              "source",
-              "title",
-              "body",
-              "receivedAt"
-            ]
+            "$ref": "#/components/schemas/MailboxDetail"
           }
         },
         "required": [
@@ -4523,6 +4716,207 @@
           },
           "409": {
             "description": "The item is closed, does not offer the action, or is not snoozed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/me/messages": {
+      "get": {
+        "operationId": "listMailboxMessages",
+        "tags": [
+          "messages"
+        ],
+        "summary": "List received messages in reverse chronological order",
+        "security": [
+          {
+            "appSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": false,
+            "name": "source",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ]
+            },
+            "required": false,
+            "name": "unread",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            },
+            "required": false,
+            "name": "q",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": false,
+            "name": "cursor",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            },
+            "required": false,
+            "name": "limit",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Messages and unread badge.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MailboxPage"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/me/messages/{id}/read": {
+      "put": {
+        "operationId": "setMailboxRead",
+        "tags": [
+          "messages"
+        ],
+        "summary": "Mark a message read or unread",
+        "security": [
+          {
+            "appSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MailboxReadRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Confirmed message and unread badge.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MailboxReadResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unknown message.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/me/messages/batches/{id}": {
+      "get": {
+        "operationId": "getMailboxBatch",
+        "tags": [
+          "messages"
+        ],
+        "summary": "Read the messages named by a batch notification",
+        "security": [
+          {
+            "appSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "nullable": true,
+              "minimum": 0
+            },
+            "required": false,
+            "name": "offset",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            },
+            "required": false,
+            "name": "limit",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Batch members in notification order.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MailboxBatch"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unknown batch.",
             "content": {
               "application/json": {
                 "schema": {

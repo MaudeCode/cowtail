@@ -3,8 +3,9 @@ import { internalMutation, internalQuery } from "./_generated/server";
 import { v } from "convex/values";
 
 import { evaluateSessionByIdValidation } from "./authSessions";
+import { saveMessage, accountFor } from "./mailbox";
 import { effectiveUserUrgency, senderMutes } from "./notificationPreferences";
-import { registeredSourceInfo, sourceBySlug, sourceInfo, sourceInfoValidator } from "./sources";
+import { registeredSourceInfo, sourceBySlug, sourceInfoValidator } from "./sources";
 
 export const acceptDirectSend = internalMutation({
   args: {
@@ -21,6 +22,7 @@ export const acceptDirectSend = internalMutation({
     v.object({
       id: v.id("mailboxMessages"),
       created: v.boolean(),
+      badge: v.optional(v.number()),
       urgent: v.boolean(),
       receipt: v.optional(v.string()),
       source: sourceInfoValidator,
@@ -41,6 +43,7 @@ export const acceptDirectSend = internalMutation({
         return {
           id: existing._id,
           source,
+          badge: undefined,
           urgent: existing.effectiveUrgency === "now",
           created: false,
           receipt: existing.deliveryResultJson,
@@ -59,13 +62,20 @@ export const acceptDirectSend = internalMutation({
       : urgency === "whenever"
         ? "whenever"
         : undefined;
-    const id = await ctx.db.insert("mailboxMessages", {
+    const id = await saveMessage(ctx, {
       ...message,
       source: slug,
       effectiveUrgency: urgency,
       suppressedReason,
     });
-    const result = { id, source, created: true, urgent: urgency === "now" };
+    const account = await accountFor(ctx, args.userId);
+    const result = {
+      id,
+      source,
+      created: true,
+      urgent: urgency === "now",
+      badge: account?.active ? account.unread : undefined,
+    };
     if (!suppressedReason) return { ...result, receipt: undefined };
     const receipt = JSON.stringify({
       ok: true,
@@ -87,34 +97,6 @@ export const finishDirectSend = internalMutation({
   handler: async (ctx, { id, receipt }) => {
     await ctx.db.patch(id, { deliveryResultJson: receipt, finishedAt: Date.now() });
     return null;
-  },
-});
-
-export const getMailboxMessage = internalQuery({
-  args: { id: v.string(), userId: v.string() },
-  returns: v.union(
-    v.null(),
-    v.object({
-      id: v.id("mailboxMessages"),
-      source: sourceInfoValidator,
-      title: v.string(),
-      body: v.string(),
-      receivedAt: v.number(),
-      dataJson: v.optional(v.string()),
-    }),
-  ),
-  handler: async (ctx, { id, userId }) => {
-    const key = ctx.db.normalizeId("mailboxMessages", id);
-    const message = key && (await ctx.db.get(key));
-    if (!message || message.userId !== userId) return null;
-    return {
-      id: message._id,
-      source: await sourceInfo(ctx, message.source),
-      title: message.title,
-      body: message.body,
-      receivedAt: Math.floor(message._creationTime),
-      dataJson: message.dataJson,
-    };
   },
 });
 
