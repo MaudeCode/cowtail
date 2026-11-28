@@ -15,7 +15,7 @@ export function SenderControls({
   source: ServiceNotificationPreference;
   quick?: boolean;
 }) {
-  const { shown, mutation } = useSenderSwitch(source);
+  const { shown, mutation, error } = useSenderSwitch(source);
   const [undo, setUndo] = useState<{ enabled: boolean; revision: number } | null>(null);
   const name = source.displayName;
   function flip() {
@@ -53,7 +53,7 @@ export function SenderControls({
             }}
           />
         )}
-        <ActionError error={mutation.error} />
+        <ActionError error={error} />
       </div>
     );
   return (
@@ -80,14 +80,14 @@ export function SenderControls({
           />
         </div>
       )}
-      <ActionError error={mutation.error} />
+      <ActionError error={error} />
     </div>
   );
 }
 export function QuickMute({ slug }: { slug: string }) {
   const services = useQuery(senderList());
   const source = services.data?.find((s) => s.slug === slug);
-  if (services.error) return <QueryError error={services.error} />;
+  if (services.error && !source) return <QueryError error={services.error} />;
   return source ? <SenderControls source={source} quick /> : null;
 }
 

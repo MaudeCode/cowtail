@@ -315,6 +315,81 @@ test("a refused sender mute restores the confirmed switch and shows its error", 
   expect(toggle).toBeChecked();
 });
 
+test.each([true, false])(
+  "an uncertain sender switch keeps its intent until a successful read confirms notificationsEnabled=%s",
+  async (confirmed) => {
+    const source = {
+      slug: "library",
+      displayName: "Library",
+      notificationsEnabled: true,
+      allowUrgentWhileMuted: true,
+      mode: "all",
+      revision: 0,
+    };
+    let unavailable = false;
+    const { calls } = stubApi({
+      ...signedIn(),
+      get "GET /actions/api/me/notification-preferences/services"() {
+        if (unavailable) throw new TypeError("Cannot refresh sender");
+        return { ok: true, services: [source] };
+      },
+      get "PUT /actions/api/me/notification-preferences/services/library"() {
+        unavailable = true;
+        throw new TypeError("Save response lost");
+      },
+    });
+    const { queryClient } = renderApp("/settings");
+    const toggle = await screen.findByRole("switch", { name: "Notifications for Library" });
+    await userEvent.click(toggle);
+    await screen.findByText("Cannot refresh sender");
+    await waitFor(() => expect(queryClient.isMutating()).toBe(0));
+    expect(toggle).not.toBeChecked();
+    expect(
+      screen.getByRole("switch", { name: "Allow urgent alerts while Library is muted" }),
+    ).toBeChecked();
+    unavailable = false;
+    source.notificationsEnabled = confirmed;
+    source.mode = confirmed ? "all" : "urgent_only";
+    await queryClient.invalidateQueries({ queryKey: ["senders"] });
+    await waitFor(() => expect(toggle).toHaveAttribute("aria-checked", String(confirmed)));
+    expect(calls.filter((c) => c.method === "PUT")).toHaveLength(1);
+  },
+);
+
+test("an uncertain read marker survives a failed mailbox refresh", async () => {
+  const row = {
+    id: "hold",
+    source: { slug: "library", displayName: "Library" },
+    title: "Pickup",
+    hasTitle: true,
+    bodyPreview: "Ready",
+    receivedAt: NOW,
+    unread: true,
+  };
+  let unavailable = false;
+  const { calls } = stubApi({
+    ...signedIn(),
+    get "GET /actions/api/me/messages"() {
+      if (unavailable) throw new TypeError("Mailbox refresh failed");
+      return { ok: true, badge: 1, historyPending: false, messages: [row] };
+    },
+    get "PUT /actions/api/me/messages/hold/read"() {
+      unavailable = true;
+      throw new TypeError("Lost read receipt");
+    },
+  });
+  const { queryClient } = renderApp("/");
+  await userEvent.click(await screen.findByRole("button", { name: "Actions for Pickup" }));
+  await userEvent.click(screen.getByRole("button", { name: "Mark read" }));
+  await screen.findByText("Mailbox refresh failed");
+  await waitFor(() => expect(queryClient.isMutating()).toBe(0));
+  expect(screen.getByRole("button", { name: "Mark unread" })).toBeInTheDocument();
+  unavailable = false;
+  await queryClient.invalidateQueries({ queryKey: ["mailbox"] });
+  expect(await screen.findByRole("button", { name: "Mark read" })).toBeInTheDocument();
+  expect(calls.filter((c) => c.method === "PUT")).toHaveLength(1);
+});
+
 describe("acting from Home", () => {
   const approval = item({
     id: "approval-1",

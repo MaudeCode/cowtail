@@ -36,7 +36,7 @@ function MessageTime({ at }: { at: number }) {
 }
 
 function MessageRow({ message }: { message: MailboxRow }) {
-  const read = useReadSwitch(message.id, message.unread);
+  const read = useReadSwitch(message.id, message);
   const [menu, setMenu] = useState(false);
   const location = useLocation();
   return (
@@ -99,7 +99,7 @@ function MessageRow({ message }: { message: MailboxRow }) {
           <QuickMute slug={message.source.slug} />
         </div>
       )}
-      <ActionError error={read.mutation.error} />
+      <ActionError error={read.error} />
     </li>
   );
 }
@@ -235,7 +235,7 @@ export function MessageDetail() {
     navigate = useNavigate();
   const message = useQuery(mailDetail(id));
   const detail = message.data;
-  const read = useReadSwitch(id, detail?.unread ?? false);
+  const read = useReadSwitch(id, detail);
   const opened = useRef<string | undefined>(undefined);
   useEffect(() => {
     if (detail && opened.current !== id) {
@@ -243,7 +243,7 @@ export function MessageDetail() {
       if (detail.unread) read.mutation.mutate(true);
     }
   }, [id, detail, read.mutation]);
-  if (message.error) return <QueryError error={message.error} />;
+  if (message.error && !detail) return <QueryError error={message.error} />;
   if (!detail) return <output>Loading message…</output>;
   return (
     <article className="mx-auto max-w-3xl pt-6">
@@ -293,7 +293,7 @@ export function MessageDetail() {
           Item details <Icon name="chev" />
         </Link>
       )}
-      <ActionError error={read.mutation.error} />
+      <ActionError error={read.error} />
     </article>
   );
 }
