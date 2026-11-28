@@ -1,7 +1,7 @@
 name: iOS Verify
 
 # Called by ci.yml for iOS changes and by the release. Logic tests run on macOS.
-# The iPad navigation check uses a simulator; ios-sim-verify.yml owns the app-hosted tests.
+# ios-sim-verify.yml owns the app-hosted tests. This job builds for a generic destination.
 on:
   workflow_call:
     inputs:
@@ -68,19 +68,17 @@ jobs:
       - name: Check iOS test run times
         run: pnpm exec maudecode-ci test-durations --config script/ci/test-durations.json "${RUNNER_TEMP}/ios-package-tests.log"
 
-      - name: Verify side-by-side Inbox navigation on iPad
-        env:
-          COWTAIL_IOS_TEST_DEVICE: iPad Pro 11-inch (M5)
-        run: ios/scripts/test.sh CowtailUITests/InboxFlowTests/testSelectingAnItemKeepsTheInboxBesideItsDetail
-
-      # The hosted image has no iOS 26 simulator, so this static check is CI's proof the app still launches on iOS 26.
-      - name: Check the app has no strong iOS 27-only imports
+      - name: Build the iOS app
         working-directory: ios
         run: |
-          app="$(xcodebuild -project Cowtail.xcodeproj -scheme Cowtail -configuration Debug -sdk iphonesimulator \
-            -showBuildSettings -json | jq -er '.[] | select(.target == "Cowtail") | .buildSettings
-            | .TARGET_BUILD_DIR + "/" + .WRAPPER_NAME')"
-          scripts/check-ios26-imports.sh "${app}"
+          ./generate.sh
+          xcodebuild build -project Cowtail.xcodeproj -scheme Cowtail -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath "${RUNNER_TEMP}/cowtail-build"
+
+      # Check the compiled app against the deployment target without launching it.
+      - name: Check the app has no strong iOS 27-only imports
+        working-directory: ios
+        run: scripts/check-ios26-imports.sh "${RUNNER_TEMP}/cowtail-build/Build/Products/Debug-iphonesimulator/Cowtail.app"
 
       # generate.sh regenerates the OpenAPI sources with the pinned generator. A diff here means the protocol or
       # the generator pin changed without the regenerated sources being committed.

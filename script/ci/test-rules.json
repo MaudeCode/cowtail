@@ -29,6 +29,13 @@
       ],
       "message": "test-audit fake: install a test-owned API when a test restores and renews through the shared session manager (docs/testing.md)"
     },
+    "ipad-only-test": {
+      "paths": ["ios/"],
+      "patterns": [
+        "(?:XCTSkipUnless\\([^\\n]*userInterfaceIdiom\\s*==|XCTSkipIf\\([^\\n]*userInterfaceIdiom\\s*!=)\\s*\\.pad\\b"
+      ],
+      "message": "test-audit host: use device-independent behavior in Cowtail tests (docs/testing.md)"
+    },
     "hosted-predicate-wait": {
       "paths": ["ios/CowtailTests/"],
       "patterns": ["\\bXCTNSPredicateExpectation\\("],
