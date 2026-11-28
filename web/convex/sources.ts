@@ -15,6 +15,12 @@ export const builtinSources = [
   { slug: "manual", displayName: "Manual" },
 ] as const;
 
+export const sourceInfoValidator = v.object({
+  slug: v.string(),
+  displayName: v.string(),
+  iconUrl: v.optional(v.string()),
+});
+
 export const SOURCE_TOKEN_PREFIX = "cts_";
 
 const ICON_MAX_BYTES = 256 * 1024;

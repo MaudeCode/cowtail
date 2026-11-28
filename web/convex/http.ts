@@ -73,6 +73,9 @@ import {
   itemStatsQuerySchema,
   itemStatsResponseSchema,
   notificationPreferencesResponseSchema,
+  servicePreferencesPageSchema,
+  servicePreferenceResponseSchema,
+  servicePreferenceUpdateSchema,
   notificationPreferencesUpdateRequestSchema,
   openclawDisplayPreferencesResponseSchema,
   openclawDisplayPreferencesUpdateRequestSchema,
@@ -2919,6 +2922,37 @@ app.put("/api/me/notification-preferences", async (c) => {
   return c.json(preferencesResponse(preferences));
 });
 
+app.get("/api/me/notification-preferences/services", async (c) => {
+  const auth = await requireAppSession(c);
+  if ("error" in auth) return auth.error;
+  const cursor = c.req.query("cursor");
+  try {
+    const page = await c.env.runQuery(internal.notificationPreferences.listServices, {
+      userId: auth.userId,
+      cursor,
+    });
+    return c.json(servicePreferencesPageSchema.parse({ ok: true, ...page }));
+  } catch (error) {
+    if (cursor && error instanceof Error && /cursor/i.test(error.message))
+      return jsonError("Invalid cursor");
+    throw error;
+  }
+});
+
+app.put("/api/me/notification-preferences/services/:source", async (c) => {
+  const auth = await requireAppSession(c);
+  if ("error" in auth) return auth.error;
+  const update = servicePreferenceUpdateSchema.safeParse(await c.req.json().catch(() => null));
+  if (!update.success) return jsonError(formatIssues(update.error.issues));
+  const service = await c.env.runMutation(internal.notificationPreferences.updateService, {
+    userId: auth.userId,
+    source: c.req.param("source"),
+    ...update.data,
+  });
+  if (!service) return jsonError("Source not found", 404);
+  return c.json(servicePreferenceResponseSchema.parse({ ok: true, service }));
+});
+
 // GET /api/me/devices — the signed-in account's enabled push devices
 app.get("/api/me/devices", async (c) => {
   const auth = await requireAppSession(c);
@@ -3073,10 +3107,11 @@ app.post("/api/push/send", async (c) => {
     body: messageBody,
     idempotencyKey,
     dataJson: JSON.stringify(normalizedData.data),
+    priority: parsed.data.priority,
   });
   if (!accepted) return jsonError("Unknown or disabled source");
+  if (accepted.receipt) return c.json(pushResultSchema.parse(JSON.parse(accepted.receipt)));
   if (!accepted.created) {
-    if (accepted.receipt) return c.json(pushResultSchema.parse(JSON.parse(accepted.receipt)));
     // Delivery may already have reached a device. Never submit a second push for this key.
     return jsonError("Message accepted; delivery outcome unavailable", 409, {
       messageId: accepted.id,
@@ -3086,6 +3121,7 @@ app.post("/api/push/send", async (c) => {
     userId,
     title,
     body: messageBody,
+    aps: accepted.urgent ? { interruptionLevel: "time-sensitive" } : undefined,
     data: {
       source: accepted.source,
       ...normalizedData.data,

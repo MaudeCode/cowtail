@@ -2157,6 +2157,322 @@ internal enum Operations {
             }
         }
     }
+    /// List registered senders and their notification modes
+    ///
+    /// - Remark: HTTP `GET /me/notification-preferences/services`.
+    /// - Remark: Generated from `#/paths//me/notification-preferences/services/get(getServiceNotificationPreferences)`.
+    internal enum GetServiceNotificationPreferences {
+        internal static let id: Swift.String = "getServiceNotificationPreferences"
+        internal struct Input: Sendable, Hashable {
+            /// - Remark: Generated from `#/paths/me/notification-preferences/services/GET/query`.
+            internal struct Query: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/me/notification-preferences/services/GET/query/cursor`.
+                internal var cursor: Swift.String?
+                /// Creates a new `Query`.
+                ///
+                /// - Parameters:
+                ///   - cursor:
+                internal init(cursor: Swift.String? = nil) {
+                    self.cursor = cursor
+                }
+            }
+            internal var query: Operations.GetServiceNotificationPreferences.Input.Query
+            /// - Remark: Generated from `#/paths/me/notification-preferences/services/GET/header`.
+            internal struct Headers: Sendable, Hashable {
+                internal var accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.GetServiceNotificationPreferences.AcceptableContentType>]
+                /// Creates a new `Headers`.
+                ///
+                /// - Parameters:
+                ///   - accept:
+                internal init(accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.GetServiceNotificationPreferences.AcceptableContentType>] = .defaultValues()) {
+                    self.accept = accept
+                }
+            }
+            internal var headers: Operations.GetServiceNotificationPreferences.Input.Headers
+            /// Creates a new `Input`.
+            ///
+            /// - Parameters:
+            ///   - query:
+            ///   - headers:
+            internal init(
+                query: Operations.GetServiceNotificationPreferences.Input.Query = .init(),
+                headers: Operations.GetServiceNotificationPreferences.Input.Headers = .init()
+            ) {
+                self.query = query
+                self.headers = headers
+            }
+        }
+        internal enum Output: Sendable, Hashable {
+            internal struct Ok: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/me/notification-preferences/services/GET/responses/200/content`.
+                internal enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/me/notification-preferences/services/GET/responses/200/content/application\/json`.
+                    case json(Components.Schemas.ServicePreferencesPage)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    internal var json: Components.Schemas.ServicePreferencesPage {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                internal var body: Operations.GetServiceNotificationPreferences.Output.Ok.Body
+                /// Creates a new `Ok`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                internal init(body: Operations.GetServiceNotificationPreferences.Output.Ok.Body) {
+                    self.body = body
+                }
+            }
+            /// Sender preferences.
+            ///
+            /// - Remark: Generated from `#/paths//me/notification-preferences/services/get(getServiceNotificationPreferences)/responses/200`.
+            ///
+            /// HTTP response code: `200 ok`.
+            case ok(Operations.GetServiceNotificationPreferences.Output.Ok)
+            /// The associated value of the enum case if `self` is `.ok`.
+            ///
+            /// - Throws: An error if `self` is not `.ok`.
+            /// - SeeAlso: `.ok`.
+            internal var ok: Operations.GetServiceNotificationPreferences.Output.Ok {
+                get throws {
+                    switch self {
+                    case let .ok(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "ok",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// Undocumented response.
+            ///
+            /// A response with a code that is not documented in the OpenAPI document.
+            case undocumented(statusCode: Swift.Int, OpenAPIRuntime.UndocumentedPayload)
+        }
+        internal enum AcceptableContentType: AcceptableProtocol {
+            case json
+            case other(Swift.String)
+            internal init?(rawValue: Swift.String) {
+                switch rawValue.lowercased() {
+                case "application/json":
+                    self = .json
+                default:
+                    self = .other(rawValue)
+                }
+            }
+            internal var rawValue: Swift.String {
+                switch self {
+                case let .other(string):
+                    return string
+                case .json:
+                    return "application/json"
+                }
+            }
+            internal static var allCases: [Self] {
+                [
+                    .json
+                ]
+            }
+        }
+    }
+    /// Set one notification switch for a registered sender
+    ///
+    /// - Remark: HTTP `PUT /me/notification-preferences/services/{source}`.
+    /// - Remark: Generated from `#/paths//me/notification-preferences/services/{source}/put(setServiceNotificationPreference)`.
+    internal enum SetServiceNotificationPreference {
+        internal static let id: Swift.String = "setServiceNotificationPreference"
+        internal struct Input: Sendable, Hashable {
+            /// - Remark: Generated from `#/paths/me/notification-preferences/services/{source}/PUT/path`.
+            internal struct Path: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/me/notification-preferences/services/{source}/PUT/path/source`.
+                internal var source: Swift.String
+                /// Creates a new `Path`.
+                ///
+                /// - Parameters:
+                ///   - source:
+                internal init(source: Swift.String) {
+                    self.source = source
+                }
+            }
+            internal var path: Operations.SetServiceNotificationPreference.Input.Path
+            /// - Remark: Generated from `#/paths/me/notification-preferences/services/{source}/PUT/header`.
+            internal struct Headers: Sendable, Hashable {
+                internal var accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.SetServiceNotificationPreference.AcceptableContentType>]
+                /// Creates a new `Headers`.
+                ///
+                /// - Parameters:
+                ///   - accept:
+                internal init(accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.SetServiceNotificationPreference.AcceptableContentType>] = .defaultValues()) {
+                    self.accept = accept
+                }
+            }
+            internal var headers: Operations.SetServiceNotificationPreference.Input.Headers
+            /// - Remark: Generated from `#/paths/me/notification-preferences/services/{source}/PUT/requestBody`.
+            internal enum Body: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/me/notification-preferences/services/{source}/PUT/requestBody/content/application\/json`.
+                case json(Components.Schemas.ServicePreferenceUpdate)
+            }
+            internal var body: Operations.SetServiceNotificationPreference.Input.Body
+            /// Creates a new `Input`.
+            ///
+            /// - Parameters:
+            ///   - path:
+            ///   - headers:
+            ///   - body:
+            internal init(
+                path: Operations.SetServiceNotificationPreference.Input.Path,
+                headers: Operations.SetServiceNotificationPreference.Input.Headers = .init(),
+                body: Operations.SetServiceNotificationPreference.Input.Body
+            ) {
+                self.path = path
+                self.headers = headers
+                self.body = body
+            }
+        }
+        internal enum Output: Sendable, Hashable {
+            internal struct Ok: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/me/notification-preferences/services/{source}/PUT/responses/200/content`.
+                internal enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/me/notification-preferences/services/{source}/PUT/responses/200/content/application\/json`.
+                    case json(Components.Schemas.ServicePreferenceResponse)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    internal var json: Components.Schemas.ServicePreferenceResponse {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                internal var body: Operations.SetServiceNotificationPreference.Output.Ok.Body
+                /// Creates a new `Ok`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                internal init(body: Operations.SetServiceNotificationPreference.Output.Ok.Body) {
+                    self.body = body
+                }
+            }
+            /// Updated sender.
+            ///
+            /// - Remark: Generated from `#/paths//me/notification-preferences/services/{source}/put(setServiceNotificationPreference)/responses/200`.
+            ///
+            /// HTTP response code: `200 ok`.
+            case ok(Operations.SetServiceNotificationPreference.Output.Ok)
+            /// The associated value of the enum case if `self` is `.ok`.
+            ///
+            /// - Throws: An error if `self` is not `.ok`.
+            /// - SeeAlso: `.ok`.
+            internal var ok: Operations.SetServiceNotificationPreference.Output.Ok {
+                get throws {
+                    switch self {
+                    case let .ok(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "ok",
+                            response: self
+                        )
+                    }
+                }
+            }
+            internal struct NotFound: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/me/notification-preferences/services/{source}/PUT/responses/404/content`.
+                internal enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/me/notification-preferences/services/{source}/PUT/responses/404/content/application\/json`.
+                    case json(Components.Schemas.ErrorResponse)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    internal var json: Components.Schemas.ErrorResponse {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                internal var body: Operations.SetServiceNotificationPreference.Output.NotFound.Body
+                /// Creates a new `NotFound`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                internal init(body: Operations.SetServiceNotificationPreference.Output.NotFound.Body) {
+                    self.body = body
+                }
+            }
+            /// Source not found.
+            ///
+            /// - Remark: Generated from `#/paths//me/notification-preferences/services/{source}/put(setServiceNotificationPreference)/responses/404`.
+            ///
+            /// HTTP response code: `404 notFound`.
+            case notFound(Operations.SetServiceNotificationPreference.Output.NotFound)
+            /// The associated value of the enum case if `self` is `.notFound`.
+            ///
+            /// - Throws: An error if `self` is not `.notFound`.
+            /// - SeeAlso: `.notFound`.
+            internal var notFound: Operations.SetServiceNotificationPreference.Output.NotFound {
+                get throws {
+                    switch self {
+                    case let .notFound(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "notFound",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// Undocumented response.
+            ///
+            /// A response with a code that is not documented in the OpenAPI document.
+            case undocumented(statusCode: Swift.Int, OpenAPIRuntime.UndocumentedPayload)
+        }
+        internal enum AcceptableContentType: AcceptableProtocol {
+            case json
+            case other(Swift.String)
+            internal init?(rawValue: Swift.String) {
+                switch rawValue.lowercased() {
+                case "application/json":
+                    self = .json
+                default:
+                    self = .other(rawValue)
+                }
+            }
+            internal var rawValue: Swift.String {
+                switch self {
+                case let .other(string):
+                    return string
+                case .json:
+                    return "application/json"
+                }
+            }
+            internal static var allCases: [Self] {
+                [
+                    .json
+                ]
+            }
+        }
+    }
     /// Apply an owner disposition or retry an alert investigation
     ///
     /// - Remark: HTTP `POST /me/alerts/{id}/actions`.

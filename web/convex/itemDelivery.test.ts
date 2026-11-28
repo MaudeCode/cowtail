@@ -95,7 +95,94 @@ const alertPushes = () => sent().filter((args) => args.pushType !== "background"
 const syncPushes = () => sent().filter((args) => args.pushType === "background");
 const pushTitles = () => alertPushes().map((args) => args.title);
 
+async function setSenderSwitch(
+  t: Backend,
+  field: "notificationsEnabled" | "allowUrgentWhileMuted",
+  enabled: boolean,
+  bearer?: string,
+) {
+  const res = await request(t, "/api/me/notification-preferences/services/hermes", {
+    method: "PUT",
+    bearer: bearer ?? (await ownerSession(t)),
+    body: { field, enabled },
+  });
+  expect(res.status).toBe(200);
+  return res.json;
+}
+
 describe("item delivery", () => {
+  test("a service mute filters a pending mixed batch and checks the urgent exception again on repeat", async () => {
+    const t = await newBackendWithSources("cron");
+    const settings = await request(t, "/api/me/notification-preferences/services", {
+      bearer: await ownerSession(t),
+    });
+    expect(settings.status).toBe(200);
+    expect(settings.json).toMatchObject({
+      services: expect.arrayContaining([
+        expect.objectContaining({
+          slug: "hermes",
+          notificationsEnabled: true,
+          allowUrgentWhileMuted: true,
+          mode: "all",
+        }),
+      ]),
+    });
+    await createItem(t, { urgency: "today", title: "Held" });
+    await createItem(t, { source: "manual", urgency: "today", title: "Visible" });
+    await setSenderSwitch(t, "notificationsEnabled", false);
+    await advance(t, 5 * MINUTE);
+    expect(pushTitles()).toEqual(["Visible"]);
+    const urgent = await createItem(t, { urgency: "now", title: "Urgent" });
+    expect(pushTitles()).toEqual(["Visible", "Urgent"]);
+    await setSenderSwitch(t, "allowUrgentWhileMuted", false);
+    await advance(t, 10 * MINUTE, { only: [] });
+    expect(pushTitles()).toEqual(["Visible", "Urgent"]);
+    expect((await decisions(t, urgent)).at(-1)).toMatchObject({
+      decision: "skipped",
+      why: "source_muted",
+    });
+  });
+
+  test("a muted sender's scheduled reminder stays quiet while an owner's snooze rings once", async () => {
+    const t = await newBackendWithSources("cron");
+    const ownerItem = await createItem(t, { urgency: "whenever", title: "Requested" });
+    const action = await request(t, `/api/me/items/${ownerItem}/actions`, {
+      method: "POST",
+      bearer: await ownerSession(t),
+      body: { type: "snooze", until: NOW + 60 * MINUTE },
+    });
+    expect(action.status).toBe(200);
+    await createItem(t, { urgency: "today", title: "Scheduled", remindAt: NOW + 60 * MINUTE });
+    await setSenderSwitch(t, "notificationsEnabled", false);
+    await advance(t, 61 * MINUTE, { only: ["return snoozed items whose time has come"] });
+    expect(pushTitles()).toEqual(["Requested"]);
+  });
+
+  test("direct pushes follow the addressed account's sender switches and retain suppressed messages", async () => {
+    const t = await newBackendWithSources("cron");
+    const reader = await seedSession(t, "reader");
+    await setSenderSwitch(t, "notificationsEnabled", false, reader);
+    const send = async (userId: string, priority: "normal" | "urgent") => {
+      const res = await request(t, "/api/push/send", {
+        method: "POST",
+        bearer: SERVICE,
+        body: { userId, priority, source: "hermes", title: "Notice", body: "Text" },
+      });
+      expect(res.status).toBe(200);
+      return res.json as { sent: number; messageId: string };
+    };
+    const quiet = await send("reader", "normal");
+    expect(quiet.sent).toBe(0);
+    expect(
+      (await request(t, `/api/me/messages/${quiet.messageId}`, { bearer: reader })).status,
+    ).toBe(200);
+    expect((await send("reader", "urgent")).sent).toBe(1);
+    await setSenderSwitch(t, "allowUrgentWhileMuted", false, reader);
+    expect((await send("reader", "urgent")).sent).toBe(0);
+    expect((await send(OWNER, "normal")).sent).toBe(1);
+    expect(alertPushes().map((p) => p.userId)).toEqual(["reader", OWNER]);
+  });
+
   test("direct sends retain an account-owned message and a keyed retry reuses its delivery", async () => {
     const t = await newBackendWithSources("cron");
     const body = {

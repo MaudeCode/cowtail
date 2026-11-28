@@ -3,18 +3,14 @@ import { internalMutation, internalQuery } from "./_generated/server";
 import { v } from "convex/values";
 
 import { evaluateSessionByIdValidation } from "./authSessions";
-import { registeredSourceInfo, sourceBySlug, sourceInfo } from "./sources";
-
-const sourceInfoValidator = v.object({
-  slug: v.string(),
-  displayName: v.string(),
-  iconUrl: v.optional(v.string()),
-});
+import { effectiveUserUrgency, senderMutes } from "./notificationPreferences";
+import { registeredSourceInfo, sourceBySlug, sourceInfo, sourceInfoValidator } from "./sources";
 
 export const acceptDirectSend = internalMutation({
   args: {
     userId: v.string(),
     source: v.optional(v.string()),
+    priority: v.optional(v.union(v.literal("normal"), v.literal("urgent"))),
     title: v.string(),
     body: v.string(),
     dataJson: v.optional(v.string()),
@@ -25,6 +21,7 @@ export const acceptDirectSend = internalMutation({
     v.object({
       id: v.id("mailboxMessages"),
       created: v.boolean(),
+      urgent: v.boolean(),
       receipt: v.optional(v.string()),
       source: sourceInfoValidator,
     }),
@@ -41,12 +38,46 @@ export const acceptDirectSend = internalMutation({
         )
         .unique();
       if (existing) {
-        return { id: existing._id, source, created: false, receipt: existing.deliveryResultJson };
+        return {
+          id: existing._id,
+          source,
+          urgent: existing.effectiveUrgency === "now",
+          created: false,
+          receipt: existing.deliveryResultJson,
+        };
       }
     }
     if (registered?.enabled === false || (args.source && !registered)) return null;
-    const id = await ctx.db.insert("mailboxMessages", { ...args, source: slug });
-    return { id, source, created: true };
+    const { priority, ...message } = args;
+    const urgency = await effectiveUserUrgency(ctx, args.userId, {
+      source: slug,
+      kind: "fyi",
+      urgency: priority === "urgent" ? "now" : "today",
+    });
+    const suppressedReason = (await senderMutes(ctx, args.userId, slug, urgency))
+      ? "source_muted"
+      : urgency === "whenever"
+        ? "whenever"
+        : undefined;
+    const id = await ctx.db.insert("mailboxMessages", {
+      ...message,
+      source: slug,
+      effectiveUrgency: urgency,
+      suppressedReason,
+    });
+    const result = { id, source, created: true, urgent: urgency === "now" };
+    if (!suppressedReason) return { ...result, receipt: undefined };
+    const receipt = JSON.stringify({
+      ok: true,
+      userId: args.userId,
+      messageId: id,
+      sent: 0,
+      failed: 0,
+      skipped: 0,
+      results: [],
+    });
+    await ctx.db.patch(id, { deliveryResultJson: receipt, finishedAt: Date.now() });
+    return { ...result, receipt };
   },
 });
 

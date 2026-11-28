@@ -35,7 +35,7 @@ import {
 import { fixesForAlert } from "./fixes";
 import { findPriorOccurrences } from "./priorOccurrences";
 import { withRunbookCalls } from "./runbookModel";
-import { approvalsNeedAuth, preferencesRow } from "./notificationPreferences";
+import { approvalsNeedAuth, effectiveUserUrgency } from "./notificationPreferences";
 import { dateOnlyForInstant, resolveRoundupWindow } from "./roundup";
 import { cowtailOwnerUserId } from "./owner";
 import { sourceByTokenHash, sourceInfo } from "./sources";
@@ -137,9 +137,7 @@ async function ownerUrgency(
   ctx: QueryCtx,
   item: { source: string; kind: ItemKind; urgency: ItemUrgency },
 ): Promise<ItemUrgency> {
-  const owner = cowtailOwnerUserId();
-  const overrides = owner ? (await preferencesRow(ctx, owner))?.urgencyOverrides : undefined;
-  return overrides?.[`${item.source}:${item.kind}`] ?? overrides?.[item.source] ?? item.urgency;
+  return await effectiveUserUrgency(ctx, cowtailOwnerUserId(), item);
 }
 
 /**

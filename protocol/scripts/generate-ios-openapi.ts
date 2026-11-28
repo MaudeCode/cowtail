@@ -47,6 +47,9 @@ import {
   itemGraphResponseSchema,
   itemInboxResponseSchema,
   mailboxMessageResponseSchema,
+  servicePreferenceResponseSchema,
+  servicePreferencesPageSchema,
+  servicePreferenceUpdateSchema,
   itemListQuerySchema,
   itemListResponseSchema,
   itemRecordSchema,
@@ -369,6 +372,44 @@ registry.registerPath({
   summary: "Fetch the current account-scoped notification preferences",
   responses: {
     200: jsonResponse("The account notification preferences.", NotificationPreferencesResponse),
+  },
+});
+
+registry.registerPath({
+  method: "get",
+  path: "/me/notification-preferences/services",
+  operationId: "getServiceNotificationPreferences",
+  tags: ["notifications"],
+  summary: "List registered senders and their notification modes",
+  security: [{ appSession: [] }],
+  request: { query: z.object({ cursor: nonEmptyStringSchema.optional() }) },
+  responses: {
+    200: jsonResponse(
+      "Sender preferences.",
+      servicePreferencesPageSchema.meta({ id: "ServicePreferencesPage" }),
+    ),
+  },
+});
+registry.registerPath({
+  method: "put",
+  path: "/me/notification-preferences/services/{source}",
+  operationId: "setServiceNotificationPreference",
+  tags: ["notifications"],
+  summary: "Set one notification switch for a registered sender",
+  security: [{ appSession: [] }],
+  request: {
+    params: z.object({ source: nonEmptyStringSchema }),
+    body: {
+      required: true,
+      content: jsonContent(servicePreferenceUpdateSchema.meta({ id: "ServicePreferenceUpdate" })),
+    },
+  },
+  responses: {
+    200: jsonResponse(
+      "Updated sender.",
+      servicePreferenceResponseSchema.meta({ id: "ServicePreferenceResponse" }),
+    ),
+    404: jsonResponse("Source not found.", ErrorResponse),
   },
 });
 

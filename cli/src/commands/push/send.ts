@@ -17,6 +17,7 @@ export class PushSendCommand extends JsonCommand {
     description: PUSH_SEND_DESCRIPTION,
   });
 
+  priority = Option.String("--priority", { description: "normal or urgent." });
   source = Option.String("--source", {
     description: "Registered sender slug. Defaults to manual.",
   });
@@ -43,6 +44,7 @@ export class PushSendCommand extends JsonCommand {
   async execute(): Promise<void> {
     const payloadResult = pushSendRequestSchema.safeParse({
       source: this.source,
+      priority: this.priority,
       idempotencyKey: this.idempotencyKey,
       userId: requireNonEmptyString(this.userId, "user ID"),
       title: requireNonEmptyString(this.title, "title"),

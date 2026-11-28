@@ -1,11 +1,108 @@
-import type { NotificationPreferences } from "@maudecode/cowtail-protocol";
+import type {
+  NotificationPreferences,
+  ServiceNotificationPreference,
+} from "@maudecode/cowtail-protocol";
 import { v } from "convex/values";
 
 import type { Doc } from "./_generated/dataModel";
 import { internalMutation, internalQuery } from "./_generated/server";
 import type { QueryCtx } from "./_generated/server";
 import { itemUrgencyValidator, quietHoursValidator } from "./itemValidators";
+import { sourceBySlug, registeredSourceInfo, sourceInfoValidator } from "./sources";
 import { cowtailOwnerUserId } from "./owner";
+
+export async function effectiveUserUrgency(
+  ctx: QueryCtx,
+  userId: string | undefined,
+  item: Pick<Doc<"items">, "source" | "kind" | "urgency">,
+) {
+  const overrides = userId ? (await preferencesRow(ctx, userId))?.urgencyOverrides : undefined;
+  return overrides?.[`${item.source}:${item.kind}`] ?? overrides?.[item.source] ?? item.urgency;
+}
+
+const defaults = { notificationsEnabled: true, allowUrgentWhileMuted: true };
+
+function senderMode(prefs: typeof defaults): ServiceNotificationPreference["mode"] {
+  if (prefs.notificationsEnabled) return "all";
+  return prefs.allowUrgentWhileMuted ? "urgent_only" : "muted";
+}
+
+function senderPreferences(ctx: QueryCtx, userId: string, source: string) {
+  return ctx.db
+    .query("serviceNotificationPreferences")
+    .withIndex("by_user_source", (q) => q.eq("userId", userId).eq("source", source))
+    .unique();
+}
+
+function senderRow(source: Doc<"sources">, stored: typeof defaults | null) {
+  const { notificationsEnabled, allowUrgentWhileMuted } = stored ?? defaults;
+  return {
+    ...registeredSourceInfo(source),
+    notificationsEnabled,
+    allowUrgentWhileMuted,
+    mode: senderMode({ notificationsEnabled, allowUrgentWhileMuted }),
+  };
+}
+
+export async function senderMutes(
+  ctx: QueryCtx,
+  userId: string,
+  source: string,
+  urgency: Doc<"items">["urgency"],
+) {
+  const mode = senderMode((await senderPreferences(ctx, userId, source)) ?? defaults);
+  return mode === "muted" || (mode === "urgent_only" && urgency !== "now");
+}
+
+const senderRowValidator = v.object({
+  ...sourceInfoValidator.fields,
+  notificationsEnabled: v.boolean(),
+  allowUrgentWhileMuted: v.boolean(),
+  mode: v.union(v.literal("all"), v.literal("urgent_only"), v.literal("muted")),
+});
+
+export const listServices = internalQuery({
+  args: { userId: v.string(), cursor: v.optional(v.string()) },
+  returns: v.object({ services: v.array(senderRowValidator), nextCursor: v.optional(v.string()) }),
+  handler: async (ctx, { userId, cursor }) => {
+    const page = await ctx.db
+      .query("sources")
+      .withIndex("by_slug")
+      .paginate({ numItems: 100, cursor: cursor ?? null });
+    const services = await Promise.all(
+      page.page.map(async (s) => senderRow(s, await senderPreferences(ctx, userId, s.slug))),
+    );
+    return { services, nextCursor: page.isDone ? undefined : page.continueCursor };
+  },
+});
+
+export const updateService = internalMutation({
+  args: {
+    userId: v.string(),
+    source: v.string(),
+    field: v.union(v.literal("notificationsEnabled"), v.literal("allowUrgentWhileMuted")),
+    enabled: v.boolean(),
+  },
+  returns: v.union(v.null(), senderRowValidator),
+  handler: async (ctx, { userId, source, field, enabled }) => {
+    const registered = await sourceBySlug(ctx, source);
+    if (!registered) return null;
+    const row = await senderPreferences(ctx, userId, source);
+    const next = {
+      notificationsEnabled: row?.notificationsEnabled ?? true,
+      allowUrgentWhileMuted: row?.allowUrgentWhileMuted ?? true,
+      [field]: enabled,
+    };
+    if (next.notificationsEnabled && next.allowUrgentWhileMuted) {
+      if (row) await ctx.db.delete(row._id);
+    } else if (row) {
+      if (row[field] !== enabled) await ctx.db.patch(row._id, { [field]: enabled });
+    } else {
+      await ctx.db.insert("serviceNotificationPreferences", { userId, source, ...next });
+    }
+    return senderRow(registered, next);
+  },
+});
 
 const ROUNDUP_CLAIM_TTL_MS = 15 * 60 * 1000;
 
