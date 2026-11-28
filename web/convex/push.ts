@@ -3,6 +3,89 @@ import { internalMutation, internalQuery } from "./_generated/server";
 import { v } from "convex/values";
 
 import { evaluateSessionByIdValidation } from "./authSessions";
+import { registeredSourceInfo, sourceBySlug, sourceInfo } from "./sources";
+
+const sourceInfoValidator = v.object({
+  slug: v.string(),
+  displayName: v.string(),
+  iconUrl: v.optional(v.string()),
+});
+
+export const acceptDirectSend = internalMutation({
+  args: {
+    userId: v.string(),
+    source: v.optional(v.string()),
+    title: v.string(),
+    body: v.string(),
+    dataJson: v.optional(v.string()),
+    idempotencyKey: v.optional(v.string()),
+  },
+  returns: v.union(
+    v.null(),
+    v.object({
+      id: v.id("mailboxMessages"),
+      created: v.boolean(),
+      receipt: v.optional(v.string()),
+      source: sourceInfoValidator,
+    }),
+  ),
+  handler: async (ctx, args) => {
+    const slug = args.source ?? "manual";
+    const registered = await sourceBySlug(ctx, slug);
+    const source = registered ? registeredSourceInfo(registered) : { slug, displayName: slug };
+    if (args.idempotencyKey !== undefined) {
+      const existing = await ctx.db
+        .query("mailboxMessages")
+        .withIndex("by_recipient_source_key", (q) =>
+          q.eq("userId", args.userId).eq("source", slug).eq("idempotencyKey", args.idempotencyKey),
+        )
+        .unique();
+      if (existing) {
+        return { id: existing._id, source, created: false, receipt: existing.deliveryResultJson };
+      }
+    }
+    if (registered?.enabled === false || (args.source && !registered)) return null;
+    const id = await ctx.db.insert("mailboxMessages", { ...args, source: slug });
+    return { id, source, created: true };
+  },
+});
+
+export const finishDirectSend = internalMutation({
+  args: { id: v.id("mailboxMessages"), receipt: v.string() },
+  returns: v.null(),
+  handler: async (ctx, { id, receipt }) => {
+    await ctx.db.patch(id, { deliveryResultJson: receipt, finishedAt: Date.now() });
+    return null;
+  },
+});
+
+export const getMailboxMessage = internalQuery({
+  args: { id: v.string(), userId: v.string() },
+  returns: v.union(
+    v.null(),
+    v.object({
+      id: v.id("mailboxMessages"),
+      source: sourceInfoValidator,
+      title: v.string(),
+      body: v.string(),
+      receivedAt: v.number(),
+      dataJson: v.optional(v.string()),
+    }),
+  ),
+  handler: async (ctx, { id, userId }) => {
+    const key = ctx.db.normalizeId("mailboxMessages", id);
+    const message = key && (await ctx.db.get(key));
+    if (!message || message.userId !== userId) return null;
+    return {
+      id: message._id,
+      source: await sourceInfo(ctx, message.source),
+      title: message.title,
+      body: message.body,
+      receivedAt: Math.floor(message._creationTime),
+      dataJson: message.dataJson,
+    };
+  },
+});
 
 async function getDeviceRegistrationByToken(ctx: MutationCtx | QueryCtx, deviceToken: string) {
   return await ctx.db

@@ -1,6 +1,7 @@
 import { z } from "zod";
 
-import { jsonObjectSchema, nonEmptyStringSchema } from "./shared.ts";
+import { sourceSlugSchema, sourceInfoSchema } from "./sources.ts";
+import { jsonObjectSchema, nonEmptyStringSchema, timestampSchema } from "./shared.ts";
 
 export const pushEnvironmentSchema = z.enum(["development", "production"]);
 
@@ -31,10 +32,24 @@ export const pushUnregisterResponseSchema = z.object({
 });
 
 export const pushSendRequestSchema = z.object({
+  source: sourceSlugSchema.optional(),
+  idempotencyKey: nonEmptyStringSchema.max(500).optional(),
   userId: nonEmptyStringSchema,
   title: nonEmptyStringSchema,
   body: nonEmptyStringSchema,
   data: jsonObjectSchema.optional(),
+});
+
+export const mailboxMessageResponseSchema = z.object({
+  ok: z.literal(true),
+  message: z.object({
+    id: nonEmptyStringSchema,
+    source: sourceInfoSchema,
+    title: nonEmptyStringSchema,
+    body: nonEmptyStringSchema,
+    receivedAt: timestampSchema,
+    data: jsonObjectSchema.optional(),
+  }),
 });
 
 export const pushTestRequestSchema = z.object({
@@ -45,6 +60,7 @@ export const pushTestRequestSchema = z.object({
 });
 
 export const pushResultSchema = z.object({
+  messageId: nonEmptyStringSchema.optional(),
   ok: z.boolean(),
   userId: nonEmptyStringSchema,
   sent: z.number().int().nonnegative(),

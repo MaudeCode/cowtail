@@ -2343,6 +2343,123 @@ extension Components {
                 }
             }
         }
+        /// - Remark: Generated from `#/components/schemas/MailboxMessageResponse`.
+        internal struct MailboxMessageResponse: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/MailboxMessageResponse/ok`.
+            internal var ok: Swift.Bool
+            /// - Remark: Generated from `#/components/schemas/MailboxMessageResponse/message`.
+            internal struct MessagePayload: Codable, Hashable, Sendable {
+                /// - Remark: Generated from `#/components/schemas/MailboxMessageResponse/message/id`.
+                internal var id: Swift.String
+                /// - Remark: Generated from `#/components/schemas/MailboxMessageResponse/message/source`.
+                internal struct SourcePayload: Codable, Hashable, Sendable {
+                    /// - Remark: Generated from `#/components/schemas/MailboxMessageResponse/message/source/slug`.
+                    internal var slug: Swift.String
+                    /// - Remark: Generated from `#/components/schemas/MailboxMessageResponse/message/source/displayName`.
+                    internal var displayName: Swift.String
+                    /// - Remark: Generated from `#/components/schemas/MailboxMessageResponse/message/source/iconUrl`.
+                    internal var iconUrl: Swift.String?
+                    /// Creates a new `SourcePayload`.
+                    ///
+                    /// - Parameters:
+                    ///   - slug:
+                    ///   - displayName:
+                    ///   - iconUrl:
+                    internal init(
+                        slug: Swift.String,
+                        displayName: Swift.String,
+                        iconUrl: Swift.String? = nil
+                    ) {
+                        self.slug = slug
+                        self.displayName = displayName
+                        self.iconUrl = iconUrl
+                    }
+                    internal enum CodingKeys: String, CodingKey {
+                        case slug
+                        case displayName
+                        case iconUrl
+                    }
+                }
+                /// - Remark: Generated from `#/components/schemas/MailboxMessageResponse/message/source`.
+                internal var source: Components.Schemas.MailboxMessageResponse.MessagePayload.SourcePayload
+                /// - Remark: Generated from `#/components/schemas/MailboxMessageResponse/message/title`.
+                internal var title: Swift.String
+                /// - Remark: Generated from `#/components/schemas/MailboxMessageResponse/message/body`.
+                internal var body: Swift.String
+                /// - Remark: Generated from `#/components/schemas/MailboxMessageResponse/message/receivedAt`.
+                internal var receivedAt: Swift.Int
+                /// - Remark: Generated from `#/components/schemas/MailboxMessageResponse/message/data`.
+                internal struct DataPayload: Codable, Hashable, Sendable {
+                    /// A container of undocumented properties.
+                    internal var additionalProperties: [String: OpenAPIRuntime.OpenAPIValueContainer?]
+                    /// Creates a new `DataPayload`.
+                    ///
+                    /// - Parameters:
+                    ///   - additionalProperties: A container of undocumented properties.
+                    internal init(additionalProperties: [String: OpenAPIRuntime.OpenAPIValueContainer?] = .init()) {
+                        self.additionalProperties = additionalProperties
+                    }
+                    internal init(from decoder: any Swift.Decoder) throws {
+                        additionalProperties = try decoder.decodeAdditionalProperties(knownKeys: [])
+                    }
+                    internal func encode(to encoder: any Swift.Encoder) throws {
+                        try encoder.encodeAdditionalProperties(additionalProperties)
+                    }
+                }
+                /// - Remark: Generated from `#/components/schemas/MailboxMessageResponse/message/data`.
+                internal var data: Components.Schemas.MailboxMessageResponse.MessagePayload.DataPayload?
+                /// Creates a new `MessagePayload`.
+                ///
+                /// - Parameters:
+                ///   - id:
+                ///   - source:
+                ///   - title:
+                ///   - body:
+                ///   - receivedAt:
+                ///   - data:
+                internal init(
+                    id: Swift.String,
+                    source: Components.Schemas.MailboxMessageResponse.MessagePayload.SourcePayload,
+                    title: Swift.String,
+                    body: Swift.String,
+                    receivedAt: Swift.Int,
+                    data: Components.Schemas.MailboxMessageResponse.MessagePayload.DataPayload? = nil
+                ) {
+                    self.id = id
+                    self.source = source
+                    self.title = title
+                    self.body = body
+                    self.receivedAt = receivedAt
+                    self.data = data
+                }
+                internal enum CodingKeys: String, CodingKey {
+                    case id
+                    case source
+                    case title
+                    case body
+                    case receivedAt
+                    case data
+                }
+            }
+            /// - Remark: Generated from `#/components/schemas/MailboxMessageResponse/message`.
+            internal var message: Components.Schemas.MailboxMessageResponse.MessagePayload
+            /// Creates a new `MailboxMessageResponse`.
+            ///
+            /// - Parameters:
+            ///   - ok:
+            ///   - message:
+            internal init(
+                ok: Swift.Bool,
+                message: Components.Schemas.MailboxMessageResponse.MessagePayload
+            ) {
+                self.ok = ok
+                self.message = message
+            }
+            internal enum CodingKeys: String, CodingKey {
+                case ok
+                case message
+            }
+        }
         /// - Remark: Generated from `#/components/schemas/ItemListResponse`.
         internal struct ItemListResponse: Codable, Hashable, Sendable {
             /// - Remark: Generated from `#/components/schemas/ItemListResponse/ok`.

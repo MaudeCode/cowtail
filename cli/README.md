@@ -12,6 +12,14 @@ Supply `--idempotency-key` when retrying a send, or omit it to create a separate
 Optional `--title`, `--link "View hold=https://library.example/hold"` and
 `--priority normal|urgent|silent` control the presentation.
 
+For a direct send to a specific account, `cowtail push send --user-id … --title … --body …`
+uses the service credential. Its JSON result includes the durable `messageId` and the APNs
+delivery counts. With no eligible device, the recipient can still retrieve the message at
+`GET /api/me/messages/<messageId>` using their app session. Supply `--source` to name a
+registered sender and `--idempotency-key` to reuse the same message and delivery result on
+retry. If the original delivery outcome is unknown, a keyed retry returns HTTP 409 with
+the accepted ID. `cowtail push test` remains a device diagnostic.
+
 ## Goals
 - Ship as an npm package that runs on Node
 - Keep the codebase in TypeScript

@@ -45,7 +45,9 @@ export async function sourceBySlug(ctx: QueryCtx, slug: string) {
     .unique();
 }
 
-function info(source: Pick<Doc<"sources">, "slug" | "displayName" | "iconStorageId">): SourceInfo {
+export function registeredSourceInfo(
+  source: Pick<Doc<"sources">, "slug" | "displayName" | "iconStorageId">,
+): SourceInfo {
   return {
     slug: source.slug,
     displayName: source.displayName,
@@ -56,12 +58,12 @@ function info(source: Pick<Doc<"sources">, "slug" | "displayName" | "iconStorage
 // An item from a source no row names, such as an old alert's `weekly-review`, shows its slug.
 export async function sourceInfo(ctx: QueryCtx, slug: string): Promise<SourceInfo> {
   const source = await sourceBySlug(ctx, slug);
-  return source ? info(source) : { slug, displayName: slug };
+  return source ? registeredSourceInfo(source) : { slug, displayName: slug };
 }
 
 function sourceRecord(source: Doc<"sources">): SourceRecord {
   return {
-    ...info(source),
+    ...registeredSourceInfo(source),
     enabled: source.enabled,
     hasToken: source.tokenHash !== undefined,
     createdAt: source.createdAt,

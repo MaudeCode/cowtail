@@ -84,6 +84,7 @@ import {
   pushRegisterResponseSchema,
   pushResultSchema,
   pushSendRequestSchema,
+  mailboxMessageResponseSchema,
   pushTestRequestSchema,
   pushUnregisterRequestSchema,
   pushUnregisterResponseSchema,
@@ -3063,14 +3064,52 @@ app.post("/api/push/send", async (c) => {
     return jsonError(normalizedData.error);
   }
 
-  const result = await sendPushToUser(c.env, {
-    userId: parsed.data.userId,
-    title: parsed.data.title,
-    body: parsed.data.body,
-    data: normalizedData.data,
+  const { userId, source, title, body: messageBody, idempotencyKey } = parsed.data;
+  const accepted = await c.env.runMutation(internal.push.acceptDirectSend, {
+    userId,
+    source,
+    title,
+    body: messageBody,
+    idempotencyKey,
+    dataJson: JSON.stringify(normalizedData.data),
   });
+  if (!accepted) return jsonError("Unknown or disabled source");
+  if (!accepted.created) {
+    if (accepted.receipt) return c.json(pushResultSchema.parse(JSON.parse(accepted.receipt)));
+    // Delivery may already have reached a device. Never submit a second push for this key.
+    return jsonError("Message accepted; delivery outcome unavailable", 409, {
+      messageId: accepted.id,
+    });
+  }
+  const result = await sendPushToUser(c.env, {
+    userId,
+    title,
+    body: messageBody,
+    data: { source: accepted.source, ...normalizedData.data, messageId: accepted.id },
+  });
+  const receipt = pushResultSchema.parse({ ...result, messageId: accepted.id });
+  await c.env.runMutation(internal.push.finishDirectSend, {
+    id: accepted.id,
+    receipt: JSON.stringify(receipt),
+  });
+  return c.json(receipt);
+});
 
-  return c.json(pushResultSchema.parse(result));
+app.get("/api/me/messages/:id", async (c) => {
+  const auth = await requireAppSession(c);
+  if ("error" in auth) return auth.error;
+  const message = await c.env.runQuery(internal.push.getMailboxMessage, {
+    userId: auth.userId,
+    id: c.req.param("id"),
+  });
+  if (!message) return jsonError("Message not found", 404);
+  const { dataJson, ...fields } = message;
+  return c.json(
+    mailboxMessageResponseSchema.parse({
+      ok: true,
+      message: { ...fields, data: dataJson && JSON.parse(dataJson) },
+    }),
+  );
 });
 
 async function handleRoundupTest(c: RouteContext) {

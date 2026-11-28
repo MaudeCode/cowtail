@@ -46,6 +46,7 @@ import {
   itemGraphQuerySchema,
   itemGraphResponseSchema,
   itemInboxResponseSchema,
+  mailboxMessageResponseSchema,
   itemListQuerySchema,
   itemListResponseSchema,
   itemRecordSchema,
@@ -440,6 +441,24 @@ registry.registerPath({
       "The item is closed, does not offer the action, or is not snoozed.",
       ErrorResponse,
     ),
+  },
+});
+
+registry.registerPath({
+  method: "get",
+  path: "/me/messages/{id}",
+  operationId: "getMailboxMessage",
+  tags: ["messages"],
+  summary: "Read a message addressed to the signed-in account",
+  security: [{ appSession: [] }],
+  request: { params: z.object({ id: nonEmptyStringSchema }) },
+  responses: {
+    200: jsonResponse(
+      "The saved message.",
+      mailboxMessageResponseSchema.meta({ id: "MailboxMessageResponse" }),
+    ),
+    401: jsonResponse("App session required.", ErrorResponse),
+    404: jsonResponse("Message not found.", ErrorResponse),
   },
 });
 
