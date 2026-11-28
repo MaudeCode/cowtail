@@ -73,6 +73,36 @@ describe("push registration mutations", () => {
   });
 });
 
+test("a direct send without devices stays readable and a diagnostic stays out of the mailbox", async () => {
+  const t = newBackend();
+  vi.stubEnv("PUSH_API_BEARER_TOKEN", "synthetic-service");
+  try {
+    const send = {
+      method: "POST",
+      bearer: "synthetic-service",
+      body: { userId: "reader", title: "Ready", body: "Your hold is ready" },
+    };
+    const accepted = await request(t, "/api/push/send", send);
+    expect(accepted.json).toMatchObject({
+      ok: true,
+      sent: 0,
+      failed: 0,
+      messageId: expect.any(String),
+    });
+    const saved = await request(
+      t,
+      `/api/me/messages/${(accepted.json as { messageId: string }).messageId}`,
+      { bearer: await seedSession(t, "reader") },
+    );
+    expect(saved.json).toMatchObject({ message: { body: send.body.body } });
+    const diagnostic = await request(t, "/api/push/test", send);
+    expect(diagnostic.status).toBe(200);
+    expect(await rows(t, "mailboxMessages")).toHaveLength(1);
+  } finally {
+    vi.unstubAllEnvs();
+  }
+});
+
 describe("the signed-in account's devices", () => {
   test("lists only the session user's enabled devices", async () => {
     const t = newBackend();

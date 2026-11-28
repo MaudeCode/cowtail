@@ -921,6 +921,15 @@ describe("built binary source commands", () => {
       };
       if (request.headers.authorization !== "Bearer secret-token") {
         response.writeHead(401).end();
+      } else if (line === "POST /actions/api/push/send") {
+        response.writeHead(409, { "content-type": "application/json" });
+        response.end(
+          JSON.stringify({
+            ok: false,
+            error: "Delivery outcome unavailable",
+            messageId: "accepted-1",
+          }),
+        );
       } else if (line === "POST /actions/api/messages") {
         reply({ id: "msg-1", created: true });
       } else if (line === "POST /actions/api/sources") {
@@ -961,6 +970,24 @@ describe("built binary source commands", () => {
 
   beforeEach(() => {
     requests.length = 0;
+  });
+
+  test("push send reports the accepted message ID on an uncertain keyed retry", async () => {
+    const result = await run(
+      "push",
+      "send",
+      "--user-id",
+      "reader",
+      "--title",
+      "Ready",
+      "--body",
+      "Ready",
+      "--idempotency-key",
+      "one",
+      "--json",
+    );
+    expect(result.status).toBe(1);
+    expect(JSON.parse(result.stderr)).toMatchObject({ ok: false, messageId: "accepted-1" });
   });
 
   test("send accepts message text as its only argument", async () => {

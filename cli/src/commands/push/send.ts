@@ -17,6 +17,13 @@ export class PushSendCommand extends JsonCommand {
     description: PUSH_SEND_DESCRIPTION,
   });
 
+  source = Option.String("--source", {
+    description: "Registered sender slug. Defaults to manual.",
+  });
+  idempotencyKey = Option.String("--idempotency-key", {
+    description: "Reuse this key when retrying the same send.",
+  });
+
   userId = Option.String(`--user-id`, {
     description: `Required. Apple sub or Cowtail user ID.`,
   });
@@ -35,6 +42,8 @@ export class PushSendCommand extends JsonCommand {
 
   async execute(): Promise<void> {
     const payloadResult = pushSendRequestSchema.safeParse({
+      source: this.source,
+      idempotencyKey: this.idempotencyKey,
       userId: requireNonEmptyString(this.userId, "user ID"),
       title: requireNonEmptyString(this.title, "title"),
       body: requireNonEmptyString(this.body, "body"),

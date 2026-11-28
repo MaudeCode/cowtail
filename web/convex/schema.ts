@@ -343,6 +343,20 @@ export default defineSchema({
     ])
     .index("by_target_status", ["target", "status"]),
 
+  // Direct sends can target any registered user. Workflow items belong to the Cowtail owner.
+  mailboxMessages: defineTable({
+    userId: v.string(),
+    source: v.string(),
+    title: v.string(),
+    body: v.string(),
+    dataJson: v.optional(v.string()),
+    idempotencyKey: v.optional(v.string()),
+    deliveryResultJson: v.optional(v.string()),
+    finishedAt: v.optional(v.number()),
+  })
+    .index("by_recipient_source_key", ["userId", "source", "idempotencyKey"])
+    .index("by_recipient", ["userId"]),
+
   deviceRegistrations: defineTable({
     userId: v.string(),
     deviceToken: v.string(),

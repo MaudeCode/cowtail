@@ -73,6 +73,11 @@ internal protocol APIProtocol: Sendable {
     /// - Remark: HTTP `POST /me/items/{id}/actions`.
     /// - Remark: Generated from `#/paths//me/items/{id}/actions/post(performItemAction)`.
     func performItemAction(_ input: Operations.PerformItemAction.Input) async throws -> Operations.PerformItemAction.Output
+    /// Read a message addressed to the signed-in account
+    ///
+    /// - Remark: HTTP `GET /me/messages/{id}`.
+    /// - Remark: Generated from `#/paths//me/messages/{id}/get(getMailboxMessage)`.
+    func getMailboxMessage(_ input: Operations.GetMailboxMessage.Input) async throws -> Operations.GetMailboxMessage.Output
     /// List items, newest first, filtered
     ///
     /// - Remark: HTTP `GET /items`.
@@ -339,6 +344,19 @@ extension APIProtocol {
             query: query,
             headers: headers,
             body: body
+        ))
+    }
+    /// Read a message addressed to the signed-in account
+    ///
+    /// - Remark: HTTP `GET /me/messages/{id}`.
+    /// - Remark: Generated from `#/paths//me/messages/{id}/get(getMailboxMessage)`.
+    internal func getMailboxMessage(
+        path: Operations.GetMailboxMessage.Input.Path,
+        headers: Operations.GetMailboxMessage.Input.Headers = .init()
+    ) async throws -> Operations.GetMailboxMessage.Output {
+        try await getMailboxMessage(Operations.GetMailboxMessage.Input(
+            path: path,
+            headers: headers
         ))
     }
     /// List items, newest first, filtered

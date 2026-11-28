@@ -3,10 +3,13 @@ import type { ErrorWithMeta } from "clipanion";
 export class CliError extends Error {
   exitCode: number;
 
-  constructor(message: string, options: { exitCode?: number } = {}) {
+  readonly messageId?: string;
+
+  constructor(message: string, options: { exitCode?: number; messageId?: string } = {}) {
     super(message);
     this.name = "CliError";
     this.exitCode = options.exitCode ?? 1;
+    this.messageId = options.messageId;
   }
 }
 

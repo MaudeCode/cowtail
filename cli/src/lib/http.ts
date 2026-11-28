@@ -46,7 +46,8 @@ function buildHeaders(requireServiceAuth: boolean) {
   return { config, headers };
 }
 
-async function readErrorMessage(response: HttpResponse): Promise<string> {
+function responseError(response: HttpResponse): CliError {
+  const prefix = `Request failed (${response.statusCode}): `;
   const contentType = Array.isArray(response.headers["content-type"])
     ? response.headers["content-type"][0]
     : response.headers["content-type"];
@@ -55,7 +56,7 @@ async function readErrorMessage(response: HttpResponse): Promise<string> {
     try {
       const payload = errorResponseSchema.safeParse(JSON.parse(response.body));
       if (payload.success) {
-        return payload.data.error;
+        return new CliError(prefix + payload.data.error, { messageId: payload.data.messageId });
       }
     } catch {
       // Fall through to body parsing below.
@@ -63,7 +64,7 @@ async function readErrorMessage(response: HttpResponse): Promise<string> {
   }
 
   const text = response.body.trim();
-  return text || response.statusMessage || "Request failed";
+  return new CliError(prefix + (text || response.statusMessage || "Request failed"));
 }
 
 function requestJson(
@@ -152,8 +153,7 @@ async function requestJsonResponse<T>(
   }
 
   if (response.statusCode < 200 || response.statusCode >= 300) {
-    const message = await readErrorMessage(response);
-    throw new CliError(`Request failed (${response.statusCode}): ${message}`);
+    throw responseError(response);
   }
 
   try {

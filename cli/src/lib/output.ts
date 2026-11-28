@@ -62,9 +62,11 @@ export function handleCommandError(
     printJson(stream, {
       ok: false,
       error: cliError.message,
+      messageId: cliError.messageId,
     });
   } else {
     printLine(stream, cliError.message);
+    if (cliError.messageId) printLine(stream, `Accepted message ID: ${cliError.messageId}`);
   }
 
   process.exitCode = cliError.exitCode;

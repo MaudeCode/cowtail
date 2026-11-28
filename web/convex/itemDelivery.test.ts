@@ -96,6 +96,41 @@ const syncPushes = () => sent().filter((args) => args.pushType === "background")
 const pushTitles = () => alertPushes().map((args) => args.title);
 
 describe("item delivery", () => {
+  test("direct sends retain an account-owned message and a keyed retry reuses its delivery", async () => {
+    const t = await newBackendWithSources("cron");
+    const body = {
+      userId: "reader",
+      source: "hermes",
+      title: "Ready",
+      body: "Report is ready",
+      data: { messageId: "sender-message", url: "https://reports.example/one" },
+      idempotencyKey: "report-1",
+    };
+    const send = () => request(t, "/api/push/send", { method: "POST", bearer: SERVICE, body });
+    const first = await send();
+    expect(first.status).toBe(200);
+    const accepted = first.json as { messageId: string };
+    expect(accepted.messageId).toEqual(expect.any(String));
+    expect((await send()).json).toEqual(first.json);
+    expect(alertPushes()).toHaveLength(1);
+    expect(alertPushes()[0]).toMatchObject({
+      userId: "reader",
+      data: { ...body.data, mailboxMessageId: accepted.messageId },
+    });
+    const url = `/api/me/messages/${accepted.messageId}`;
+    const own = await request(t, url, { bearer: await seedSession(t, "reader") });
+    expect(own.json).toMatchObject({
+      message: {
+        id: accepted.messageId,
+        title: body.title,
+        body: body.body,
+        source: { slug: "hermes" },
+        data: body.data,
+      },
+    });
+    expect((await request(t, url, { bearer: await ownerSession(t) })).status).toBe(404);
+  });
+
   test("a registered service sends a message once and retries retain its accepted ID", async () => {
     const t = await newBackendWithSources("cron");
     const registration = await request(t, "/api/sources", {
