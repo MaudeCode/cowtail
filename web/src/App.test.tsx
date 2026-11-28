@@ -172,7 +172,7 @@ const graph = {
 
 describe("each area's sections, in its figure's order", () => {
   test.each([
-    ["/", ["Needs you", "Hermes is on it", "Upcoming", "Cluster", "Hermes"]],
+    ["/activity", ["Needs you", "Hermes is on it", "Upcoming", "Cluster", "Hermes"]],
     [
       "/cluster",
       ["Alert pipeline", "Nodes", "Ceph", "Firing by namespace", "Volume · 7 days", "Noisiest"],
@@ -194,7 +194,7 @@ describe("each area's sections, in its figure's order", () => {
       "/items/item-9",
       ["Timeline", "container_memory_working_set_bytes", "Details", "Fix", "Past occurrences"],
     ],
-    ["/settings", ["Notifications", "Account", "Urgency overrides"]],
+    ["/settings", ["Notifications", "Services", "Account", "Urgency overrides"]],
   ])("%s", async (route, labels) => {
     stubApi(
       signedIn({
@@ -224,7 +224,7 @@ describe("each area's sections, in its figure's order", () => {
   });
 });
 
-test.each(["/", "/cluster"])(
+test.each(["/activity", "/cluster"])(
   "%s shows the alert pipeline's state and its last Watchdog",
   async (route) => {
     stubApi(
@@ -237,6 +237,83 @@ test.each(["/", "/cluster"])(
     expect(screen.getByText(/2m ago/)).toBeInTheDocument();
   },
 );
+
+test("the mailbox opens a body-only message and marks it read", async () => {
+  const source = { slug: "library", displayName: "Library" };
+  const row = {
+    id: "hold-1",
+    source,
+    title: "Library",
+    hasTitle: false,
+    bodyPreview: "Your hold is ready",
+    receivedAt: NOW,
+    unread: true,
+  };
+  const detail = {
+    ...row,
+    body: "Your hold is ready",
+    links: [{ label: "Pickup details", url: "https://library.example/hold" }],
+  };
+  const { calls } = stubApi(
+    signedIn({
+      "GET /actions/api/me/messages": {
+        ok: true,
+        badge: 1,
+        historyPending: false,
+        messages: [row],
+      },
+      "GET /actions/api/me/messages/hold-1": { ok: true, message: detail },
+      "PUT /actions/api/me/messages/hold-1/read": {
+        ok: true,
+        message: { ...detail, unread: false },
+        badge: 0,
+      },
+    }),
+  );
+  renderApp("/");
+  await screen.findByRole("navigation");
+  expect(screen.getByRole("heading", { name: "All messages" })).toBeInTheDocument();
+  await userEvent.click(await screen.findByRole("link", { name: /Your hold is ready/ }));
+  expect(await screen.findByRole("link", { name: "Pickup details" })).toHaveAttribute(
+    "href",
+    "https://library.example/hold",
+  );
+  await waitFor(() =>
+    expect(calls.some((c) => c.method === "PUT" && c.path.endsWith("/hold-1/read"))).toBe(true),
+  );
+});
+
+test("a refused sender mute restores the confirmed switch and shows its error", async () => {
+  const route = "GET /actions/api/me/notification-preferences/services";
+  const source = {
+    slug: "library",
+    displayName: "Library",
+    revision: 0,
+    mode: "all",
+    notificationsEnabled: true,
+    allowUrgentWhileMuted: true,
+  };
+  let refuse: ((r: unknown) => void) | undefined;
+  stubApi({
+    ...signedIn({ [route]: { ok: true, services: [source] } }),
+    get "PUT /actions/api/me/notification-preferences/services/library"() {
+      return new Promise((resolve) => {
+        refuse = resolve;
+      });
+    },
+  });
+  renderApp("/settings");
+  const toggle = await screen.findByRole("switch", { name: "Notifications for Library" });
+  await userEvent.click(toggle);
+  expect(toggle).toHaveAttribute("aria-checked", "false");
+  expect(
+    screen.getByRole("switch", { name: "Allow urgent alerts while Library is muted" }),
+  ).toBeChecked();
+  await waitFor(() => expect(refuse).toBeDefined());
+  refuse!({ status: 403, body: { ok: false, error: "Setting refused" } });
+  expect(await screen.findByText("Setting refused")).toBeInTheDocument();
+  expect(toggle).toBeChecked();
+});
 
 describe("acting from Home", () => {
   const approval = item({
@@ -264,7 +341,7 @@ describe("acting from Home", () => {
   test("every action is an icon button with a name and a tooltip; only a choice's options are words", async () => {
     stubApi(routes());
 
-    renderApp("/");
+    renderApp("/activity");
 
     const needsYou = (await screen.findByText("Restart ingress in edge?")).closest("section")!;
     const buttons = within(needsYou).getAllByRole("button");
@@ -298,7 +375,7 @@ describe("acting from Home", () => {
       ...routes(),
       [`POST /actions/api/me/items/${id}/actions`]: { ok: true, item: item({ id }) },
     });
-    renderApp("/");
+    renderApp("/activity");
 
     await userEvent.click(await screen.findByRole("button", { name }));
     for (const step of follow) {
@@ -339,7 +416,7 @@ describe("acting from Home", () => {
         },
       }),
     );
-    renderApp("/");
+    renderApp("/activity");
 
     const button = await screen.findByRole("button", { name: "Restart Hermes gateway" });
     expect(button.querySelector("svg")).not.toBeNull();
@@ -376,7 +453,7 @@ describe("acting from Home", () => {
       }),
     );
 
-    renderApp("/");
+    renderApp("/activity");
 
     const approve = await screen.findByRole("button", {
       name: "Approve in the iOS app, with Face ID",
@@ -400,7 +477,7 @@ describe("acting from Home", () => {
 
   test("Snooze opens the server's four presets, each with its time, then a custom time", async () => {
     stubApi({ ...routes(), [SNOOZE_OPTIONS]: options });
-    renderApp("/");
+    renderApp("/activity");
 
     await userEvent.click(await screen.findByRole("button", { name: "Snooze" }));
 
@@ -426,7 +503,7 @@ describe("acting from Home", () => {
       [SNOOZE_OPTIONS]: options,
       "POST /actions/api/me/items/alert-1/actions": { ok: true, item: alert },
     });
-    renderApp("/");
+    renderApp("/activity");
 
     await userEvent.click(await screen.findByRole("button", { name: "Snooze" }));
     await userEvent.click(await screen.findByRole("button", { name: /^Tomorrow/ }));
@@ -448,7 +525,7 @@ describe("acting from Home", () => {
       [SNOOZE_OPTIONS]: options,
       "POST /actions/api/me/items/alert-1/actions": { ok: true, item: alert },
     });
-    renderApp("/");
+    renderApp("/activity");
 
     await userEvent.click(await screen.findByRole("button", { name: "Snooze" }));
     await userEvent.type(screen.getByLabelText("Custom"), "2030-01-02T09:00");
@@ -471,7 +548,7 @@ describe("acting from Home", () => {
       [SNOOZE_OPTIONS]: options,
       "POST /actions/api/me/items/alert-1/actions": new Promise(() => {}),
     });
-    renderApp("/");
+    renderApp("/activity");
 
     await userEvent.click(await screen.findByRole("button", { name: "Snooze" }));
     await userEvent.click(await screen.findByRole("button", { name: /^Tomorrow/ }));
@@ -521,7 +598,7 @@ describe("overlapping snoozes", () => {
       }),
       "POST /actions/api/me/items/second-1/actions": new Promise(() => {}),
     });
-    renderApp("/");
+    renderApp("/activity");
 
     await snooze("First alert");
     await snooze("Second alert");
@@ -554,7 +631,7 @@ describe("Upcoming on Home", () => {
       ...routes(),
       "POST /actions/api/me/items/snoozed-1/actions": { ok: true, item: snoozed },
     });
-    renderApp("/");
+    renderApp("/activity");
 
     const upcoming = (await screen.findByText("CephOSDNearFull")).closest("section")!;
     expect(within(upcoming).getByText("02 Jan 09:00")).toBeInTheDocument();
@@ -579,7 +656,7 @@ describe("Upcoming on Home", () => {
       availableActions: [{ type: "ack" }],
     });
     stubApi(signedIn({ "GET /actions/api/items/inbox": inbox({ upcoming: [snoozed, held] }) }));
-    renderApp("/");
+    renderApp("/activity");
 
     const row = (title: string) =>
       screen.getByText(title).closest<HTMLElement>("div.flex.flex-wrap")!;
@@ -591,7 +668,7 @@ describe("Upcoming on Home", () => {
 
   test("Unsnooze moves the item to the section the server said it returns to, before it answers", async () => {
     stubApi({ ...routes(), "POST /actions/api/me/items/snoozed-1/actions": new Promise(() => {}) });
-    renderApp("/");
+    renderApp("/activity");
 
     await userEvent.click(await screen.findByRole("button", { name: "Unsnooze" }));
 
@@ -601,7 +678,7 @@ describe("Upcoming on Home", () => {
 
   test("an inbox reread while the unsnooze is on its way keeps the item where it moved", async () => {
     stubApi({ ...routes(), "POST /actions/api/me/items/snoozed-1/actions": new Promise(() => {}) });
-    const { queryClient } = renderApp("/");
+    const { queryClient } = renderApp("/activity");
 
     await userEvent.click(await screen.findByRole("button", { name: "Unsnooze" }));
     await queryClient.refetchQueries({ queryKey: ["inbox"] });
@@ -622,7 +699,7 @@ describe("Upcoming on Home", () => {
         answerUnsnooze = resolve;
       }),
     });
-    renderApp("/");
+    renderApp("/activity");
     const posts = () => calls.filter((call) => call.method === "POST").map((call) => call.body);
 
     await userEvent.click(await screen.findByRole("button", { name: "Unsnooze" }));
@@ -643,7 +720,7 @@ describe("Upcoming on Home", () => {
         body: { ok: false, error: "Item is not snoozed" },
       },
     });
-    renderApp("/");
+    renderApp("/activity");
 
     await userEvent.click(await screen.findByRole("button", { name: "Unsnooze" }));
 
@@ -665,7 +742,7 @@ describe("maintenance windows", () => {
 
   test("a running window's banner sits above Needs you with what it silences and the time left", async () => {
     stubApi(routes());
-    renderApp("/");
+    renderApp("/activity");
 
     const shown = await banner();
     expect(shown).toHaveTextContent("All alerts silenced · 42m left");
@@ -677,7 +754,7 @@ describe("maintenance windows", () => {
 
   test("a window Alertmanager did not silence says so in its banner", async () => {
     stubApi(routes([{ ...running, silenceIds: [], silenceError: "Alertmanager answered 503" }]));
-    renderApp("/");
+    renderApp("/activity");
 
     expect(within(await banner()).getByRole("alert")).toHaveTextContent(
       "Alertmanager did not silence these alerts: Alertmanager answered 503",
@@ -689,7 +766,7 @@ describe("maintenance windows", () => {
       ...routes(),
       "POST /actions/api/me/maintenance-windows/window-1/end": new Promise(() => {}),
     });
-    renderApp("/");
+    renderApp("/activity");
 
     await userEvent.click(within(await banner()).getByRole("button", { name: "End window" }));
 
@@ -707,7 +784,7 @@ describe("maintenance windows", () => {
         body: { ok: false, error: "Maintenance window not found" },
       },
     });
-    renderApp("/");
+    renderApp("/activity");
 
     await userEvent.click(within(await banner()).getByRole("button", { name: "End window" }));
 
@@ -737,7 +814,7 @@ describe("maintenance windows", () => {
         return { ok: true, window: started };
       },
     });
-    renderApp("/");
+    renderApp("/activity");
 
     await userEvent.click(
       await screen.findByRole("button", { name: "Start a maintenance window" }),
@@ -1221,22 +1298,22 @@ describe("Hermes", () => {
   test("the top bar links Hermes between History and Settings, with its dot in the server's level", async () => {
     stubApi(signedIn({ "GET /actions/api/items/inbox": inbox() }));
 
-    renderApp("/");
+    renderApp("/activity");
 
     const nav = await screen.findByRole("navigation");
     expect(
       within(nav)
         .getAllByRole("link")
         .map((link) => link.textContent),
-    ).toEqual(["Home", "Cluster", "History", "Hermes", "Settings"]);
+    ).toEqual(["Inbox", "Cluster", "History", "Hermes", "Settings"]);
     const chip = screen.getByText("hermes").parentElement!;
     await waitFor(() => expect(chip.querySelector("i")).toHaveClass("bg-warn"));
   });
 
-  test("Home's Hermes block shows the heartbeat with the model, then the failing cron count", async () => {
+  test("Activity's Hermes block shows the heartbeat with the model, then the failing cron count", async () => {
     stubApi(signedIn({ "GET /actions/api/items/inbox": inbox() }));
 
-    renderApp("/");
+    renderApp("/activity");
 
     expect(await screen.findByText("Heartbeat 38s ago")).toBeInTheDocument();
     expect(screen.getAllByText("opus-5.5 · anthropic")).toHaveLength(1);
@@ -1415,7 +1492,7 @@ describe("incidents", () => {
         [INCIDENT]: incidentDetail(),
       }),
     );
-    renderApp("/");
+    renderApp("/activity");
 
     const row = await screen.findByRole("link", { name: /Storage outage/ });
     expect(row).toHaveTextContent("Incident · 11 items · now · 47m");

@@ -365,6 +365,8 @@ export const SESSION = "GET /actions/api/me/notification-preferences";
 export function signedIn(routes: Record<string, unknown> = {}) {
   return {
     [SESSION]: { ok: true, preferences },
+    "GET /actions/api/me/notification-preferences/services": { ok: true, services: [] },
+    "GET /actions/api/me/messages": { ok: true, messages: [], historyPending: false, badge: 0 },
     "GET /actions/api/health": health,
     "GET /actions/api/hermes/status": hermesStatus,
     [MAINTENANCE]: { ok: true, active: [], recent: [], sourceChoices: [] },

@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { useParams } from "react-router-dom";
 
+import { QuickMute } from "../components/items/SenderControls";
 import ItemActions from "../components/items/ItemActions";
 import { incidentPath } from "../components/items/ItemRow";
 import SourceIcon from "../components/items/SourceIcon";
@@ -104,6 +105,7 @@ export default function ItemDetail() {
           <h1 className="text-[1.05rem] font-medium break-words">{item.title}</h1>
         </div>
         <div className="flex flex-wrap items-center gap-1.5">
+          <QuickMute slug={item.sourceInfo.slug} />
           <Badge>{item.kind}</Badge>
           <Badge tone={urgencyTone[item.urgency]}>{item.urgency}</Badge>
           <Badge tone={stateTone[item.state]}>{item.state}</Badge>

@@ -225,6 +225,32 @@ describe("item delivery", () => {
     expect(batch.json).toMatchObject({ messages: [{ title: "First" }, { title: "Second" }] });
   });
 
+  test("undoing a quick mute cannot overwrite a subsequent settings edit", async () => {
+    const t = await newBackendWithSources();
+    const bearer = await ownerSession(t);
+    const path = "/api/me/notification-preferences/services/hermes";
+    const mute = (await setSenderSwitch(t, "notificationsEnabled", false, bearer)) as {
+      service: { revision: number };
+    };
+    await setSenderSwitch(t, "allowUrgentWhileMuted", false, bearer);
+    const undo = await request(t, path, {
+      method: "PUT",
+      bearer,
+      body: {
+        field: "notificationsEnabled",
+        enabled: true,
+        expectedRevision: mute.service.revision,
+      },
+    });
+    expect(undo.status).toBe(409);
+    const filtered = await request(
+      t,
+      "/api/me/notification-preferences/services?mode=muted&q=Herm",
+      { bearer },
+    );
+    expect(filtered.json).toMatchObject({ services: [{ slug: "hermes", mode: "muted" }] });
+  });
+
   test("a service mute filters a pending mixed batch and checks the urgent exception again on repeat", async () => {
     const t = await newBackendWithSources("cron");
     const settings = await request(t, "/api/me/notification-preferences/services", {

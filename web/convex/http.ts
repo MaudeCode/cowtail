@@ -2936,6 +2936,8 @@ app.get("/api/me/notification-preferences/services", async (c) => {
     const page = await c.env.runQuery(internal.notificationPreferences.listServices, {
       userId: auth.userId,
       cursor,
+      q: c.req.query("q"),
+      mode: c.req.query("mode"),
     });
     return c.json(servicePreferencesPageSchema.parse({ ok: true, ...page }));
   } catch (error) {
@@ -2955,6 +2957,7 @@ app.put("/api/me/notification-preferences/services/:source", async (c) => {
     source: c.req.param("source"),
     ...update.data,
   });
+  if (service === "conflict") return jsonError("Sender settings changed since this mute.", 409);
   if (!service) return jsonError("Source not found", 404);
   return c.json(servicePreferenceResponseSchema.parse({ ok: true, service }));
 });
@@ -3178,6 +3181,9 @@ app.get("/api/me/messages/batches/:id", async (c) => {
     userId: auth.userId,
     id: c.req.param("id"),
     offset: q.data.offset ?? 0,
+    source: q.data.source,
+    q: q.data.q,
+    unread: q.data.unread === undefined ? undefined : q.data.unread === "true",
     limit: q.data.limit ?? 40,
   });
   if (!batch) return jsonError("Batch not found", 404);

@@ -806,42 +806,7 @@
           "services": {
             "type": "array",
             "items": {
-              "type": "object",
-              "properties": {
-                "slug": {
-                  "type": "string",
-                  "minLength": 1
-                },
-                "displayName": {
-                  "type": "string",
-                  "minLength": 1
-                },
-                "iconUrl": {
-                  "type": "string",
-                  "format": "uri"
-                },
-                "notificationsEnabled": {
-                  "type": "boolean"
-                },
-                "allowUrgentWhileMuted": {
-                  "type": "boolean"
-                },
-                "mode": {
-                  "type": "string",
-                  "enum": [
-                    "all",
-                    "urgent_only",
-                    "muted"
-                  ]
-                }
-              },
-              "required": [
-                "slug",
-                "displayName",
-                "notificationsEnabled",
-                "allowUrgentWhileMuted",
-                "mode"
-              ]
+              "$ref": "#/components/schemas/ServiceNotificationPreference"
             }
           },
           "nextCursor": {
@@ -854,6 +819,48 @@
           "services"
         ]
       },
+      "ServiceNotificationPreference": {
+        "type": "object",
+        "properties": {
+          "slug": {
+            "type": "string",
+            "minLength": 1
+          },
+          "displayName": {
+            "type": "string",
+            "minLength": 1
+          },
+          "iconUrl": {
+            "type": "string",
+            "format": "uri"
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "notificationsEnabled": {
+            "type": "boolean"
+          },
+          "allowUrgentWhileMuted": {
+            "type": "boolean"
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "all",
+              "urgent_only",
+              "muted"
+            ]
+          }
+        },
+        "required": [
+          "slug",
+          "displayName",
+          "notificationsEnabled",
+          "allowUrgentWhileMuted",
+          "mode"
+        ]
+      },
       "ServicePreferenceResponse": {
         "type": "object",
         "properties": {
@@ -864,42 +871,7 @@
             ]
           },
           "service": {
-            "type": "object",
-            "properties": {
-              "slug": {
-                "type": "string",
-                "minLength": 1
-              },
-              "displayName": {
-                "type": "string",
-                "minLength": 1
-              },
-              "iconUrl": {
-                "type": "string",
-                "format": "uri"
-              },
-              "notificationsEnabled": {
-                "type": "boolean"
-              },
-              "allowUrgentWhileMuted": {
-                "type": "boolean"
-              },
-              "mode": {
-                "type": "string",
-                "enum": [
-                  "all",
-                  "urgent_only",
-                  "muted"
-                ]
-              }
-            },
-            "required": [
-              "slug",
-              "displayName",
-              "notificationsEnabled",
-              "allowUrgentWhileMuted",
-              "mode"
-            ]
+            "$ref": "#/components/schemas/ServiceNotificationPreference"
           }
         },
         "required": [
@@ -919,6 +891,10 @@
           },
           "enabled": {
             "type": "boolean"
+          },
+          "expectedRevision": {
+            "type": "integer",
+            "minimum": 0
           }
         },
         "required": [
@@ -4452,6 +4428,27 @@
             "required": false,
             "name": "cursor",
             "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": false,
+            "name": "q",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "all",
+                "urgent_only",
+                "muted"
+              ]
+            },
+            "required": false,
+            "name": "mode",
+            "in": "query"
           }
         ],
         "responses": {
@@ -4882,6 +4879,36 @@
             "required": true,
             "name": "id",
             "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": false,
+            "name": "source",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ]
+            },
+            "required": false,
+            "name": "unread",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            },
+            "required": false,
+            "name": "q",
+            "in": "query"
           },
           {
             "schema": {

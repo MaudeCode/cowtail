@@ -86,10 +86,12 @@ export const mailboxReadRequestSchema = z.strictObject({ read: z.boolean() });
 export const mailboxReadResponseSchema = mailboxMessageResponseSchema.extend({
   badge: z.number().int().nonnegative(),
 });
-export const mailboxBatchQuerySchema = z.object({
-  offset: z.coerce.number().int().nonnegative().optional(),
-  limit: z.coerce.number().int().min(1).max(100).optional(),
-});
+export const mailboxBatchQuerySchema = mailboxPageQuerySchema
+  .omit({ cursor: true, limit: true })
+  .extend({
+    offset: z.coerce.number().int().nonnegative().optional(),
+    limit: z.coerce.number().int().min(1).max(100).optional(),
+  });
 export const mailboxBatchResponseSchema = z.object({
   ok: z.literal(true),
   messages: z.array(mailboxRowSchema),

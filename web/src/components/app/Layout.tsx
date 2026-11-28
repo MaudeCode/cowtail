@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { NavLink, Outlet } from "react-router-dom";
+import { NavLink, Outlet, useLocation } from "react-router-dom";
 
 import { hermesLevelTone, pipelineTone, type Tone } from "../../lib/itemPresentation";
 import { healthQuery, hermesStatusQuery } from "../../lib/queries";
@@ -8,7 +8,7 @@ import type { IconName } from "../ui/Icon";
 import { MaintenanceButton } from "./Maintenance";
 
 const links: [string, string, IconName][] = [
-  ["/", "Home", "inbox"],
+  ["/", "Inbox", "inbox"],
   ["/cluster", "Cluster", "server"],
   ["/history", "History", "history"],
   ["/hermes", "Hermes", "spark"],
@@ -37,6 +37,8 @@ function HermesChip() {
 
 // Every signed-in page: the brand, the areas, and the cluster's and Hermes's state.
 export default function Layout() {
+  const { pathname } = useLocation();
+  const mailbox = pathname === "/" || pathname.startsWith("/messages/");
   return (
     <div className="min-h-screen bg-bg text-[0.8125rem] text-txt">
       <header className="flex items-center gap-[22px] border-b border-line px-[22px] py-3 max-[959px]:gap-4 max-[959px]:px-4">
@@ -61,11 +63,13 @@ export default function Layout() {
             </NavLink>
           ))}
         </nav>
-        <span className="ml-auto flex items-center gap-1.5">
-          <ClusterChip />
-          <HermesChip />
-          <MaintenanceButton />
-        </span>
+        {!mailbox && (
+          <span className="ml-auto flex items-center gap-1.5">
+            <ClusterChip />
+            <HermesChip />
+            <MaintenanceButton />
+          </span>
+        )}
       </header>
       <main className="px-[22px] pb-[22px] max-[959px]:px-4">
         <Outlet />

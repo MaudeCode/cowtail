@@ -130,6 +130,7 @@ figcaption{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:13px
 .top{display:flex;align-items:center;gap:22px;padding:12px 22px;border-bottom:1px solid var(--ln)}
 .brand{font-weight:700;letter-spacing:.22em;color:var(--acct)}
 .top a{color:var(--mut);display:flex;gap:6px;align-items:center}
+.mailbox-nav .sp{display:none}
 .top a.on{color:var(--tx);font-weight:600}
 .top .sp{margin-left:auto;display:flex;gap:10px;align-items:center}
 .pg{padding:2px 22px 22px}
@@ -783,10 +784,21 @@ COWTAIL_OWNER_OIDC_SUBJECT</pre></div></div>
  </div>
 </div></div></figure>
 
-<figure id="web-home" class="w"><figcaption>Home <span class="k">COW-13</span><span class="k">COW-14</span><span class="k">COW-72</span></figcaption>
+<figure id="web-home" class="w"><figcaption>All messages</figcaption><div class="dw"><div class="m desk">
+ <div class="url">cowtail.example/</div><div class="top mailbox-nav" data-on="Inbox" data-h></div><div class="pg" style="max-width:768px;margin:auto">
+ <div class="row"><h2 class="g">All messages</h2><button class="ib" title="Activity"><svg><use href="#layers"/></svg></button></div><div class="chips"><button class="ib" title="Filter"><svg><use href="#filter"/></svg></button><span class="s">2 unread</span></div>
+ <div class="row"><span class="src"><svg><use href="#box"/></svg></span><div class="g"><div class="s">Library · 10:12</div><div class="t">Your hold is ready for pickup.</div></div><button class="ib" title="Message actions">⋯</button></div>
+ <div class="row"><span class="src"><svg><use href="#bell"/></svg></span><div class="g"><div class="s">Front door · 09:57</div><div class="t">Front door</div><div class="s">Someone rang the front doorbell.</div></div><button class="ib" title="Message actions">⋯</button></div>
+ </div></div></div></figure>
+<figure id="web-message" class="w"><figcaption>Message detail</figcaption><div class="dw"><div class="m desk">
+ <div class="url">cowtail.example/messages/hold</div><div class="top mailbox-nav" data-on="Inbox" data-h></div><div class="pg" style="max-width:768px;margin:auto">
+ <div class="chips"><button class="ib" title="Back to messages"><svg><use href="#reply"/></svg></button><button class="ib" title="Mute Library"><svg><use href="#bell"/></svg></button><button class="ib" title="Mark unread"><svg><use href="#inbox"/></svg></button></div>
+ <div class="row"><span class="src"><svg><use href="#box"/></svg></span><span>Library · 10:12</span></div><p>Your hold is ready for pickup.</p><a>Pickup details</a></div></div></div></figure>
+
+<figure id="web-activity" class="w"><figcaption>Activity <span class="k">COW-13</span><span class="k">COW-14</span><span class="k">COW-72</span></figcaption>
 <div class="dw"><div class="m desk">
- <div class="url">cowtail.example/</div>
- <div class="top" data-on="Home"></div>
+ <div class="url">cowtail.example/activity</div>
+ <div class="top" data-on="Inbox"></div>
  <div class="pg">
   <div class="cols" style="grid-template-columns:1.65fr 1fr">
    <div>
@@ -849,9 +861,9 @@ COWTAIL_OWNER_OIDC_SUBJECT</pre></div></div>
 <figure id="web-item" class="w"><figcaption>Item detail <span class="k">COW-13</span><span class="k">COW-21</span><span class="k">COW-22</span><span class="k">COW-18</span></figcaption>
 <div class="dw"><div class="m desk">
  <div class="url">cowtail.example/items/j57d2k</div>
- <div class="top" data-on="Home"></div>
+ <div class="top" data-on="Inbox"></div>
  <div class="pg">
-  <div class="row" style="border-bottom:1px solid var(--ln2);padding:14px 0 12px;align-items:center"><span class="src" style="width:30px;height:30px"><svg><use href="#bell"/></svg></span><div class="g"><div class="s">Alertmanager · media / transcoder-7d9f</div><div class="t" style="font-size:17px">KubePodCrashLooping</div></div><span class="chips"><span class="chip">alert</span><span class="chip c-now">now</span><span class="chip c-ok">resolved</span><span class="chip">×6</span><span class="chip"><svg><use href="#layers"/></svg>Media outage</span><span class="tag">COW-18</span></span><div class="acts" style="margin-left:14px"><button class="ib" title="Acknowledge"><svg><use href="#ack"/></svg></button><button class="ib" title="Snooze"><svg><use href="#clock"/></svg></button><button class="ib" title="Open in Grafana"><svg><use href="#link"/></svg></button></div></div>
+  <div class="row" style="border-bottom:1px solid var(--ln2);padding:14px 0 12px;align-items:center"><span class="src" style="width:30px;height:30px"><svg><use href="#bell"/></svg></span><div class="g"><div class="s">Alertmanager · media / transcoder-7d9f</div><div class="t" style="font-size:17px">KubePodCrashLooping</div></div><button class="ib" title="Mute sender"><svg><use href="#bell"/></svg></button><span class="chips"><span class="chip">alert</span><span class="chip c-now">now</span><span class="chip c-ok">resolved</span><span class="chip">×6</span><span class="chip"><svg><use href="#layers"/></svg>Media outage</span><span class="tag">COW-18</span></span><div class="acts" style="margin-left:14px"><button class="ib" title="Acknowledge"><svg><use href="#ack"/></svg></button><button class="ib" title="Snooze"><svg><use href="#clock"/></svg></button><button class="ib" title="Open in Grafana"><svg><use href="#link"/></svg></button></div></div>
   <div class="cols" style="grid-template-columns:1fr 1fr">
    <div>
     <div class="lab"><span>Timeline</span></div>
@@ -948,6 +960,10 @@ transcoder-7d9f   212m   610Mi      (limit 512Mi)</pre>
     <div class="kv"><span>From · to · time zone</span><span class="chips"><span class="fld mono">22:00</span><span class="fld mono">07:30</span><span class="fld">America/Chicago</span></span></div>
     <div class="kv"><span>Require Face ID for approvals<div class="s">Applies on iOS.</div></span><span class="sw on"></span></div>
     <div class="kv"><span>Daily roundup</span><span class="sw on"></span></div>
+    <div class="lab"><span>Services</span></div><button class="ib" title="Filter"><svg><use href="#filter"/></svg></button>
+    <div class="kv"><span>Library</span><span class="sw on"></span></div>
+    <div class="kv"><span>Front door · Urgent only</span><span class="sw"></span></div>
+    <div class="kv"><span>Allow urgent alerts while muted</span><span class="sw on"></span></div>
     <div class="lab"><span>Account</span></div>
     <div class="kv"><span>Signed in</span><button class="ib" title="Sign out"><svg><use href="#out"/></svg></button></div>
    </div>
@@ -1119,7 +1135,7 @@ $$('.phone').forEach(p=>{
   if(!p.querySelector('.lock,.dim'))p.insertAdjacentHTML('afterbegin','<div class="sb"><span>9:41</span><span class="mono">5G</span></div>');
   if(p.dataset.tab)p.insertAdjacentHTML('beforeend',`<div class="tabs">${TABS.map(([t,i])=>`<span class="${t==p.dataset.tab?'on':''}">${ic(i)}${t}</span>`).join('')}</div>`);
 });
-$$('.top').forEach(t=>t.innerHTML=`<span class="brand">COWTAIL</span>`+[['Home','inbox'],['Cluster','server'],['History','history'],['Hermes','spark'],['Settings','gear']].filter(n=>n[0]!='Hermes'||'h' in t.dataset).map(([n,i])=>`<a class="${n==t.dataset.on?'on':''}">${ic(i)}${n}</a>`).join('')+`<span class="sp"><span class="chip"><i class="dot"></i>cluster</span>${'h' in t.dataset?`<span class="chip"><i class="dot"></i>hermes</span><button class="ib" title="Start a maintenance window">${ic('wrench')}</button>`:''}</span>`);
+$$('.top').forEach(t=>t.innerHTML=`<span class="brand">COWTAIL</span>`+[['Inbox','inbox'],['Cluster','server'],['History','history'],['Hermes','spark'],['Settings','gear']].filter(n=>n[0]!='Hermes'||'h' in t.dataset).map(([n,i])=>`<a class="${n==t.dataset.on?'on':''}">${ic(i)}${n}</a>`).join('')+`<span class="sp"><span class="chip"><i class="dot"></i>cluster</span>${'h' in t.dataset?`<span class="chip"><i class="dot"></i>hermes</span><button class="ib" title="Start a maintenance window">${ic('wrench')}</button>`:''}</span>`);
 $$('.ib').forEach(b=>b.ariaLabel=b.title);
 const fit=()=>$$('.dw').forEach(w=>w.firstElementChild.style.zoom=Math.min(1,w.clientWidth/960));
 addEventListener('resize',fit);fit();

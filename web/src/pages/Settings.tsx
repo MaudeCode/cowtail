@@ -7,6 +7,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 
 import { Badge, IconButton, KeyValue, QueryError, Section, Switch } from "../components/ui";
+import { SenderSettings } from "../components/items/SenderControls";
 import { urgencyTone } from "../lib/itemPresentation";
 import { sessionQuery, usePreferencesUpdate, useSignOut } from "../lib/queries";
 
@@ -226,6 +227,7 @@ export default function Settings() {
           </KeyValue>
           {update.error && <QueryError error={update.error} />}
         </Section>
+        <SenderSettings />
         <Section label="Account">
           <KeyValue label="Signed in">
             <IconButton

@@ -11,6 +11,7 @@ import Cluster from "./pages/Cluster";
 import Hermes from "./pages/Hermes";
 import History from "./pages/History";
 import IncidentDetail from "./pages/IncidentDetail";
+import Mailbox, { MessageDetail } from "./pages/Mailbox";
 import Home from "./pages/Home";
 import ItemDetail from "./pages/ItemDetail";
 import Login from "./pages/Login";
@@ -46,7 +47,10 @@ export function AppRoutes() {
     <Routes>
       <Route path="/roundup" element={<Roundup />} />
       <Route element={<Layout />}>
-        <Route index element={<Home />} />
+        <Route index element={<Mailbox />} />
+        <Route path="/activity" element={<Home />} />
+        <Route path="/messages/batches/:batchId" element={<Mailbox />} />
+        <Route path="/messages/:id" element={<MessageDetail />} />
         <Route path="/cluster" element={<Cluster />} />
         <Route path="/history" element={<History />} />
         <Route path="/hermes" element={<Hermes />} />

@@ -2168,12 +2168,30 @@ internal enum Operations {
             internal struct Query: Sendable, Hashable {
                 /// - Remark: Generated from `#/paths/me/notification-preferences/services/GET/query/cursor`.
                 internal var cursor: Swift.String?
+                /// - Remark: Generated from `#/paths/me/notification-preferences/services/GET/query/q`.
+                internal var q: Swift.String?
+                /// - Remark: Generated from `#/paths/me/notification-preferences/services/GET/query/mode`.
+                internal enum ModePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                    case all = "all"
+                    case urgentOnly = "urgent_only"
+                    case muted = "muted"
+                }
+                /// - Remark: Generated from `#/paths/me/notification-preferences/services/GET/query/mode`.
+                internal var mode: Operations.GetServiceNotificationPreferences.Input.Query.ModePayload?
                 /// Creates a new `Query`.
                 ///
                 /// - Parameters:
                 ///   - cursor:
-                internal init(cursor: Swift.String? = nil) {
+                ///   - q:
+                ///   - mode:
+                internal init(
+                    cursor: Swift.String? = nil,
+                    q: Swift.String? = nil,
+                    mode: Operations.GetServiceNotificationPreferences.Input.Query.ModePayload? = nil
+                ) {
                     self.cursor = cursor
+                    self.q = q
+                    self.mode = mode
                 }
             }
             internal var query: Operations.GetServiceNotificationPreferences.Input.Query
@@ -3638,6 +3656,17 @@ internal enum Operations {
             internal var path: Operations.GetMailboxBatch.Input.Path
             /// - Remark: Generated from `#/paths/me/messages/batches/{id}/GET/query`.
             internal struct Query: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/me/messages/batches/{id}/GET/query/source`.
+                internal var source: Swift.String?
+                /// - Remark: Generated from `#/paths/me/messages/batches/{id}/GET/query/unread`.
+                internal enum UnreadPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                    case _true = "true"
+                    case _false = "false"
+                }
+                /// - Remark: Generated from `#/paths/me/messages/batches/{id}/GET/query/unread`.
+                internal var unread: Operations.GetMailboxBatch.Input.Query.UnreadPayload?
+                /// - Remark: Generated from `#/paths/me/messages/batches/{id}/GET/query/q`.
+                internal var q: Swift.String?
                 /// - Remark: Generated from `#/paths/me/messages/batches/{id}/GET/query/offset`.
                 internal var offset: Swift.Int?
                 /// - Remark: Generated from `#/paths/me/messages/batches/{id}/GET/query/limit`.
@@ -3645,12 +3674,21 @@ internal enum Operations {
                 /// Creates a new `Query`.
                 ///
                 /// - Parameters:
+                ///   - source:
+                ///   - unread:
+                ///   - q:
                 ///   - offset:
                 ///   - limit:
                 internal init(
+                    source: Swift.String? = nil,
+                    unread: Operations.GetMailboxBatch.Input.Query.UnreadPayload? = nil,
+                    q: Swift.String? = nil,
                     offset: Swift.Int? = nil,
                     limit: Swift.Int? = nil
                 ) {
+                    self.source = source
+                    self.unread = unread
+                    self.q = q
                     self.offset = offset
                     self.limit = limit
                 }
