@@ -57,6 +57,7 @@ export default defineSchema({
     .index("by_status_timestamp", ["status", "timestamp"]),
 
   items: defineTable(itemFields)
+    .index("by_mailbox", ["mailboxId"])
     .index("by_source_messageKey", ["source", "message.idempotencyKey"])
     .index("by_state_updatedAt", ["state", "updatedAt"])
     .index("by_dedupeKey", ["dedupeKey"])
@@ -161,6 +162,8 @@ export default defineSchema({
 
   // `today` items wait here for one summary push when the window ends.
   itemPushBatches: defineTable({
+    recipient: v.optional(v.string()),
+    sentMailboxIds: v.optional(v.array(v.id("mailboxMessages"))),
     windowEndsAt: v.number(),
     itemIds: v.array(v.id("items")),
     sentAt: v.optional(v.number()),
@@ -345,7 +348,20 @@ export default defineSchema({
     .index("by_target_status", ["target", "status"]),
 
   // Direct sends can target any registered user. Workflow items belong to the Cowtail owner.
+  mailboxAccounts: defineTable({
+    userId: v.string(),
+    unread: v.number(),
+    active: v.optional(v.boolean()),
+    historyComplete: v.optional(v.boolean()),
+    importJob: v.optional(v.id("_scheduled_functions")),
+    badgePending: v.optional(v.boolean()),
+  }).index("by_user", ["userId"]),
   mailboxMessages: defineTable({
+    receivedAt: v.optional(v.number()),
+    read: v.optional(v.boolean()),
+    itemId: v.optional(v.id("items")),
+    hasTitle: v.optional(v.boolean()),
+    links: v.optional(v.array(v.object({ label: v.string(), url: v.string() }))),
     userId: v.string(),
     source: v.string(),
     title: v.string(),
@@ -357,6 +373,10 @@ export default defineSchema({
     deliveryResultJson: v.optional(v.string()),
     finishedAt: v.optional(v.number()),
   })
+    .index("by_recipient_received", ["userId", "receivedAt"])
+    .index("by_recipient_source_received", ["userId", "source", "receivedAt"])
+    .index("by_recipient_read_received", ["userId", "read", "receivedAt"])
+    .index("by_recipient_source_read_received", ["userId", "source", "read", "receivedAt"])
     .index("by_recipient_source_key", ["userId", "source", "idempotencyKey"])
     .index("by_recipient", ["userId"]),
 

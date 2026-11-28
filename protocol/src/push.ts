@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { itemLinkSchema } from "./items.ts";
 import { sourceSlugSchema, sourceInfoSchema } from "./sources.ts";
 import { jsonObjectSchema, nonEmptyStringSchema, timestampSchema } from "./shared.ts";
 
@@ -44,17 +45,58 @@ export const pushSendRequestSchema = z.object({
 // Supplementary Cowtail routing metadata; a producer may use messageId for its own protocol.
 export const mailboxPushRoutingSchema = z.object({ mailboxMessageId: nonEmptyStringSchema });
 
-export const mailboxMessageResponseSchema = z.object({
-  ok: z.literal(true),
-  message: z.object({
+export const mailboxRowSchema = z
+  .object({
     id: nonEmptyStringSchema,
     source: sourceInfoSchema,
     title: nonEmptyStringSchema,
-    body: nonEmptyStringSchema,
+    hasTitle: z.boolean(),
+    bodyPreview: z.string(),
     receivedAt: timestampSchema,
+    unread: z.boolean(),
+    itemId: nonEmptyStringSchema.optional(),
+  })
+  .meta({ id: "MailboxRow" });
+const mailboxDetailSchema = mailboxRowSchema
+  .extend({
+    body: z.string(),
+    links: z.array(itemLinkSchema),
     data: jsonObjectSchema.optional(),
-  }),
+  })
+  .meta({ id: "MailboxDetail" });
+export const mailboxMessageResponseSchema = z.object({
+  ok: z.literal(true),
+  message: mailboxDetailSchema,
 });
+export const mailboxPageResponseSchema = z.object({
+  ok: z.literal(true),
+  messages: z.array(mailboxRowSchema),
+  badge: z.number().int().nonnegative(),
+  historyPending: z.boolean(),
+  nextCursor: nonEmptyStringSchema.optional(),
+});
+export const mailboxPageQuerySchema = z.object({
+  source: nonEmptyStringSchema.optional(),
+  unread: z.enum(["true", "false"]).optional(),
+  q: z.string().max(500).optional(),
+  cursor: nonEmptyStringSchema.optional(),
+  limit: z.coerce.number().int().min(1).max(100).optional(),
+});
+export const mailboxReadRequestSchema = z.strictObject({ read: z.boolean() });
+export const mailboxReadResponseSchema = mailboxMessageResponseSchema.extend({
+  badge: z.number().int().nonnegative(),
+});
+export const mailboxBatchQuerySchema = z.object({
+  offset: z.coerce.number().int().nonnegative().optional(),
+  limit: z.coerce.number().int().min(1).max(100).optional(),
+});
+export const mailboxBatchResponseSchema = z.object({
+  ok: z.literal(true),
+  messages: z.array(mailboxRowSchema),
+  nextOffset: z.number().int().nonnegative().optional(),
+});
+export type MailboxRow = z.infer<typeof mailboxRowSchema>;
+export type MailboxDetail = z.infer<typeof mailboxDetailSchema>;
 
 export const pushTestRequestSchema = z.object({
   userId: nonEmptyStringSchema,

@@ -37,6 +37,7 @@ import { findPriorOccurrences } from "./priorOccurrences";
 import { withRunbookCalls } from "./runbookModel";
 import { approvalsNeedAuth, effectiveUserUrgency } from "./notificationPreferences";
 import { dateOnlyForInstant, resolveRoundupWindow } from "./roundup";
+import { accountFor, saveItemMessage, removeItemMessage } from "./mailbox";
 import { cowtailOwnerUserId } from "./owner";
 import { sourceByTokenHash, sourceInfo } from "./sources";
 import { groupAlertItem, incidentMembers, incidentSummary, settleIncident } from "./incidents";
@@ -165,6 +166,8 @@ export async function transitionItem(
       createdAt: at,
       ...timing,
     });
+    const owner = cowtailOwnerUserId();
+    if (owner) await saveItemMessage(ctx, owner, (await ctx.db.get(id))!);
     await appendItemEvent(ctx, id, "created", actor, at, { ...payload, state: to });
     // A reminder created snoozed stays silent until it returns.
     if (notify && to === "open") await scheduleDelivery(ctx, id, "created");
@@ -411,6 +414,7 @@ export async function deleteItemsForAlert(ctx: MutationCtx, alertId: Id<"alerts"
       .withIndex("by_item_at", (q) => q.eq("itemId", item._id))
       .collect();
     for (const event of events) await ctx.db.delete(event._id);
+    if (item.mailboxId) await removeItemMessage(ctx, item.mailboxId);
     await ctx.db.delete(item._id);
   }
 }
@@ -444,6 +448,8 @@ function investigationResult(alert: Doc<"alerts">) {
 // from every open item rather than the inbox's bounded read.
 // ponytail: reads every open item per push; add a counter when open items number thousands.
 export async function ownerNotificationState(ctx: QueryCtx) {
+  const owner = cowtailOwnerUserId();
+  const mailbox = owner ? await accountFor(ctx, owner) : null;
   const open = await ctx.db
     .query("items")
     .withIndex("by_state_updatedAt", (q) => q.eq("state", "open"))
@@ -452,13 +458,16 @@ export async function ownerNotificationState(ctx: QueryCtx) {
   const liveItemIds: string[] = [];
   for (const item of open) {
     if (itemIsLive(item)) liveItemIds.push(String(item._id));
-    if (itemNeedsOwner(item, (await alertContext(ctx, item)).workflow)) badge += 1;
+    if (!mailbox?.active && itemNeedsOwner(item, (await alertContext(ctx, item)).workflow))
+      badge += 1;
   }
-  return { badge, liveItemIds };
+  return { badge: mailbox?.active ? mailbox.unread : badge, liveItemIds };
 }
 
 export async function ownerBadgeCount(ctx: QueryCtx) {
-  return (await ownerNotificationState(ctx)).badge;
+  const owner = cowtailOwnerUserId();
+  const mailbox = owner && (await accountFor(ctx, owner));
+  return mailbox && mailbox.active ? mailbox.unread : (await ownerNotificationState(ctx)).badge;
 }
 
 export async function itemRecord(ctx: QueryCtx, item: Doc<"items">) {

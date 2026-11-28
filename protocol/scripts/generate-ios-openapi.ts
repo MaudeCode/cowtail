@@ -47,6 +47,12 @@ import {
   itemGraphResponseSchema,
   itemInboxResponseSchema,
   mailboxMessageResponseSchema,
+  mailboxPageResponseSchema,
+  mailboxPageQuerySchema,
+  mailboxReadRequestSchema,
+  mailboxReadResponseSchema,
+  mailboxBatchQuerySchema,
+  mailboxBatchResponseSchema,
   servicePreferenceResponseSchema,
   servicePreferencesPageSchema,
   servicePreferenceUpdateSchema,
@@ -482,6 +488,60 @@ registry.registerPath({
       "The item is closed, does not offer the action, or is not snoozed.",
       ErrorResponse,
     ),
+  },
+});
+
+registry.registerPath({
+  method: "get",
+  path: "/me/messages",
+  operationId: "listMailboxMessages",
+  tags: ["messages"],
+  summary: "List received messages in reverse chronological order",
+  security: [{ appSession: [] }],
+  request: { query: mailboxPageQuerySchema },
+  responses: {
+    200: jsonResponse(
+      "Messages and unread badge.",
+      mailboxPageResponseSchema.meta({ id: "MailboxPage" }),
+    ),
+  },
+});
+registry.registerPath({
+  method: "put",
+  path: "/me/messages/{id}/read",
+  operationId: "setMailboxRead",
+  tags: ["messages"],
+  summary: "Mark a message read or unread",
+  security: [{ appSession: [] }],
+  request: {
+    params: z.object({ id: nonEmptyStringSchema }),
+    body: {
+      required: true,
+      content: jsonContent(mailboxReadRequestSchema.meta({ id: "MailboxReadRequest" })),
+    },
+  },
+  responses: {
+    200: jsonResponse(
+      "Confirmed message and unread badge.",
+      mailboxReadResponseSchema.meta({ id: "MailboxReadResponse" }),
+    ),
+    404: jsonResponse("Unknown message.", ErrorResponse),
+  },
+});
+registry.registerPath({
+  method: "get",
+  path: "/me/messages/batches/{id}",
+  operationId: "getMailboxBatch",
+  tags: ["messages"],
+  summary: "Read the messages named by a batch notification",
+  security: [{ appSession: [] }],
+  request: { params: z.object({ id: nonEmptyStringSchema }), query: mailboxBatchQuerySchema },
+  responses: {
+    200: jsonResponse(
+      "Batch members in notification order.",
+      mailboxBatchResponseSchema.meta({ id: "MailboxBatch" }),
+    ),
+    404: jsonResponse("Unknown batch.", ErrorResponse),
   },
 });
 

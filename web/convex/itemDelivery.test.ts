@@ -111,6 +111,120 @@ async function setSenderSwitch(
 }
 
 describe("item delivery", () => {
+  test("the mailbox interleaves direct messages and handled items, and reading syncs its unread badge", async () => {
+    const t = await newBackendWithSources("cron");
+    const bearer = await ownerSession(t);
+    const id = await createItem(t, { urgency: "today", title: "Build finished", body: "First" });
+    await request(t, `/api/me/items/${id}/actions`, {
+      method: "POST",
+      bearer,
+      body: { type: "ack" },
+    });
+    const direct = await request(t, "/api/push/send", {
+      method: "POST",
+      bearer: SERVICE,
+      body: { userId: OWNER, title: "Library", body: "Ready for pickup" },
+    });
+    const mid = (direct.json as { messageId: string }).messageId;
+    const list = async (query = "") => {
+      const res = await request(t, "/api/me/messages" + query, { bearer });
+      expect(res.status).toBe(200);
+      return res.json as {
+        badge: number;
+        messages: { id: string; title: string; unread: boolean }[];
+        nextCursor?: string;
+      };
+    };
+    const page = await list("?limit=1");
+    expect(page.badge).toBe(2);
+    expect(page.messages.map((m) => m.id)).toEqual([mid]);
+    expect(page.nextCursor).toBeTruthy();
+    expect(
+      (await list("?limit=1&cursor=" + encodeURIComponent(page.nextCursor!))).messages.map(
+        (m) => m.title,
+      ),
+    ).toEqual(["Build finished"]);
+    const read = () =>
+      request(t, `/api/me/messages/${mid}/read`, { method: "PUT", bearer, body: { read: true } });
+    expect((await read()).json).toMatchObject({ badge: 1, message: { id: mid, unread: false } });
+    expect((await read()).json).toMatchObject({ badge: 1 });
+    expect(
+      (await list("?unread=true&source=hermes&q=finished")).messages.map((m) => m.title),
+    ).toEqual(["Build finished"]);
+    expect((await getItem(t, id)).item.state).toBe("acked");
+    await advance(t, 5 * MINUTE, { only: [] });
+    expect(syncPushes()).toContainEqual(
+      expect.objectContaining({ data: { type: "item_sync", badge: 1, itemIds: [] } }),
+    );
+    const unread = await request(t, `/api/me/messages/${mid}/read`, {
+      method: "PUT",
+      bearer,
+      body: { read: false },
+    });
+    expect(unread.json).toMatchObject({ badge: 2, message: { id: mid, unread: true } });
+  });
+
+  test("legacy items and direct messages become dated read history without inflating the badge", async () => {
+    const t = await newBackendWithSources("cron");
+    const bearer = await ownerSession(t);
+    const id = await t.run(async (ctx) => {
+      const legacy = await ctx.db.insert("items", {
+        source: "manual",
+        title: "Original notice",
+        body: "",
+        kind: "fyi",
+        urgency: "today",
+        state: "acked",
+        links: [],
+        context: {},
+        actions: [],
+        occurrenceCount: 1,
+        createdAt: 100,
+        updatedAt: 200,
+      });
+      for (let i = 0; i < 9; i++)
+        await ctx.db.insert("mailboxMessages", {
+          userId: OWNER,
+          source: "manual",
+          title: `Direct ${i}`,
+          body: "Text",
+        });
+      return legacy;
+    });
+    const detail = await request(t, `/api/me/messages/${id}`, { bearer });
+    expect(detail.json).toMatchObject({
+      message: { title: "Original notice", receivedAt: 100, unread: false, itemId: id },
+    });
+    const load = () => request(t, "/api/me/messages", { bearer });
+    expect((await load()).json).toMatchObject({ historyPending: true });
+    await advance(t, 1, { only: [] });
+    const page = (await load()).json as {
+      badge: number;
+      historyPending: boolean;
+      messages: { title: string }[];
+    };
+    expect(page).toMatchObject({ badge: 0, historyPending: false });
+    expect(page.messages).toHaveLength(10);
+    expect(page.messages.at(-1)?.title).toBe("Original notice");
+  });
+
+  test("a batch opens the messages it actually announced after an item is handled", async () => {
+    const t = await newBackendWithSources("cron");
+    const first = await createItem(t, { urgency: "today", title: "First" });
+    await createItem(t, { urgency: "today", title: "Second" });
+    await advance(t, 5 * MINUTE);
+    const batchId = (alertPushes()[0]?.data as { batchId?: string })?.batchId;
+    expect(batchId).toEqual(expect.any(String));
+    const bearer = await ownerSession(t);
+    await request(t, `/api/me/items/${first}/actions`, {
+      method: "POST",
+      bearer,
+      body: { type: "ack" },
+    });
+    const batch = await request(t, `/api/me/messages/batches/${batchId}`, { bearer });
+    expect(batch.json).toMatchObject({ messages: [{ title: "First" }, { title: "Second" }] });
+  });
+
   test("a service mute filters a pending mixed batch and checks the urgent exception again on repeat", async () => {
     const t = await newBackendWithSources("cron");
     const settings = await request(t, "/api/me/notification-preferences/services", {

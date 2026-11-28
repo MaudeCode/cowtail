@@ -53,6 +53,7 @@ export const itemFields = {
   context: v.record(v.string(), v.string()),
   dedupeKey: v.optional(v.string()),
   // Present only on general-purpose messages. Keep the original optional title.
+  mailboxId: v.optional(v.id("mailboxMessages")),
   message: v.optional(
     v.object({ title: v.optional(v.string()), idempotencyKey: v.optional(v.string()) }),
   ),

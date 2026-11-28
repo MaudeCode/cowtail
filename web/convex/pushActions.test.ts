@@ -178,7 +178,9 @@ describe("item push payloads", () => {
     expect((fits.data as { itemIds?: string[] }).itemIds).toHaveLength(42);
     const bytes = Buffer.byteLength(buildApnsPayload({ deviceToken: "device-token", ...fits }));
     expect(bytes).toBeLessThanOrEqual(4096);
-    expect(batchPush(batch(43), 7, longest.sourceInfo).data).not.toHaveProperty("itemIds");
+    const oversized = batchPush(batch(43), 7, longest.sourceInfo, "batch-ref").data;
+    expect(oversized).not.toHaveProperty("itemIds");
+    expect(oversized).toMatchObject({ batchId: "batch-ref" });
   });
 
   test("a push names its source, with the icon URL only when the source has an icon", () => {
