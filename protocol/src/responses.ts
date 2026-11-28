@@ -14,6 +14,7 @@ export const createResponseSchema = z.object({
 export const errorResponseSchema = z.object({
   ok: z.literal(false),
   error: nonEmptyStringSchema,
+  messageId: nonEmptyStringSchema.optional(),
 });
 
 export type OkResponse = z.infer<typeof okResponseSchema>;

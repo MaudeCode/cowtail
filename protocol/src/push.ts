@@ -40,6 +40,9 @@ export const pushSendRequestSchema = z.object({
   data: jsonObjectSchema.optional(),
 });
 
+// Supplementary Cowtail routing metadata; a producer may use messageId for its own protocol.
+export const mailboxPushRoutingSchema = z.object({ mailboxMessageId: nonEmptyStringSchema });
+
 export const mailboxMessageResponseSchema = z.object({
   ok: z.literal(true),
   message: z.object({

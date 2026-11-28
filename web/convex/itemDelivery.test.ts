@@ -103,7 +103,7 @@ describe("item delivery", () => {
       source: "hermes",
       title: "Ready",
       body: "Report is ready",
-      data: { url: "https://reports.example/one" },
+      data: { messageId: "sender-message", url: "https://reports.example/one" },
       idempotencyKey: "report-1",
     };
     const send = () => request(t, "/api/push/send", { method: "POST", bearer: SERVICE, body });
@@ -115,7 +115,7 @@ describe("item delivery", () => {
     expect(alertPushes()).toHaveLength(1);
     expect(alertPushes()[0]).toMatchObject({
       userId: "reader",
-      data: { messageId: accepted.messageId, url: body.data.url },
+      data: { ...body.data, mailboxMessageId: accepted.messageId },
     });
     const url = `/api/me/messages/${accepted.messageId}`;
     const own = await request(t, url, { bearer: await seedSession(t, "reader") });

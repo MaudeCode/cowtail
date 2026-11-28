@@ -85,6 +85,7 @@ import {
   pushResultSchema,
   pushSendRequestSchema,
   mailboxMessageResponseSchema,
+  mailboxPushRoutingSchema,
   pushTestRequestSchema,
   pushUnregisterRequestSchema,
   pushUnregisterResponseSchema,
@@ -3085,7 +3086,11 @@ app.post("/api/push/send", async (c) => {
     userId,
     title,
     body: messageBody,
-    data: { source: accepted.source, ...normalizedData.data, messageId: accepted.id },
+    data: {
+      source: accepted.source,
+      ...normalizedData.data,
+      ...mailboxPushRoutingSchema.parse({ mailboxMessageId: accepted.id }),
+    },
   });
   const receipt = pushResultSchema.parse({ ...result, messageId: accepted.id });
   await c.env.runMutation(internal.push.finishDirectSend, {
