@@ -240,7 +240,8 @@ export function MessageDetail() {
   useEffect(() => {
     if (detail && opened.current !== id) {
       opened.current = id;
-      if (detail.unread) read.mutation.mutate(true);
+      // A cached read flag can predate a change on another device. Opening is an idempotent write.
+      read.mutation.mutate(true);
     }
   }, [id, detail, read.mutation]);
   if (message.error && !detail) return <QueryError error={message.error} />;

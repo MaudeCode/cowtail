@@ -254,33 +254,38 @@ test("the mailbox opens a body-only message and marks it read", async () => {
     body: "Your hold is ready",
     links: [{ label: "Pickup details", url: "https://library.example/hold" }],
   };
-  const { calls } = stubApi(
-    signedIn({
+  let unread = true;
+  const { calls } = stubApi({
+    ...signedIn({
       "GET /actions/api/me/messages": {
         ok: true,
         badge: 1,
         historyPending: false,
         messages: [row],
       },
-      "GET /actions/api/me/messages/hold-1": { ok: true, message: detail },
-      "PUT /actions/api/me/messages/hold-1/read": {
-        ok: true,
-        message: { ...detail, unread: false },
-        badge: 0,
-      },
     }),
-  );
-  renderApp("/");
-  await screen.findByRole("navigation");
-  expect(screen.getByRole("heading", { name: "All messages" })).toBeInTheDocument();
+    get "GET /actions/api/me/messages/hold-1"() {
+      return { ok: true, message: { ...detail, unread } };
+    },
+    get "PUT /actions/api/me/messages/hold-1/read"() {
+      unread = !(calls[calls.length - 1].body as { read: boolean }).read;
+      return { ok: true, message: { ...detail, unread }, badge: unread ? 1 : 0 };
+    },
+  });
+  const { queryClient } = renderApp("/");
+  // The cached detail is from a previous visit; the server has since marked it unread.
+  queryClient.setQueryData(["mailbox", "detail", row.id], { ...detail, unread: false, links: [] });
   await userEvent.click(await screen.findByRole("link", { name: /Your hold is ready/ }));
   expect(await screen.findByRole("link", { name: "Pickup details" })).toHaveAttribute(
     "href",
     "https://library.example/hold",
   );
-  await waitFor(() =>
-    expect(calls.some((c) => c.method === "PUT" && c.path.endsWith("/hold-1/read"))).toBe(true),
-  );
+  const writes = () => calls.filter((c) => c.method === "PUT").map((c) => c.body);
+  await waitFor(() => expect(writes()).toEqual([{ read: true }]));
+  await userEvent.click(screen.getByRole("button", { name: "Mark unread" }));
+  await waitFor(() => expect(queryClient.isMutating()).toBe(0));
+  expect(screen.getByRole("button", { name: "Mark read" })).toBeInTheDocument();
+  expect(writes()).toEqual([{ read: true }, { read: false }]);
 });
 
 test("a refused sender mute restores the confirmed switch and shows its error", async () => {
