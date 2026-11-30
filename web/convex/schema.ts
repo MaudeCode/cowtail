@@ -10,6 +10,7 @@ import {
   quietHoursValidator,
 } from "./itemValidators";
 import { openclawToolCallsValidator } from "./openclawValidators";
+import { oidcRenewalReceipt } from "./oidcRenewal";
 
 export default defineSchema({
   alerts: defineTable({
@@ -437,8 +438,11 @@ export default defineSchema({
     expiresAt: v.number(),
     revokedAt: v.optional(v.number()),
     oidcRefreshHash: v.optional(v.string()),
+    oidcRenewalLeaseUntil: v.optional(v.number()),
+    oidcRenewalReceipt: v.optional(oidcRenewalReceipt),
   })
     .index("by_tokenHash", ["tokenHash"])
+    .index("by_oidcRenewalTokenHash", ["oidcRenewalReceipt.tokenHash"])
     .index("by_userId", ["userId"])
     .index("by_expiresAt", ["expiresAt"]),
 
