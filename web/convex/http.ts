@@ -139,6 +139,7 @@ import {
   oidcConfig,
   verifyOidcIdToken,
 } from "./oidcIdentity";
+import { openRenewalResponse, sealRenewalResponse } from "./oidcRenewal";
 import { validateOpenClawLimit } from "./openclawModel";
 import { SESSION_TTL_MS } from "./authSessions";
 import { cowtailOwnerUserId, cowtailWebOrigin } from "./owner";
@@ -422,7 +423,11 @@ async function requireAppSession(c: AppSessionContext, { forLogout = false } = {
   }
 
   const tokenHash = await sha256Hex(token);
-  const session = await c.env.runQuery(internal.authSessions.getSessionByTokenHash, { tokenHash });
+  const session =
+    (await c.env.runQuery(internal.authSessions.getSessionByTokenHash, { tokenHash })) ??
+    (forLogout && authorization
+      ? await c.env.runQuery(internal.authSessions.getPreviousOidcSessionForLogout, { tokenHash })
+      : null);
 
   const canRevokeExpiredSession = forLogout && authorization && session?.oidcRefreshHash;
   if (
@@ -2761,49 +2766,54 @@ app.post("/api/auth/oidc/refresh", async (c) => {
   const parsed = authOidcRefreshRequestSchema.safeParse(await c.req.json().catch(() => null));
   if (!parsed.success) return jsonError(formatIssues(parsed.error.issues), 400);
   const { sessionToken, refreshToken } = parsed.data;
-  const previousRefreshHash = await sha256Hex(refreshToken);
-  const current = await c.env.runQuery(internal.authSessions.getSessionByTokenHash, {
-    tokenHash: await sha256Hex(sessionToken),
-  });
+  const refused = () => jsonError("Pocket ID session could not be renewed. Sign in again.", 401);
+  const busy = () => jsonError("Pocket ID session renewal is already in progress.", 503);
   const userId = cowtailOwnerUserId();
-  if (
-    !userId ||
-    !current ||
-    current.userId !== userId ||
-    current.revokedAt !== undefined ||
-    current.oidcRefreshHash !== previousRefreshHash
-  ) {
-    return jsonError("Pocket ID session could not be renewed. Sign in again.", 401);
+  if (!userId) return refused();
+  const [tokenHash, refreshHash] = await Promise.all([
+    sha256Hex(sessionToken),
+    sha256Hex(refreshToken),
+  ]);
+  const attempt = await c.env.runMutation(internal.authSessions.beginOidcRenewal, {
+    userId,
+    tokenHash,
+    refreshHash,
+  });
+  if (attempt.status === "refused") return refused();
+  if (attempt.status === "busy") return busy();
+  if (attempt.status === "replay") {
+    return c.json(await openRenewalResponse(parsed.data, attempt.receipt));
   }
 
+  const { id, leaseUntil } = attempt;
+  let committed = false;
   try {
     const discovery = await fetchOidcDiscovery(oidc.config);
     const grant = await refreshOidcGrant(oidc.config, discovery, refreshToken);
     const subject = await verifyOidcIdToken(oidc.config, discovery, { idToken: grant.idToken });
-    if (subject !== oidc.config.ownerSubject) {
-      return jsonError("Pocket ID session could not be renewed. Sign in again.", 401);
-    }
+    if (subject !== oidc.config.ownerSubject) return refused();
     if (!grant.refreshToken) return jsonError("Pocket ID returned no renewal credential.", 502);
 
     const token = createOpaqueToken();
     const expiresAt = Date.now() + SESSION_TTL_MS;
-    const renewed = await c.env.runMutation(internal.authSessions.renewOidcSession, {
-      id: current._id,
-      previousRefreshHash,
+    const response = authOidcHandoffResponseSchema.parse({
+      ok: true,
+      session: { token, userId, expiresAt, refreshToken: grant.refreshToken },
+    });
+    const encrypted = await sealRenewalResponse(parsed.data, response);
+    committed = await c.env.runMutation(internal.authSessions.renewOidcSession, {
+      id,
+      receipt: { tokenHash, refreshHash, recoverUntil: expiresAt, ...encrypted },
       nextRefreshHash: await sha256Hex(grant.refreshToken),
       nextTokenHash: await sha256Hex(token),
-      expiresAt,
     });
-    if (!renewed) return jsonError("Pocket ID session could not be renewed. Sign in again.", 401);
-    return c.json(
-      authOidcHandoffResponseSchema.parse({
-        ok: true,
-        session: { token, userId, expiresAt, refreshToken: grant.refreshToken },
-      }),
-    );
+    return committed ? c.json(response) : busy();
   } catch (error) {
     if (error instanceof OidcError) return jsonError(error.message, error.statusCode);
     throw error;
+  } finally {
+    if (!committed)
+      await c.env.runMutation(internal.authSessions.releaseOidcRenewal, { id, leaseUntil });
   }
 });
 

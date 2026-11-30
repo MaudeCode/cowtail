@@ -1,12 +1,22 @@
 import { v } from "convex/values";
 
-import { internalMutation, internalQuery, mutation, query } from "./_generated/server";
+import {
+  internalMutation,
+  internalQuery,
+  mutation,
+  query,
+  type DatabaseReader,
+} from "./_generated/server";
+import { oidcRenewalReceipt } from "./oidcRenewal";
 
 export const REALTIME_CONVEX_TOKEN_ENV_VAR = "COWTAIL_REALTIME_CONVEX_TOKEN";
 
 // A session lasts this long after its last use: every verified request extends it, so only a
 // sign-out or this long without use ends it.
 export const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+
+// Cover the Convex V8 action's user and system time budgets before allowing a takeover.
+const OIDC_RENEWAL_LEASE_MS = (30 + 5) * 60 * 1000;
 
 export function sessionUsePatch(now: number) {
   return { lastUsedAt: now, expiresAt: now + SESSION_TTL_MS };
@@ -163,28 +173,98 @@ export const createSession = internalMutation({
   },
 });
 
+async function findPreviousOidcSession(db: DatabaseReader, tokenHash: string, now: number) {
+  const session = await db
+    .query("authSessions")
+    .withIndex("by_oidcRenewalTokenHash", (q) => q.eq("oidcRenewalReceipt.tokenHash", tokenHash))
+    .unique();
+  const receipt = session?.oidcRenewalReceipt;
+  if (!session || !receipt || session.revokedAt !== undefined || receipt.recoverUntil <= now) {
+    return null;
+  }
+  return { session, receipt };
+}
+
+export const getPreviousOidcSessionForLogout = internalQuery({
+  args: { tokenHash: v.string() },
+  handler: async ({ db }, { tokenHash }) =>
+    (await findPreviousOidcSession(db, tokenHash, Date.now()))?.session ?? null,
+});
+
+export const beginOidcRenewal = internalMutation({
+  args: { userId: v.string(), tokenHash: v.string(), refreshHash: v.string() },
+  returns: v.union(
+    v.object({ status: v.literal("replay"), receipt: oidcRenewalReceipt }),
+    v.object({ status: v.literal("refused") }),
+    v.object({ status: v.literal("busy") }),
+    v.object({ status: v.literal("started"), id: v.id("authSessions"), leaseUntil: v.number() }),
+  ),
+  handler: async ({ db }, { userId, tokenHash, refreshHash }) => {
+    const now = Date.now();
+    const session = await db
+      .query("authSessions")
+      .withIndex("by_tokenHash", (q) => q.eq("tokenHash", tokenHash))
+      .unique();
+    if (!session) {
+      const previous = await findPreviousOidcSession(db, tokenHash, now);
+      if (previous?.session.userId === userId && previous.receipt.refreshHash === refreshHash) {
+        return { status: "replay" as const, receipt: previous.receipt };
+      }
+      return { status: "refused" as const };
+    }
+    if (
+      session.userId !== userId ||
+      session.revokedAt !== undefined ||
+      session.oidcRefreshHash !== refreshHash
+    ) {
+      return { status: "refused" as const };
+    }
+    if (session.oidcRenewalLeaseUntil !== undefined && session.oidcRenewalLeaseUntil > now) {
+      return { status: "busy" as const };
+    }
+
+    // Coalesce in-flight requests and let retries recover if an action stops before releasing its lease.
+    const leaseUntil = now + OIDC_RENEWAL_LEASE_MS;
+    await db.patch(session._id, { oidcRenewalLeaseUntil: leaseUntil });
+    return { status: "started" as const, id: session._id, leaseUntil };
+  },
+});
+
+export const releaseOidcRenewal = internalMutation({
+  args: { id: v.id("authSessions"), leaseUntil: v.number() },
+  handler: async ({ db }, { id, leaseUntil }) => {
+    const session = await db.get(id);
+    if (session?.oidcRenewalLeaseUntil === leaseUntil) {
+      await db.patch(id, { oidcRenewalLeaseUntil: undefined });
+    }
+  },
+});
+
 export const renewOidcSession = internalMutation({
   args: {
     id: v.id("authSessions"),
-    previousRefreshHash: v.string(),
+    receipt: oidcRenewalReceipt,
     nextRefreshHash: v.string(),
     nextTokenHash: v.string(),
-    expiresAt: v.number(),
   },
   returns: v.boolean(),
   handler: async (ctx, args) => {
     const session = await ctx.db.get(args.id);
+    // A successful exchange can commit as long as its verified input pair is still current.
     if (
       !session ||
       session.revokedAt !== undefined ||
-      session.oidcRefreshHash !== args.previousRefreshHash
+      session.tokenHash !== args.receipt.tokenHash ||
+      session.oidcRefreshHash !== args.receipt.refreshHash
     ) {
       return false;
     }
     await ctx.db.patch(args.id, {
       oidcRefreshHash: args.nextRefreshHash,
+      oidcRenewalLeaseUntil: undefined,
+      oidcRenewalReceipt: args.receipt,
       tokenHash: args.nextTokenHash,
-      expiresAt: args.expiresAt,
+      expiresAt: args.receipt.recoverUntil,
       lastUsedAt: Date.now(),
     });
     return true;
@@ -199,6 +279,10 @@ export const touchSession = internalMutation({
     await ctx.db.patch(args.id, sessionUsePatch(Date.now()));
   },
 });
+
+function sessionRevocationPatch(revokedAt: number) {
+  return { revokedAt, oidcRenewalLeaseUntil: undefined, oidcRenewalReceipt: undefined };
+}
 
 export const revokeSessionsForUser = internalMutation({
   args: {
@@ -216,7 +300,7 @@ export const revokeSessionsForUser = internalMutation({
         continue;
       }
 
-      await ctx.db.patch(session._id, { revokedAt });
+      await ctx.db.patch(session._id, sessionRevocationPatch(revokedAt));
     }
   },
 });
@@ -226,7 +310,7 @@ export const revokeSession = internalMutation({
     id: v.id("authSessions"),
   },
   handler: async (ctx, args) => {
-    await ctx.db.patch(args.id, { revokedAt: Date.now() });
+    await ctx.db.patch(args.id, sessionRevocationPatch(Date.now()));
   },
 });
 

@@ -4,6 +4,7 @@ import {
   authOidcHandoffResponseSchema,
   authProvidersResponseSchema,
   authSessionCreateResponseSchema,
+  type AuthOidcHandoffResponse,
 } from "@maudecode/cowtail-protocol";
 import { exportJWK, generateKeyPair, SignJWT, type JWTPayload } from "jose";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
@@ -46,6 +47,7 @@ type IdTokenClaims = Partial<Pick<JWTPayload, "iss" | "aud" | "sub" | "exp">> & 
 function fakeOidcProvider() {
   const grants = new Map<string, { challenge: string; idToken: string }>();
   const refreshTokens = new Map<string, string>();
+  let pendingRefresh: { started(): void; released: Promise<void> } | undefined;
   vi.stubGlobal(
     "fetch",
     vi.fn<typeof fetch>(async (input, init) => {
@@ -73,6 +75,12 @@ function fakeOidcProvider() {
           refreshTokens.delete(token);
           const nextToken = randomBytes(32).toString("hex");
           refreshTokens.set(nextToken, subject);
+          if (pendingRefresh) {
+            const held = pendingRefresh;
+            pendingRefresh = undefined;
+            held.started();
+            await held.released;
+          }
           return Response.json({
             access_token: "at",
             token_type: "Bearer",
@@ -127,7 +135,14 @@ function fakeOidcProvider() {
     return { code, state: params.get("state") ?? "" };
   }
 
-  return { authorize };
+  function holdNextRefresh() {
+    const started = Promise.withResolvers<void>();
+    const released = Promise.withResolvers<void>();
+    pendingRefresh = { started: started.resolve, released: released.promise };
+    return { started: started.promise, release: released.resolve };
+  }
+
+  return { authorize, holdNextRefresh };
 }
 
 async function get(t: Backend, path: string, headers: Record<string, string> = {}) {
@@ -190,26 +205,122 @@ async function handoff(t: Backend, code: string, verifier: string) {
   });
 }
 
-test("an iOS Pocket ID session can renew without Apple credentials", async () => {
-  const t = newBackend();
+async function iosSession(t: Backend) {
   const verifier = "a".repeat(43);
-  const code = await iosSignIn(t, verifier);
-  const signedIn = await handoff(t, code, verifier);
+  const signedIn = await handoff(t, await iosSignIn(t, verifier), verifier);
   expect(signedIn.status).toBe(200);
-  const { session } = await signedIn.json();
+  return authOidcHandoffResponseSchema.parse(await signedIn.json()).session;
+}
 
-  const refreshed = await t.fetch("/api/auth/oidc/refresh", {
+function renew(t: Backend, session: AuthOidcHandoffResponse["session"]) {
+  return t.fetch("/api/auth/oidc/refresh", {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ sessionToken: session.token, refreshToken: session.refreshToken }),
   });
+}
 
-  expect(refreshed.status).toBe(200);
-  const { session: renewed } = await refreshed.json();
+async function renewedSession(t: Backend, session: AuthOidcHandoffResponse["session"]) {
+  const response = await renew(t, session);
+  expect(response.status).toBe(200);
+  return authOidcHandoffResponseSchema.parse(await response.json()).session;
+}
+
+test("an iOS Pocket ID session can renew without Apple credentials", async () => {
+  const t = newBackend();
+  const session = await iosSession(t);
+  const renewed = await renewedSession(t, session);
   expect(renewed.userId).toBe(OWNER_USER_ID);
   expect(renewed.token).not.toBe(session.token);
   expect(renewed.refreshToken).toBeTypeOf("string");
   expect(renewed.refreshToken).not.toBe(session.refreshToken);
+});
+
+test("the saved pair recovers the same renewal after the committed response is lost", async () => {
+  const t = newBackend();
+  const saved = await iosSession(t);
+  const committed = await renewedSession(t, saved);
+
+  const retry = await renew(t, saved);
+  expect(retry.status).toBe(200);
+  const recovered = authOidcHandoffResponseSchema.parse(await retry.json());
+  expect(recovered.session).toEqual(committed);
+  const response = await get(t, "/api/me/notification-preferences", {
+    authorization: `Bearer ${recovered.session.token}`,
+  });
+  expect(response.status).toBe(200);
+});
+
+test("a retry stays temporary while Pocket ID is returning rotated credentials", async () => {
+  const t = newBackend();
+  const session = await iosSession(t);
+  const { started, release } = provider.holdNextRefresh();
+  const first = renew(t, session);
+  await started;
+  vi.setSystemTime(NOW + 31_000);
+  let retry: Response;
+  try {
+    retry = await renew(t, session);
+  } finally {
+    release();
+  }
+  expect([retry.status, (await first).status]).toEqual([503, 200]);
+});
+
+test("normal app requests reject a rotated bearer", async () => {
+  const t = newBackend();
+  const session = await iosSession(t);
+  await renewedSession(t, session);
+
+  const response = await get(t, "/api/me/notification-preferences", {
+    authorization: `Bearer ${session.token}`,
+  });
+  expect(response.status).toBe(401);
+});
+
+test("the previous bearer cannot recover a renewal with a different refresh credential", async () => {
+  const t = newBackend();
+  const session = await iosSession(t);
+  const replacement = await renewedSession(t, session);
+
+  expect((await renew(t, { ...session, refreshToken: replacement.refreshToken })).status).toBe(401);
+});
+
+test("a previous pair cannot recover credentials past the original renewal expiry", async () => {
+  const t = newBackend();
+  const session = await iosSession(t);
+  const replacement = await renewedSession(t, session);
+  vi.setSystemTime(replacement.expiresAt - 1);
+  expect(
+    (
+      await get(t, "/api/me/notification-preferences", {
+        authorization: `Bearer ${replacement.token}`,
+      })
+    ).status,
+  ).toBe(200);
+  vi.setSystemTime(replacement.expiresAt);
+
+  expect((await renew(t, session)).status).toBe(401);
+});
+
+test("signing out with the previous bearer revokes recovery and the current session", async () => {
+  const t = newBackend();
+  const session = await iosSession(t);
+  const replacement = await renewedSession(t, session);
+
+  const logout = await t.fetch("/api/auth/logout", {
+    method: "POST",
+    headers: { authorization: `Bearer ${session.token}` },
+  });
+  expect(logout.status).toBe(200);
+  expect((await renew(t, session)).status).toBe(401);
+  expect(
+    (
+      await get(t, "/api/me/notification-preferences", {
+        authorization: `Bearer ${replacement.token}`,
+      })
+    ).status,
+  ).toBe(401);
 });
 
 test("the start route sends the browser to the provider with PKCE, state and nonce", async () => {
@@ -454,9 +565,7 @@ test("logout revokes the cookie session and clears the cookie", async () => {
 
 test("logout prevents an expired Pocket ID session from renewing", async () => {
   const t = newBackend();
-  const verifier = "a".repeat(43);
-  const signedIn = await handoff(t, await iosSignIn(t, verifier), verifier);
-  const { session } = authOidcHandoffResponseSchema.parse(await signedIn.json());
+  const session = await iosSession(t);
   expect(session.refreshToken).toBeTypeOf("string");
   vi.setSystemTime(session.expiresAt);
 
@@ -466,11 +575,7 @@ test("logout prevents an expired Pocket ID session from renewing", async () => {
   });
   expect(logout.status).toBe(200);
 
-  const refresh = await t.fetch("/api/auth/oidc/refresh", {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ sessionToken: session.token, refreshToken: session.refreshToken }),
-  });
+  const refresh = await renew(t, session);
   expect(refresh.status).toBe(401);
 });
 
