@@ -2803,7 +2803,6 @@ app.post("/api/auth/oidc/refresh", async (c) => {
     const encrypted = await sealRenewalResponse(parsed.data, response);
     committed = await c.env.runMutation(internal.authSessions.renewOidcSession, {
       id,
-      leaseUntil,
       receipt: { tokenHash, refreshHash, recoverUntil: expiresAt, ...encrypted },
       nextRefreshHash: await sha256Hex(grant.refreshToken),
       nextTokenHash: await sha256Hex(token),

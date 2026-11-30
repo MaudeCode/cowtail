@@ -67,12 +67,6 @@ function fakeOidcProvider() {
         const form = new URLSearchParams(String(init?.body));
         const basic = `Basic ${btoa(`${CLIENT_ID}:${CLIENT_SECRET}`)}`;
         if (form.get("grant_type") === "refresh_token") {
-          if (pendingRefresh) {
-            const held = pendingRefresh;
-            pendingRefresh = undefined;
-            held.started();
-            await held.released;
-          }
           const token = form.get("refresh_token") ?? "";
           const subject = refreshTokens.get(token);
           if (!subject || new Headers(init?.headers).get("authorization") !== basic) {
@@ -81,6 +75,12 @@ function fakeOidcProvider() {
           refreshTokens.delete(token);
           const nextToken = randomBytes(32).toString("hex");
           refreshTokens.set(nextToken, subject);
+          if (pendingRefresh) {
+            const held = pendingRefresh;
+            pendingRefresh = undefined;
+            held.started();
+            await held.released;
+          }
           return Response.json({
             access_token: "at",
             token_type: "Bearer",
@@ -251,18 +251,20 @@ test("the saved pair recovers the same renewal after the committed response is l
   expect(response.status).toBe(200);
 });
 
-test("a concurrent Pocket ID renewal is temporary until the first request commits", async () => {
+test("a retry stays temporary while Pocket ID is returning rotated credentials", async () => {
   const t = newBackend();
   const session = await iosSession(t);
   const { started, release } = provider.holdNextRefresh();
   const first = renew(t, session);
   await started;
+  vi.setSystemTime(NOW + 31_000);
+  let retry: Response;
   try {
-    expect((await renew(t, session)).status).toBe(503);
+    retry = await renew(t, session);
   } finally {
     release();
-    expect((await first).status).toBe(200);
   }
+  expect([retry.status, (await first).status]).toEqual([503, 200]);
 });
 
 test("normal app requests reject a rotated bearer", async () => {

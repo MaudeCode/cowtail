@@ -15,6 +15,9 @@ export const REALTIME_CONVEX_TOKEN_ENV_VAR = "COWTAIL_REALTIME_CONVEX_TOKEN";
 // sign-out or this long without use ends it.
 export const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 
+// Cover the Convex V8 action's user and system time budgets before allowing a takeover.
+const OIDC_RENEWAL_LEASE_MS = (30 + 5) * 60 * 1000;
+
 export function sessionUsePatch(now: number) {
   return { lastUsedAt: now, expiresAt: now + SESSION_TTL_MS };
 }
@@ -190,6 +193,12 @@ export const getPreviousOidcSessionForLogout = internalQuery({
 
 export const beginOidcRenewal = internalMutation({
   args: { userId: v.string(), tokenHash: v.string(), refreshHash: v.string() },
+  returns: v.union(
+    v.object({ status: v.literal("replay"), receipt: oidcRenewalReceipt }),
+    v.object({ status: v.literal("refused") }),
+    v.object({ status: v.literal("busy") }),
+    v.object({ status: v.literal("started"), id: v.id("authSessions"), leaseUntil: v.number() }),
+  ),
   handler: async ({ db }, { userId, tokenHash, refreshHash }) => {
     const now = Date.now();
     const session = await db
@@ -215,7 +224,7 @@ export const beginOidcRenewal = internalMutation({
     }
 
     // Coalesce in-flight requests and let retries recover if an action stops before releasing its lease.
-    const leaseUntil = now + 30_000;
+    const leaseUntil = now + OIDC_RENEWAL_LEASE_MS;
     await db.patch(session._id, { oidcRenewalLeaseUntil: leaseUntil });
     return { status: "started" as const, id: session._id, leaseUntil };
   },
@@ -234,7 +243,6 @@ export const releaseOidcRenewal = internalMutation({
 export const renewOidcSession = internalMutation({
   args: {
     id: v.id("authSessions"),
-    leaseUntil: v.number(),
     receipt: oidcRenewalReceipt,
     nextRefreshHash: v.string(),
     nextTokenHash: v.string(),
@@ -242,10 +250,10 @@ export const renewOidcSession = internalMutation({
   returns: v.boolean(),
   handler: async (ctx, args) => {
     const session = await ctx.db.get(args.id);
+    // A successful exchange can commit as long as its verified input pair is still current.
     if (
       !session ||
       session.revokedAt !== undefined ||
-      session.oidcRenewalLeaseUntil !== args.leaseUntil ||
       session.tokenHash !== args.receipt.tokenHash ||
       session.oidcRefreshHash !== args.receipt.refreshHash
     ) {
