@@ -5,6 +5,7 @@ import {
   mailboxPageResponseSchema,
 } from "@maudecode/cowtail-protocol";
 import { makeFunctionReference } from "convex/server";
+import type { Id } from "./_generated/dataModel";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 import {
@@ -16,11 +17,24 @@ import {
   seedSession,
   stubEnv,
 } from "../test/convexHarness";
-import { insertAlert } from "./alerts";
+import { insertAlert, patchAlert } from "./alerts";
 
 const NOW = Date.UTC(2026, 11, 3, 12, 0, 0);
 const SERVICE = "service-token";
 const OWNER = "owner-user";
+
+const createOrCoalesceForAlert = makeFunctionReference<
+  "mutation",
+  {
+    alertId: Id<"alerts">;
+    sourceEventId: Id<"alertmanagerEvents">;
+    fingerprint: string;
+    dedupeKey: string;
+    alertStatus: string;
+    severity: string;
+    now: number;
+  }
+>("investigationJobs:createOrCoalesceForAlert");
 
 const readHandledMessages = makeFunctionReference<
   "mutation",
@@ -151,6 +165,48 @@ describe("handled items", () => {
     const page = await inbox(t);
     expect(page.badge).toBe(1);
     expect(page.messages[0]).toMatchObject({ unread: true, itemStatus: "handled" });
+  });
+
+  test("read the message again when an investigation starts and its alert is then fixed", async () => {
+    const t = await newBackendWithSources("cron");
+    const writer = { actor: "test", now: NOW };
+    const { alertId, eventId } = await t.run(async (ctx) => ({
+      alertId: await insertAlert(ctx, alertFields(), writer),
+      eventId: await ctx.db.insert("alertmanagerEvents", {
+        receivedAt: NOW,
+        source: "alertmanager",
+        status: "firing",
+        groupLabels: {},
+        commonLabels: {},
+        commonAnnotations: {},
+        rawPayload: {},
+        payloadHash: "hash",
+        createdAlertIds: [],
+        createdJobIds: [],
+        ingestStatus: "normalized",
+      }),
+    }));
+    const [item] = await rows(t, "items");
+    await ownerAction(t, item._id, "ack");
+    await markRead(t, (await messageFor(t, item._id)).id, false);
+
+    await t.mutation(createOrCoalesceForAlert, {
+      alertId,
+      sourceEventId: eventId,
+      fingerprint: "fingerprint-1",
+      dedupeKey: "dedupe-1",
+      alertStatus: "firing",
+      severity: "warning",
+      now: NOW,
+    });
+    expect((await messageFor(t, item._id)).itemStatus).toBe("in_progress");
+    await t.run((ctx) =>
+      patchAlert(ctx, alertId, { status: "resolved", outcome: "fixed" }, writer),
+    );
+
+    const page = await inbox(t);
+    expect(page.badge).toBe(0);
+    expect(page.messages[0]).toMatchObject({ unread: false, itemStatus: "handled" });
   });
 
   test("read the message again when the item reopens and is handled again", async () => {

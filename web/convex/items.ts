@@ -390,6 +390,23 @@ export async function recordAlertDispatch(
   await appendItemEvent(ctx, item._id, "dispatched", "cowtail", now, {
     investigationJobId: String(jobId),
   });
+  // A new investigation can take an acknowledged item out of handled.
+  await followItem(ctx, item._id);
+}
+
+/**
+ * The writer of an investigation job's status and alert. A job's status feeds its alert
+ * item's standing, so the item's message follows every change.
+ */
+export async function patchInvestigationJob(
+  ctx: MutationCtx,
+  id: Id<"investigationJobs">,
+  patch: Partial<WithoutSystemFields<Doc<"investigationJobs">>>,
+) {
+  await ctx.db.patch(id, patch);
+  const job = await ctx.db.get(id);
+  const item = job && (await itemForAlert(ctx, job.alertId));
+  if (item) await followItem(ctx, item._id);
 }
 
 // What Hermes found when it finished the alert's investigation, with the steps it recorded.

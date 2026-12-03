@@ -11,7 +11,7 @@ import {
   resolveAlertLifecyclePatch,
 } from "./alertLifecycle";
 import { resolveInitialAlertDisposition } from "./alertDisposition";
-import { deleteItemsForAlert, syncAlertItem } from "./items";
+import { deleteItemsForAlert, patchInvestigationJob, syncAlertItem } from "./items";
 
 type AlertWriter = { actor: string; now: number };
 type AlertFields = WithoutSystemFields<Doc<"alerts">>;
@@ -131,7 +131,7 @@ async function mergeLifecycleDocuments(
   const jobs = await ctx.db.query("investigationJobs").collect();
   for (const job of jobs) {
     if (duplicateIds.has(String(job.alertId))) {
-      await ctx.db.patch(job._id, { alertId: survivor._id, dedupeKey });
+      await patchInvestigationJob(ctx, job._id, { alertId: survivor._id, dedupeKey });
     }
   }
 
@@ -469,7 +469,7 @@ export const applyOwnerAction = internalMutation({
         },
         { actor: "owner", now: args.now },
       );
-      await ctx.db.patch(job._id, {
+      await patchInvestigationJob(ctx, job._id, {
         status: "queued",
         nextAttemptAt: args.now,
         attempts: 0,
@@ -541,7 +541,7 @@ export const applyOwnerAction = internalMutation({
     }
     for (const candidate of jobs) {
       if (candidate.status !== "done") {
-        await ctx.db.patch(candidate._id, {
+        await patchInvestigationJob(ctx, candidate._id, {
           status: "done",
           completedAt: args.now,
           nextAttemptAt: args.now,

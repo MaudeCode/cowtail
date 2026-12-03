@@ -27,6 +27,8 @@ function setup(attempts = 1) {
     db: {
       get: async () => job,
       patch: async (_: string, p: any) => Object.assign(job, p),
+      // The job's alert has no item to follow.
+      query: () => ({ withIndex: () => ({ first: async () => null }) }),
       insert: async (table: string, row: any) => {
         expect(table).toBe("jobDeliveries");
         const id = `delivery-${deliveries.length}`;

@@ -3,7 +3,7 @@ import { ConvexError, v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
 import type { MutationCtx } from "./_generated/server";
 import { patchAlert } from "./alerts";
-import { recordAlertDispatch, recordAlertHermesUpdate } from "./items";
+import { patchInvestigationJob, recordAlertDispatch, recordAlertHermesUpdate } from "./items";
 
 const EVIDENCE_OUTPUT_LIMIT_BYTES = 4096;
 const EVIDENCE_TRUNCATED_MARKER = "\n… [output truncated]";
@@ -137,7 +137,7 @@ export const claim = internalMutation({
       return null;
     }
 
-    await ctx.db.patch(job._id, {
+    await patchInvestigationJob(ctx, job._id, {
       status: "claimed",
       claimedBy: args.workerId,
       claimToken: args.claimToken,
@@ -181,7 +181,7 @@ export const complete = internalMutation({
       throw new Error("job is not claimed by this token");
     }
     await resolvedMembers(ctx, await investigationMemberIds(ctx, job));
-    await ctx.db.patch(args.id, {
+    await patchInvestigationJob(ctx, args.id, {
       status: "done",
       completedAt: args.now,
       claimedBy: undefined,
@@ -262,7 +262,7 @@ export const completeBatch = internalMutation({
       });
     }
 
-    await ctx.db.patch(args.id, {
+    await patchInvestigationJob(ctx, args.id, {
       status: "done",
       completedAt: args.now,
       claimedBy: undefined,
@@ -300,7 +300,7 @@ export const fail = internalMutation({
     const shouldRetry = args.retryable && job.attempts < job.maxAttempts;
     if (shouldRetry) {
       const delayMs = Math.min(60 * 60 * 1000, 60 * 1000 * 5 ** Math.max(job.attempts - 1, 0));
-      await ctx.db.patch(args.id, {
+      await patchInvestigationJob(ctx, args.id, {
         status: "queued",
         nextAttemptAt: args.now + delayMs,
         claimedBy: undefined,
@@ -327,7 +327,7 @@ export const fail = internalMutation({
       return { status: "queued" };
     }
 
-    await ctx.db.patch(args.id, {
+    await patchInvestigationJob(ctx, args.id, {
       status: "deadletter",
       claimedBy: undefined,
       claimToken: undefined,
@@ -349,7 +349,7 @@ export const requeue = internalMutation({
     now: v.number(),
   },
   handler: async (ctx, args) => {
-    await ctx.db.patch(args.id, {
+    await patchInvestigationJob(ctx, args.id, {
       status: "queued",
       nextAttemptAt: args.now,
       attempts: 0,
