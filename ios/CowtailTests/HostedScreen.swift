@@ -80,6 +80,12 @@ final class HostedScreen {
                       "Expected \(identifier) to have label \(label)", file: file, line: line)
     }
 
+    /// For content that arrives after its element does, such as a run's output.
+    func assertLabel(containing text: String, for identifier: String, file: StaticString = #filePath, line: UInt = #line) {
+        XCTAssertTrue(Self.waitUntil { element(identifier)?.accessibilityLabel?.contains(text) == true },
+                      "Expected \(identifier) to have a label containing \(text)", file: file, line: line)
+    }
+
     func assertValue(_ value: String, for identifier: String, file: StaticString = #filePath, line: UInt = #line) {
         XCTAssertTrue(Self.waitUntil { element(identifier)?.accessibilityValue == value },
                       "Expected \(identifier) to have value \(value)", file: file, line: line)
