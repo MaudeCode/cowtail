@@ -135,6 +135,22 @@ final class MailboxStoreTests: XCTestCase {
         await write.value
     }
 
+    func testAListReadTakenBeforeAReadWasConfirmedDoesNotBringTheUnreadMarkBack() async {
+        let api = FakeMailboxAPI(messages: [.fixture("m1", unread: true), .fixture("m2", unread: true)])
+        let store = store(api: api)
+        await store.load(MailboxFilter())
+        await api.holdListReads()
+
+        let refresh = Task { await store.load(MailboxFilter()) }
+        await api.waitUntilHeld()
+        await store.setRead(true, messageID: "m1")
+        await api.releaseHeld(with: nil)
+        await refresh.value
+
+        XCTAssertEqual(store.messages.map(\.unread), [false, true])
+        XCTAssertEqual(store.unreadCount, 1)
+    }
+
     func testMarkingReadUnderTheUnreadFilterTakesTheMessageOutOfTheList() async {
         let api = FakeMailboxAPI(messages: [.fixture("m1", unread: true), .fixture("m2", unread: true)])
         let store = store(api: api)
@@ -278,7 +294,8 @@ private struct SenderWrite: Equatable {
 }
 
 /// Answers like the server: the messages and services it holds, with the owner's writes applied.
-/// A held write waits at the server until the test releases it, with a refusal or not.
+/// A held write waits at the server until the test releases it, with a refusal or not. A held list
+/// read is answered from what the server held when it arrived, once the test releases it.
 private actor FakeMailboxAPI: MailboxAPIClient {
     private var messages: [MailboxMessageDetail]
     private var senders: [SenderPreference]
@@ -286,6 +303,7 @@ private actor FakeMailboxAPI: MailboxAPIClient {
     private(set) var senderWrites: [SenderWrite] = []
 
     private var holdsWrites = false
+    private var holdsListReads = false
     private var losesNextReply = false
     private var heldWrite: CheckedContinuation<Error?, Never>?
     private var heldWaiters: [CheckedContinuation<Void, Never>] = []
@@ -297,6 +315,10 @@ private actor FakeMailboxAPI: MailboxAPIClient {
 
     func holdWrites() {
         holdsWrites = true
+    }
+
+    func holdListReads() {
+        holdsListReads = true
     }
 
     /// The next write is applied, then fails as a dropped connection does.
@@ -320,6 +342,10 @@ private actor FakeMailboxAPI: MailboxAPIClient {
     private func admit() async throws {
         guard holdsWrites else { return }
         holdsWrites = false
+        try await hold()
+    }
+
+    private func hold() async throws {
         let refusal = await withCheckedContinuation { (continuation: CheckedContinuation<Error?, Never>) in
             heldWrite = continuation
             heldWaiters.forEach { $0.resume() }
@@ -347,10 +373,15 @@ private actor FakeMailboxAPI: MailboxAPIClient {
         limit _: Int,
         sessionToken _: String
     ) async throws -> MailboxPage {
-        MailboxPage(
+        let page = MailboxPage(
             messages: messages.map(\.message).filter { !filter.unreadOnly || $0.unread },
             unreadCount: unreadCount
         )
+        if holdsListReads {
+            holdsListReads = false
+            try await hold()
+        }
+        return page
     }
 
     func fetchBatch(id _: String, offset _: Int, sessionToken _: String) async throws -> MailboxBatchPage? {

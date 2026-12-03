@@ -227,13 +227,42 @@ struct CowtailScreen<Header: View, Actions: View, Content: View>: View {
 }
 
 extension View {
-    /// Loads now and every 30 seconds while the screen is visible; pull to refresh too.
-    func polling(_ load: @escaping @MainActor () async -> Void) -> some View {
-        refreshable { await load() }
-            .task {
+    /// Loads now and every 30 seconds while the screen is visible; pull to refresh too. A new
+    /// `id` starts over. A page the app's own refresh does not reach also reloads on a push and
+    /// when the app returns.
+    func polling(
+        id: some Hashable = 0,
+        onPushAndReturn: Bool = false,
+        _ load: @escaping @MainActor () async -> Void
+    ) -> some View {
+        modifier(Polling(id: AnyHashable(id), onPushAndReturn: onPushAndReturn, load: load))
+    }
+}
+
+private struct Polling: ViewModifier {
+    let id: AnyHashable
+    let onPushAndReturn: Bool
+    let load: @MainActor () async -> Void
+
+    @Environment(\.scenePhase) private var scenePhase
+
+    func body(content: Content) -> some View {
+        content
+            .refreshable { await load() }
+            .task(id: id) {
                 while !Task.isCancelled {
                     await load()
                     try? await Task.sleep(for: .seconds(30))
+                }
+            }
+            .onReceive(NotificationCenter.default.publisher(for: .cowtailPushReceived)) { _ in
+                if onPushAndReturn {
+                    Task { await load() }
+                }
+            }
+            .onChange(of: scenePhase) { _, phase in
+                if onPushAndReturn, phase == .active {
+                    Task { await load() }
                 }
             }
     }

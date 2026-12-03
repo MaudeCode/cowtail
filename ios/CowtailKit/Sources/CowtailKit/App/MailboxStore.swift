@@ -44,6 +44,12 @@ final class MailboxStore {
     /// What the server last confirmed for each of those messages: a refusal goes back to it.
     private var confirmedUnread: [String: Bool] = [:]
     private var readsOnTheirWay: [String: Int] = [:]
+    /// Counts the read writes the server has answered. A read from the server notes it before it
+    /// asks, so an answer taken before a write settled cannot bring the old flag or count back.
+    private var readsSettled = 0
+    /// Each message's flag as its last write left it, with the count at which that write settled.
+    /// ponytail: one entry per message the owner marked, until sign-out; prune if that grows.
+    private var settledUnread: [String: (unread: Bool, at: Int)] = [:]
     /// Rows the unread filter dropped when the owner marked them read, for marking unread again.
     private var hiddenRows: [String: MailboxMessage] = [:]
 
@@ -143,6 +149,7 @@ final class MailboxStore {
         pendingUnread = [:]
         confirmedUnread = [:]
         readsOnTheirWay = [:]
+        settledUnread = [:]
         hiddenRows = [:]
         senders = []
         sendersError = nil
@@ -188,6 +195,7 @@ final class MailboxStore {
             }
         }
 
+        let taken = readsSettled
         do {
             var loaded: [MailboxMessage] = []
             var next: String?
@@ -212,15 +220,25 @@ final class MailboxStore {
 
             listGeneration += 1
             hiddenRows = [:]
-            messages = loaded.map(overlaid)
+            messages = []
+            let shown = loaded.map { overlaid($0, taken: taken) }
+            for message in shown {
+                if filter.unreadOnly, !message.unread {
+                    hiddenRows[message.id] = message
+                } else {
+                    messages.append(message)
+                }
+            }
             cursor = next
-            serverUnreadCount = first.unreadCount
+            // A write answered since this read began carried a newer count.
+            let unread = taken == readsSettled ? first.unreadCount : serverUnreadCount ?? first.unreadCount
+            serverUnreadCount = unread
             historyPending = first.historyPending
             receivedAt = .now
             listError = nil
             await DeliveredNotifications.show(
-                unreadCount: first.unreadCount,
-                readMessageIDs: Set(loaded.filter { !$0.unread && pendingUnread[$0.id] == nil }.map(\.id)),
+                unreadCount: unread,
+                readMessageIDs: Set(shown.filter { !$0.unread && pendingUnread[$0.id] == nil }.map(\.id)),
                 in: notificationCenter
             )
         } catch {
@@ -242,6 +260,7 @@ final class MailboxStore {
         }
         guard let token = await sessionToken() else { return }
         let generation = listGeneration
+        let taken = readsSettled
         do {
             var page: MailboxPage
             var requests = 0
@@ -255,7 +274,7 @@ final class MailboxStore {
                 return
             }
             let shown = Set(messages.map(\.id))
-            messages += page.messages.filter { !shown.contains($0.id) }.map(overlaid)
+            messages += page.messages.filter { !shown.contains($0.id) }.map { overlaid($0, taken: taken) }
             cursor = page.nextCursor
         } catch {
             guard generation == listGeneration, !NetworkErrorClassifier.isCancellation(error) else { return }
@@ -270,6 +289,7 @@ final class MailboxStore {
             batchErrors[id] = Self.signInMessage
             return
         }
+        let taken = readsSettled
         do {
             var loaded: [MailboxMessage] = []
             var offset: Int? = 0
@@ -285,7 +305,7 @@ final class MailboxStore {
                 offset = page.nextOffset
                 requests += 1
             }
-            batches[id] = loaded.map(overlaid)
+            batches[id] = loaded.map { overlaid($0, taken: taken) }
             batchErrors[id] = nil
         } catch {
             guard session == self.session, !NetworkErrorClassifier.isCancellation(error) else { return }
@@ -299,11 +319,12 @@ final class MailboxStore {
             detailErrors[id] = Self.signInMessage
             return
         }
+        let taken = readsSettled
         do {
             let detail = try await api.fetchMessage(id: id, sessionToken: token)
             guard session == self.session else { return }
             if let detail {
-                show(detail)
+                show(detail, taken: taken)
                 detailErrors[id] = nil
             } else {
                 detailErrors[id] = "This message could not be found."
@@ -382,7 +403,7 @@ final class MailboxStore {
         switch outcome {
         case .confirmed(let detail):
             confirmedUnread[id] = detail.message.unread
-            details[id] = overlaid(detail)
+            details[id] = overlaid(detail, taken: readsSettled)
         case .refused:
             break
         case .unknown:
@@ -395,7 +416,9 @@ final class MailboxStore {
         guard readsOnTheirWay[id] == 0 else { return }
         readsOnTheirWay[id] = nil
         pendingUnread[id] = nil
+        readsSettled += 1
         if let confirmed = confirmedUnread.removeValue(forKey: id) {
+            settledUnread[id] = (confirmed, readsSettled)
             show(unread: confirmed, messageID: id)
         }
     }
@@ -438,21 +461,27 @@ final class MailboxStore {
         details[id]?.message.unread = unread
     }
 
-    private func show(_ detail: MailboxMessageDetail) {
-        details[detail.message.id] = overlaid(detail)
-        show(unread: overlaid(detail.message).unread, messageID: detail.message.id)
+    private func show(_ detail: MailboxMessageDetail, taken: Int) {
+        let shown = overlaid(detail, taken: taken)
+        details[detail.message.id] = shown
+        show(unread: shown.message.unread, messageID: detail.message.id)
     }
 
-    private func overlaid(_ message: MailboxMessage) -> MailboxMessage {
-        guard let unread = pendingUnread[message.id] else { return message }
+    /// A message as the server sent it in a read that began at `taken`, with the owner's unanswered
+    /// change applied, or else a change the server answered after the read began.
+    private func overlaid(_ message: MailboxMessage, taken: Int) -> MailboxMessage {
         var shown = message
-        shown.unread = unread
+        if let unread = pendingUnread[message.id] {
+            shown.unread = unread
+        } else if let settled = settledUnread[message.id], settled.at > taken {
+            shown.unread = settled.unread
+        }
         return shown
     }
 
-    private func overlaid(_ detail: MailboxMessageDetail) -> MailboxMessageDetail {
+    private func overlaid(_ detail: MailboxMessageDetail, taken: Int) -> MailboxMessageDetail {
         var shown = detail
-        shown.message = overlaid(detail.message)
+        shown.message = overlaid(detail.message, taken: taken)
         return shown
     }
 

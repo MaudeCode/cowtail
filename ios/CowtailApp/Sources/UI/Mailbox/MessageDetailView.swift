@@ -8,6 +8,7 @@ struct MessageDetailView: View {
     @Environment(MailboxStore.self) private var mailbox
     @Environment(CowtailStore.self) private var store
     @Environment(\.cowtailPalette) private var palette
+    @State private var opened: String?
 
     var body: some View {
         Group {
@@ -27,14 +28,23 @@ struct MessageDetailView: View {
                 }
             }
         }
-        .task(id: id) {
+        // The message and its item's actions stay current while the page is open, as an item's do.
+        .polling(id: id, onPushAndReturn: true) { await load() }
+    }
+
+    /// The first load of a visit opens the message, which marks it read. Later ones only read it,
+    /// so a message the owner marks unread here stays unread.
+    private func load() async {
+        if opened == id {
+            await mailbox.loadDetail(messageID: id)
+        } else {
+            opened = id
             await mailbox.loadSenders()
             await mailbox.open(messageID: id)
-            if let itemID = mailbox.details[id]?.message.itemID {
-                await store.loadDetail(itemID: itemID)
-            }
         }
-        .refreshable { await mailbox.loadDetail(messageID: id) }
+        if let itemID = mailbox.details[id]?.message.itemID {
+            await store.loadDetail(itemID: itemID)
+        }
     }
 
     private func page(_ detail: MailboxMessageDetail) -> some View {
