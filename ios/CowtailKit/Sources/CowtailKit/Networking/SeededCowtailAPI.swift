@@ -437,8 +437,12 @@ extension SeededCowtailAPI: MailboxAPIClient {
         return MailboxReadReply(detail: seed.messages[index], unreadCount: unreadCount)
     }
 
-    func fetchSenderPreferences(sessionToken _: String) async throws -> [SenderPreference] {
-        seed.senders
+    func fetchSenderPreferences(sort: SenderPreference.Sort, sessionToken _: String) async throws -> [SenderPreference] {
+        // Sorted as the server sorts: services with equal counts keep their order.
+        guard sort == .notifications else { return seed.senders }
+        return seed.senders.enumerated()
+            .sorted { ($1.element.notificationCount, $0.offset) < ($0.element.notificationCount, $1.offset) }
+            .map(\.element)
     }
 
     func setSenderPreference(

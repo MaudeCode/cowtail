@@ -288,6 +288,70 @@ test("the mailbox opens a body-only message and marks it read", async () => {
   expect(writes()).toEqual([{ read: true }, { read: false }]);
 });
 
+const uncounted = {
+  alertOnce: false,
+  alertOnceOffered: false,
+  notificationCount: 0,
+  resendCount: 0,
+};
+
+const servicesRoute = "GET /actions/api/me/notification-preferences/services";
+const library = {
+  slug: "library",
+  displayName: "Library",
+  revision: 0,
+  mode: "all",
+  notificationsEnabled: true,
+  allowUrgentWhileMuted: true,
+  alertOnce: false,
+  alertOnceOffered: true,
+  notificationCount: 12,
+  resendCount: 4,
+};
+const doorbell = { ...library, slug: "doorbell", displayName: "Doorbell", ...uncounted };
+
+test("the Services filter asks the server for the busiest services and shows its order", async () => {
+  stubApi({
+    ...signedIn({
+      [servicesRoute]: { ok: true, services: [doorbell, library] },
+      [`${servicesRoute}?sort=notifications`]: { ok: true, services: [library, doorbell] },
+    }),
+  });
+  renderApp("/settings");
+  expect(await screen.findByText("12 notifications from Library, 4 re-sends")).toBeInTheDocument();
+
+  await userEvent.click(screen.getByRole("button", { name: "Filter" }));
+  await userEvent.selectOptions(screen.getByLabelText("Sort services"), "notifications");
+  expect(await screen.findByRole("button", { name: "Remove sort filter" })).toBeInTheDocument();
+  await waitFor(() =>
+    expect(
+      screen.getAllByRole("switch", { name: /^Notifications for / }).map((s) => s.ariaLabel),
+    ).toEqual(["Notifications for Library", "Notifications for Doorbell"]),
+  );
+});
+
+test("Alert once shows only where the server offers it and saves as its own switch", async () => {
+  const { calls } = stubApi({
+    ...signedIn({
+      [servicesRoute]: { ok: true, services: [doorbell, library] },
+      "PUT /actions/api/me/notification-preferences/services/library": {
+        ok: true,
+        service: { ...library, alertOnce: true, revision: 1 },
+      },
+    }),
+  });
+  renderApp("/settings");
+  const alertOnce = await screen.findByRole("switch", { name: "Alert once for Library" });
+  expect(screen.queryByRole("switch", { name: "Alert once for Doorbell" })).toBeNull();
+
+  await userEvent.click(alertOnce);
+  await waitFor(() =>
+    expect(calls.filter((c) => c.method === "PUT").map((c) => c.body)).toEqual([
+      { field: "alertOnce", enabled: true },
+    ]),
+  );
+});
+
 test("a refused sender mute restores the confirmed switch and shows its error", async () => {
   const route = "GET /actions/api/me/notification-preferences/services";
   const source = {
@@ -297,6 +361,7 @@ test("a refused sender mute restores the confirmed switch and shows its error", 
     mode: "all",
     notificationsEnabled: true,
     allowUrgentWhileMuted: true,
+    ...uncounted,
   };
   let refuse: ((r: unknown) => void) | undefined;
   stubApi({
@@ -330,6 +395,7 @@ test.each([true, false])(
       allowUrgentWhileMuted: true,
       mode: "all",
       revision: 0,
+      ...uncounted,
     };
     let unavailable = false;
     const { calls } = stubApi({

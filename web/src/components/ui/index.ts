@@ -1,6 +1,7 @@
 export { default as Badge, StatusDot } from "./Badge";
 export { default as BuildVersion } from "./BuildVersion";
 export { default as DataTable } from "./DataTable";
+export { default as Help } from "./Help";
 export { default as Icon, type IconName } from "./Icon";
 export { default as IconButton } from "./IconButton";
 export { default as Markdown } from "./Markdown";

@@ -6,6 +6,7 @@ import {
   servicePreferencesPageSchema,
   servicePreferenceResponseSchema,
   type ServiceNotificationPreference,
+  type ServicePreferenceUpdate,
   type MailboxRow,
 } from "@maudecode/cowtail-protocol";
 import {
@@ -146,11 +147,7 @@ export function useReadSwitch(id: string, message: ReadState | undefined) {
   };
 }
 
-type SenderUpdate = {
-  field: "notificationsEnabled" | "allowUrgentWhileMuted";
-  enabled: boolean;
-  expectedRevision?: number;
-};
+type SenderUpdate = ServicePreferenceUpdate;
 type ShownSender = ServiceNotificationPreference & { confirmationPending?: boolean };
 
 function applySenderUpdate(source: ShownSender, update: SenderUpdate): ShownSender {

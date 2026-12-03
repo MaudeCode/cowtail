@@ -15,8 +15,8 @@ protocol MailboxAPIClient: Sendable {
     func fetchMessage(id: String, sessionToken: String) async throws -> MailboxMessageDetail?
     /// Idempotent: sent twice, the second changes nothing.
     func setMessageRead(id: String, read: Bool, sessionToken: String) async throws -> MailboxReadReply
-    /// Every registered service, in the server's order.
-    func fetchSenderPreferences(sessionToken: String) async throws -> [SenderPreference]
+    /// Every registered service, in the order the server sorts them by.
+    func fetchSenderPreferences(sort: SenderPreference.Sort, sessionToken: String) async throws -> [SenderPreference]
     /// Changes one switch of one service. With `expectedRevision`, the server refuses the change
     /// unless the service still holds that revision.
     func setSenderPreference(
@@ -101,12 +101,13 @@ extension CowtailAPI: MailboxAPIClient {
         }
     }
 
-    func fetchSenderPreferences(sessionToken: String) async throws -> [SenderPreference] {
+    func fetchSenderPreferences(sort: SenderPreference.Sort, sessionToken: String) async throws -> [SenderPreference] {
         let client = sessionClient(sessionToken: sessionToken)
         var senders: [SenderPreference] = []
         var cursor: String?
+        let order = Operations.GetServiceNotificationPreferences.Input.Query.SortPayload(rawValue: sort.rawValue)
         repeat {
-            switch try await client.getServiceNotificationPreferences(query: .init(cursor: cursor)) {
+            switch try await client.getServiceNotificationPreferences(query: .init(cursor: cursor, sort: order)) {
             case .ok(let response):
                 let page = try response.body.json
                 senders += page.services.map(Self.makeSenderPreference)
@@ -126,7 +127,7 @@ extension CowtailAPI: MailboxAPIClient {
         sessionToken: String
     ) async throws -> SenderPreference {
         let update = Components.Schemas.ServicePreferenceUpdate(
-            field: field == .notificationsEnabled ? .notificationsEnabled : .allowUrgentWhileMuted,
+            field: Components.Schemas.ServicePreferenceUpdate.FieldPayload(rawValue: field.rawValue) ?? .notificationsEnabled,
             enabled: enabled,
             expectedRevision: expectedRevision
         )
@@ -203,7 +204,11 @@ extension CowtailAPI: MailboxAPIClient {
             revision: service.revision,
             notificationsEnabled: service.notificationsEnabled,
             allowUrgentWhileMuted: service.allowUrgentWhileMuted,
-            mode: SenderPreference.Mode(rawValue: service.mode.rawValue) ?? .all
+            mode: SenderPreference.Mode(rawValue: service.mode.rawValue) ?? .all,
+            alertOnce: service.alertOnce,
+            alertOnceOffered: service.alertOnceOffered,
+            notificationCount: service.notificationCount,
+            resendCount: service.resendCount
         )
     }
 }

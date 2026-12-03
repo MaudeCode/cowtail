@@ -56,9 +56,38 @@ struct SenderUndoBar: View {
     }
 }
 
-/// Settings' Services section: each registered service's notification switch, and under a muted
-/// one whether its urgent alerts still come through. Every change saves at once. The switch is
-/// the state, so no line repeats it.
+/// The Services list's filter button: the order the server lists the services in.
+struct ServiceSortMenu: View {
+    @Environment(MailboxStore.self) private var mailbox
+    @Environment(\.cowtailPalette) private var palette
+
+    var body: some View {
+        Menu {
+            Picker("Sort", selection: Binding(
+                get: { mailbox.senderSort },
+                set: { sort in Task { await mailbox.sortSenders(by: sort) } }
+            )) {
+                Text("By name").tag(SenderPreference.Sort.name)
+                Text("Most notifications").tag(SenderPreference.Sort.notifications)
+            }
+        } label: {
+            Image(systemName: "line.3.horizontal.decrease")
+                .font(.body.weight(.semibold))
+                .foregroundStyle(mailbox.senderSort == .name ? palette.ink : palette.accent)
+                .frame(minWidth: 44, minHeight: 44)
+                .contentShape(.rect)
+        }
+        .accessibilityLabel("Filter")
+        .accessibilityValue(mailbox.senderSort == .name ? "By name" : "Most notifications")
+        .help("Filter")
+        .accessibilityIdentifier("button.settings.services-filter")
+    }
+}
+
+/// Settings' Services section: each registered service's notification switch and the
+/// notifications it sent lately, under a muted one whether its urgent alerts still come through,
+/// and for one that re-sends, whether it alerts only once. Every change saves at once. The switch
+/// is the state, so no line repeats it.
 struct ServicePreferenceRows: View {
     @Environment(MailboxStore.self) private var mailbox
     @Environment(\.cowtailPalette) private var palette
@@ -80,6 +109,13 @@ struct ServicePreferenceRows: View {
                     ItemSourceIcon(iconURL: service.sender.iconURL, symbol: service.sender.symbol, name: service.sender.name)
                         .accessibilityHidden(true)
                     Text(service.sender.name).cowtailFont(16, weight: .medium)
+                    Spacer(minLength: 8)
+                    Text(service.notificationCount, format: .number)
+                        .cowtailFont(13)
+                        .monospacedDigit()
+                        .foregroundStyle(palette.mutedInk)
+                        .accessibilityLabel(Self.countLabel(service))
+                        .accessibilityIdentifier("text.service.\(service.id).count")
                 }
             }
             .cowtailRow(padding: 8)
@@ -95,10 +131,23 @@ struct ServicePreferenceRows: View {
                 .cowtailRow()
                 .accessibilityIdentifier("toggle.service.\(service.id).urgent")
             }
+            if service.alertOnceOffered {
+                Toggle("Alert once", isOn: binding(.alertOnce, service.alertOnce, service))
+                    .cowtailFont(15)
+                    .padding(.leading, 48)
+                    .cowtailRow()
+                    .accessibilityIdentifier("toggle.service.\(service.id).alert-once")
+            }
             if let error = mailbox.senderErrors[service.id] {
                 note(error)
             }
         }
+    }
+
+    private static func countLabel(_ service: SenderPreference) -> String {
+        let notifications = service.notificationCount == 1 ? "1 notification" : "\(service.notificationCount) notifications"
+        let resends = service.resendCount == 1 ? "1 re-send" : "\(service.resendCount) re-sends"
+        return "\(notifications), \(resends)"
     }
 
     private func binding(_ field: SenderPreference.Field, _ value: Bool, _ service: SenderPreference) -> Binding<Bool> {

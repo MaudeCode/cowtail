@@ -1,10 +1,11 @@
-import type {
-  NotificationPreferences,
-  ServiceNotificationPreference,
+import {
+  SERVICE_COUNT_WINDOW_DAYS,
+  type NotificationPreferences,
+  type ServiceNotificationPreference,
 } from "@maudecode/cowtail-protocol";
 import { v } from "convex/values";
 
-import type { Doc } from "./_generated/dataModel";
+import type { Doc, Id } from "./_generated/dataModel";
 import { internalMutation, internalQuery } from "./_generated/server";
 import type { QueryCtx } from "./_generated/server";
 import { itemUrgencyValidator, quietHoursValidator } from "./itemValidators";
@@ -20,9 +21,16 @@ export async function effectiveUserUrgency(
   return overrides?.[`${item.source}:${item.kind}`] ?? overrides?.[item.source] ?? item.urgency;
 }
 
-const defaults = { notificationsEnabled: true, allowUrgentWhileMuted: true };
+const defaults = { notificationsEnabled: true, allowUrgentWhileMuted: true, alertOnce: false };
+type SenderSwitches = typeof defaults;
+type StoredSwitches = Pick<SenderSwitches, "notificationsEnabled" | "allowUrgentWhileMuted"> & {
+  alertOnce?: boolean;
+  revision?: number;
+};
 
-function senderMode(prefs: typeof defaults): ServiceNotificationPreference["mode"] {
+function senderMode(
+  prefs: Pick<SenderSwitches, "notificationsEnabled" | "allowUrgentWhileMuted">,
+): ServiceNotificationPreference["mode"] {
   if (prefs.notificationsEnabled) return "all";
   return prefs.allowUrgentWhileMuted ? "urgent_only" : "muted";
 }
@@ -34,17 +42,84 @@ function senderPreferences(ctx: QueryCtx, userId: string, source: string) {
     .unique();
 }
 
+type ServiceCounts = { notifications: number; resends: number };
+
+// A receipt that does not parse, from before receipts were checked, reached no device we know of.
+function sentCount(receipt: string) {
+  try {
+    return Number(JSON.parse(receipt)?.sent) || 0;
+  } catch {
+    return 0;
+  }
+}
+
+/**
+ * The visible pushes that reached a device since `since`, by service, read from the delivery
+ * records: a direct send's receipt and an item's `pushed` decision. A push counts once however
+ * many devices took it, and a batch once for each source in it. Suppressed and failed sends
+ * reached no device; test pushes and background syncs leave no record.
+ */
+async function serviceCounts(ctx: QueryCtx, userId: string, since: number) {
+  const counts = new Map<string, ServiceCounts>();
+  const add = (source: string, resend: boolean) => {
+    const count = counts.get(source) ?? { notifications: 0, resends: 0 };
+    count.notifications += 1;
+    if (resend) count.resends += 1;
+    counts.set(source, count);
+  };
+  const messages = await ctx.db
+    .query("mailboxMessages")
+    .withIndex("by_recipient_received", (q) => q.eq("userId", userId).gte("receivedAt", since))
+    .collect();
+  for (const message of messages) {
+    if (message.itemId || !message.deliveryResultJson) continue;
+    if (sentCount(message.deliveryResultJson) > 0) add(message.source, false);
+  }
+  // Items push only to the owner.
+  if (userId !== cowtailOwnerUserId()) return counts;
+  // ponytail: reads a week of decisions per request; keep a rollup if that outgrows a query.
+  const events = await ctx.db
+    .query("itemEvents")
+    .withIndex("by_type_at", (q) => q.eq("type", "notified").gte("at", since))
+    .collect();
+  const itemSources = new Map<Id<"items">, string | undefined>();
+  const batches = new Set<string>();
+  for (const { itemId, payload } of events) {
+    if (!itemId || payload.decision !== "pushed" || !(Number(payload.sent) > 0)) continue;
+    if (!itemSources.has(itemId)) itemSources.set(itemId, (await ctx.db.get(itemId))?.source);
+    const source = itemSources.get(itemId);
+    if (!source) continue;
+    if (payload.batchId !== undefined) {
+      const key = `${payload.batchId}:${source}`;
+      if (batches.has(key)) continue;
+      batches.add(key);
+    }
+    add(source, payload.trigger === "resend");
+  }
+  return counts;
+}
+
+const countWindowStart = () => Date.now() - SERVICE_COUNT_WINDOW_DAYS * 24 * 60 * 60 * 1000;
+
 function senderRow(
   source: Doc<"sources">,
-  stored: (typeof defaults & { revision?: number }) | null,
+  stored: StoredSwitches | null,
+  counts: ServiceCounts | undefined,
 ) {
-  const { notificationsEnabled, allowUrgentWhileMuted } = stored ?? defaults;
+  const notificationsEnabled = stored?.notificationsEnabled ?? defaults.notificationsEnabled;
+  const allowUrgentWhileMuted = stored?.allowUrgentWhileMuted ?? defaults.allowUrgentWhileMuted;
+  const alertOnce = stored?.alertOnce ?? defaults.alertOnce;
+  const resendCount = counts?.resends ?? 0;
   return {
     ...registeredSourceInfo(source),
     revision: stored?.revision ?? 0,
     notificationsEnabled,
     allowUrgentWhileMuted,
+    alertOnce,
+    alertOnceOffered: alertOnce || resendCount > 0,
     mode: senderMode({ notificationsEnabled, allowUrgentWhileMuted }),
+    notificationCount: counts?.notifications ?? 0,
+    resendCount,
   };
 }
 
@@ -58,13 +133,27 @@ export async function senderMutes(
   return mode === "muted" || (mode === "urgent_only" && urgency !== "now");
 }
 
+/** Whether the owner limited this service to one alert, with no re-sends. */
+export async function senderAlertsOnce(ctx: QueryCtx, userId: string, source: string) {
+  return (await senderPreferences(ctx, userId, source))?.alertOnce ?? defaults.alertOnce;
+}
+
 const senderRowValidator = v.object({
   revision: v.number(),
   ...sourceInfoValidator.fields,
   notificationsEnabled: v.boolean(),
   allowUrgentWhileMuted: v.boolean(),
+  alertOnce: v.boolean(),
+  alertOnceOffered: v.boolean(),
   mode: v.union(v.literal("all"), v.literal("urgent_only"), v.literal("muted")),
+  notificationCount: v.number(),
+  resendCount: v.number(),
 });
+const senderFieldValidator = v.union(
+  v.literal("notificationsEnabled"),
+  v.literal("allowUrgentWhileMuted"),
+  v.literal("alertOnce"),
+);
 
 export const listServices = internalQuery({
   args: {
@@ -72,16 +161,26 @@ export const listServices = internalQuery({
     cursor: v.optional(v.string()),
     q: v.optional(v.string()),
     mode: v.optional(v.string()),
+    sort: v.optional(v.union(v.literal("name"), v.literal("notifications"))),
   },
   returns: v.object({ services: v.array(senderRowValidator), nextCursor: v.optional(v.string()) }),
-  handler: async (ctx, { userId, cursor, q, mode }) => {
-    const page = await ctx.db
-      .query("sources")
-      .withIndex("by_slug")
-      .paginate({ numItems: 100, cursor: cursor ?? null });
+  handler: async (ctx, { userId, cursor, q, mode, sort }) => {
+    const counts = await serviceCounts(ctx, userId, countWindowStart());
+    const sources = ctx.db.query("sources").withIndex("by_slug");
+    // ponytail: the notifications order reads every source into one page; fine for a
+    // household's services, paginate a stored count if they number in the thousands.
+    const page =
+      sort === "notifications"
+        ? { page: await sources.collect(), isDone: true, continueCursor: "" }
+        : await sources.paginate({ numItems: 100, cursor: cursor ?? null });
     const services = await Promise.all(
-      page.page.map(async (s) => senderRow(s, await senderPreferences(ctx, userId, s.slug))),
+      page.page.map(async (s) =>
+        senderRow(s, await senderPreferences(ctx, userId, s.slug), counts.get(s.slug)),
+      ),
     );
+    // A stable sort, so services that sent as many stay in name order.
+    if (sort === "notifications")
+      services.sort((a, b) => b.notificationCount - a.notificationCount);
     return {
       services: services.filter(
         (s) =>
@@ -98,7 +197,7 @@ export const updateService = internalMutation({
   args: {
     userId: v.string(),
     source: v.string(),
-    field: v.union(v.literal("notificationsEnabled"), v.literal("allowUrgentWhileMuted")),
+    field: senderFieldValidator,
     enabled: v.boolean(),
     expectedRevision: v.optional(v.number()),
   },
@@ -109,16 +208,18 @@ export const updateService = internalMutation({
     const row = await senderPreferences(ctx, userId, source);
     const revision = row?.revision ?? 0;
     if (expectedRevision !== undefined && expectedRevision !== revision) return "conflict" as const;
-    if ((row ?? defaults)[field] === enabled) return senderRow(registered, row);
+    const counts = (await serviceCounts(ctx, userId, countWindowStart())).get(source);
+    if ((row?.[field] ?? defaults[field]) === enabled) return senderRow(registered, row, counts);
     const next = {
-      notificationsEnabled: row?.notificationsEnabled ?? true,
-      allowUrgentWhileMuted: row?.allowUrgentWhileMuted ?? true,
+      notificationsEnabled: row?.notificationsEnabled ?? defaults.notificationsEnabled,
+      allowUrgentWhileMuted: row?.allowUrgentWhileMuted ?? defaults.allowUrgentWhileMuted,
+      alertOnce: row?.alertOnce ?? defaults.alertOnce,
       [field]: enabled,
       revision: revision + 1,
     };
     if (row) await ctx.db.patch(row._id, { [field]: enabled, revision: next.revision });
     else await ctx.db.insert("serviceNotificationPreferences", { userId, source, ...next });
-    return senderRow(registered, next);
+    return senderRow(registered, next, counts);
   },
 });
 

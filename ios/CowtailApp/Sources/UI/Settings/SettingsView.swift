@@ -132,7 +132,15 @@ struct SettingsView: View {
 
     @ViewBuilder
     private var services: some View {
-        CowtailSectionHeader(title: "Services")
+        CowtailSectionHeader(
+            title: "Services",
+            help: "The number beside a service counts the notifications it sent in the last 7 days. "
+                + "Alert once stops a service from repeating an urgent alert."
+        ) {
+            ServiceSortMenu()
+                // The glyph, not its 44 pt box, lines up with the switches below.
+                .padding(.trailing, -10)
+        }
         ServicePreferenceRows()
     }
 

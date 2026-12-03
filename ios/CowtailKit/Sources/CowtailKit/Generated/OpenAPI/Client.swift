@@ -1206,6 +1206,13 @@ internal struct Client: APIProtocol {
                     name: "mode",
                     value: input.query.mode
                 )
+                try converter.setQueryItemAsURI(
+                    in: &request,
+                    style: .form,
+                    explode: true,
+                    name: "sort",
+                    value: input.query.sort
+                )
                 converter.setAcceptHeader(
                     in: &request.headerFields,
                     contentTypes: input.headers.accept

@@ -137,7 +137,8 @@ export default defineSchema({
   })
     .index("by_item_at", ["itemId", "at"])
     .index("by_item_type_at", ["itemId", "type", "at"])
-    .index("by_incident_at", ["incidentId", "at"]),
+    .index("by_incident_at", ["incidentId", "at"])
+    .index("by_type_at", ["type", "at"]),
 
   // Planned work: alerts it covers are silenced in Alertmanager, and items it covers do not
   // push. `endedAt` is set when the owner ends it before `endsAt`.
@@ -406,6 +407,8 @@ export default defineSchema({
     source: v.string(),
     notificationsEnabled: v.boolean(),
     allowUrgentWhileMuted: v.boolean(),
+    // Absent until the owner first sets it: the service keeps re-sending urgent items.
+    alertOnce: v.optional(v.boolean()),
   }).index("by_user_source", ["userId", "source"]),
 
   userNotificationPreferences: defineTable({

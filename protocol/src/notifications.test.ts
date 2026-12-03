@@ -3,6 +3,9 @@ import { describe, expect, test } from "vitest";
 import {
   notificationPreferencesResponseSchema,
   notificationPreferencesUpdateRequestSchema,
+  serviceNotificationPreferenceSchema,
+  servicePreferencesQuerySchema,
+  servicePreferenceUpdateSchema,
 } from "./notifications.ts";
 
 const preferences = {
@@ -53,5 +56,36 @@ describe("notification preferences", () => {
     expect(overrides({ hermes: "now", "cron:fyi": "whenever" })).toBe(true);
     expect(overrides({ Hermes: "now" })).toBe(false);
     expect(overrides({ hermes: "urgent" })).toBe(false);
+  });
+});
+
+describe("service preferences", () => {
+  const service = {
+    slug: "alertmanager",
+    displayName: "Alertmanager",
+    notificationsEnabled: true,
+    allowUrgentWhileMuted: true,
+    alertOnce: false,
+    alertOnceOffered: true,
+    mode: "all",
+    notificationCount: 12,
+    resendCount: 4,
+  };
+
+  test("a service row carries its counts and its Alert once switch", () => {
+    expect(serviceNotificationPreferenceSchema.parse(service)).toEqual(service);
+    const { notificationCount: _count, ...uncounted } = service;
+    expect(serviceNotificationPreferenceSchema.safeParse(uncounted).success).toBe(false);
+  });
+
+  test("Alert once is a switch the owner can write, and the list sorts by name or notifications", () => {
+    expect(servicePreferenceUpdateSchema.parse({ field: "alertOnce", enabled: true })).toEqual({
+      field: "alertOnce",
+      enabled: true,
+    });
+    expect(servicePreferencesQuerySchema.parse({ sort: "notifications" })).toEqual({
+      sort: "notifications",
+    });
+    expect(servicePreferencesQuerySchema.safeParse({ sort: "loudest" }).success).toBe(false);
   });
 });
