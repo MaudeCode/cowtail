@@ -17,3 +17,4 @@ export {
 } from "./Section";
 export { default as SeverityLabel } from "./SeverityLabel";
 export { default as Switch } from "./Switch";
+export { default as TimeMenu } from "./TimeMenu";

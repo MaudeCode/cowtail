@@ -406,6 +406,8 @@ export default defineSchema({
     source: v.string(),
     notificationsEnabled: v.boolean(),
     allowUrgentWhileMuted: v.boolean(),
+    // When a temporary mute ends; past it the service reads as notifications on.
+    mutedUntil: v.optional(v.number()),
   }).index("by_user_source", ["userId", "source"]),
 
   userNotificationPreferences: defineTable({

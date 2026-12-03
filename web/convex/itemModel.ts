@@ -185,6 +185,19 @@ export function itemOutcome(
 
 const HOUR_MS = 60 * 60 * 1000;
 
+// `hour:minute` in `timeZone` on the local day `daysAhead` after `now`'s.
+export function localTimeOn(
+  now: number,
+  timeZone: string,
+  daysAhead: number,
+  hour: number,
+  minute: number,
+) {
+  const today = dateOnlyForInstant(new Date(now), timeZone);
+  const [year, month, day] = addDaysToDateOnly(today, daysAhead).split("-").map(Number);
+  return zonedDateTimeToUtcTimestamp(year, month, day, hour, minute, 0, timeZone);
+}
+
 // The snooze picker's presets in `timeZone`: an hour and four hours from now, and 09:00
 // tomorrow and on the first Monday after today.
 export function snoozeOptions(
@@ -192,10 +205,7 @@ export function snoozeOptions(
   timeZone: string,
 ): { preset: SnoozePreset; until: number }[] {
   const today = dateOnlyForInstant(new Date(now), timeZone);
-  const nineAm = (daysAhead: number) => {
-    const [year, month, day] = addDaysToDateOnly(today, daysAhead).split("-").map(Number);
-    return zonedDateTimeToUtcTimestamp(year, month, day, 9, 0, 0, timeZone);
-  };
+  const nineAm = (daysAhead: number) => localTimeOn(now, timeZone, daysAhead, 9, 0);
   const [year, month, day] = today.split("-").map(Number);
   const weekday = new Date(Date.UTC(year, month - 1, day)).getUTCDay();
   return [

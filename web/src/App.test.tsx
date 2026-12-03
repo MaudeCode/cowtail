@@ -253,6 +253,7 @@ test("the mailbox opens a body-only message and marks it read", async () => {
     ...row,
     body: "Your hold is ready",
     links: [{ label: "Pickup details", url: "https://library.example/hold" }],
+    delivery: { outcome: "sent" },
   };
   let unread = true;
   const { calls } = stubApi({
@@ -288,20 +289,28 @@ test("the mailbox opens a body-only message and marks it read", async () => {
   expect(writes()).toEqual([{ read: true }, { read: false }]);
 });
 
+// Library as the server lists it, with notifications on and its mute menu's choices.
+const libraryService = () => ({
+  slug: "library",
+  displayName: "Library",
+  revision: 0,
+  mode: "all",
+  notificationsEnabled: true,
+  allowUrgentWhileMuted: true,
+  muteOptions: [
+    { duration: "hour", until: NOW + 60 * 60_000 },
+    { duration: "morning", until: new Date(2026, 10, 26, 8).getTime() },
+    { duration: "indefinite" },
+  ],
+});
+const SERVICES_ROUTE = "GET /actions/api/me/notification-preferences/services";
+const LIBRARY_ROUTE = "PUT /actions/api/me/notification-preferences/services/library";
+
 test("a refused sender mute restores the confirmed switch and shows its error", async () => {
-  const route = "GET /actions/api/me/notification-preferences/services";
-  const source = {
-    slug: "library",
-    displayName: "Library",
-    revision: 0,
-    mode: "all",
-    notificationsEnabled: true,
-    allowUrgentWhileMuted: true,
-  };
   let refuse: ((r: unknown) => void) | undefined;
-  stubApi({
-    ...signedIn({ [route]: { ok: true, services: [source] } }),
-    get "PUT /actions/api/me/notification-preferences/services/library"() {
+  const { calls } = stubApi({
+    ...signedIn({ [SERVICES_ROUTE]: { ok: true, services: [libraryService()] } }),
+    get [LIBRARY_ROUTE]() {
       return new Promise((resolve) => {
         refuse = resolve;
       });
@@ -310,7 +319,16 @@ test("a refused sender mute restores the confirmed switch and shows its error", 
   renderApp("/settings");
   const toggle = await screen.findByRole("switch", { name: "Notifications for Library" });
   await userEvent.click(toggle);
+  const menu = screen.getByRole("dialog", { name: "Mute Library" });
+  expect(within(menu).getByRole("button", { name: /For 1 hour/ })).toHaveTextContent("Today 13:00");
+  await userEvent.click(within(menu).getByRole("button", { name: /For 1 hour/ }));
   expect(toggle).toHaveAttribute("aria-checked", "false");
+  expect(screen.getByText("Until Today 13:00")).toBeInTheDocument();
+  expect(calls.find((c) => c.method === "PUT")?.body).toEqual({
+    field: "notificationsEnabled",
+    enabled: false,
+    duration: "hour",
+  });
   expect(
     screen.getByRole("switch", { name: "Allow urgent alerts while Library is muted" }),
   ).toBeChecked();
@@ -323,14 +341,7 @@ test("a refused sender mute restores the confirmed switch and shows its error", 
 test.each([true, false])(
   "an uncertain sender switch keeps its intent until a successful read confirms notificationsEnabled=%s",
   async (confirmed) => {
-    const source = {
-      slug: "library",
-      displayName: "Library",
-      notificationsEnabled: true,
-      allowUrgentWhileMuted: true,
-      mode: "all",
-      revision: 0,
-    };
+    const source = libraryService();
     let unavailable = false;
     const { calls } = stubApi({
       ...signedIn(),
@@ -346,6 +357,7 @@ test.each([true, false])(
     const { queryClient } = renderApp("/settings");
     const toggle = await screen.findByRole("switch", { name: "Notifications for Library" });
     await userEvent.click(toggle);
+    await userEvent.click(screen.getByRole("button", { name: "Until I turn it back on" }));
     await screen.findByText("Cannot refresh sender");
     await waitFor(() => expect(queryClient.isMutating()).toBe(0));
     expect(toggle).not.toBeChecked();
@@ -360,6 +372,52 @@ test.each([true, false])(
     expect(calls.filter((c) => c.method === "PUT")).toHaveLength(1);
   },
 );
+
+describe("the message page", () => {
+  const message = {
+    id: "hold",
+    source: { slug: "library", displayName: "Library" },
+    title: "Pickup",
+    hasTitle: true,
+    bodyPreview: "Ready",
+    receivedAt: NOW,
+    unread: false,
+    body: "Ready",
+    links: [],
+    delivery: { outcome: "suppressed", reason: "source_muted" },
+  };
+  const routes = () =>
+    signedIn({
+      [SERVICES_ROUTE]: { ok: true, services: [libraryService()] },
+      "GET /actions/api/me/messages/hold": { ok: true, message },
+      "PUT /actions/api/me/messages/hold/read": { ok: true, message, badge: 0 },
+    });
+
+  test("says how the message was delivered", async () => {
+    stubApi(routes());
+    renderApp("/messages/hold");
+    expect(await screen.findByRole("heading", { name: "Pickup" })).toBeInTheDocument();
+    expect(screen.getByText("Saved quietly · Library is muted")).toBeInTheDocument();
+  });
+
+  test("mutes its sender until the chosen time", async () => {
+    const { calls } = stubApi({
+      ...routes(),
+      get [LIBRARY_ROUTE]() {
+        return new Promise(() => {});
+      },
+    });
+    renderApp("/messages/hold");
+    await userEvent.click(await screen.findByRole("button", { name: "Mute Library" }));
+    await userEvent.click(screen.getByRole("button", { name: /Until tomorrow morning/ }));
+    expect(screen.getByText("Until Thu 08:00")).toBeInTheDocument();
+    expect(calls.find((c) => c.path.endsWith("/services/library"))?.body).toEqual({
+      field: "notificationsEnabled",
+      enabled: false,
+      duration: "morning",
+    });
+  });
+});
 
 test("an uncertain read marker survives a failed mailbox refresh", async () => {
   const row = {

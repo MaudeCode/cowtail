@@ -6,10 +6,9 @@ import type {
 import { useQuery } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 
-import { formatReturnTime } from "../../lib/format";
 import { snoozePresetLabel } from "../../lib/itemPresentation";
 import { snoozeOptionsQuery, useItemAction, useItemActionError } from "../../lib/queries";
-import { ActionError, Icon, IconButton } from "../ui";
+import { ActionError, Icon, IconButton, TimeMenu } from "../ui";
 import RunScriptButton, { textButton } from "./RunScriptButton";
 
 // The controls for what an item still offers, or only the offered `types` when given. A
@@ -190,32 +189,21 @@ function SnoozePicker({
     if (customAt > Date.now()) onPick("snooze-custom", customAt);
   };
 
+  const choices = (options.data ?? []).map(({ preset, until }) => ({
+    key: `snooze-${preset}`,
+    label: snoozePresetLabel[preset],
+    at: until,
+  }));
+
   return (
-    <dialog
-      open
-      aria-label="Snooze until"
-      onKeyDown={(event) => event.key === "Escape" && onClose()}
-      className="absolute top-full right-0 left-auto z-10 m-0 mt-1.5 grid w-[300px] grid-cols-[minmax(0,1fr)] max-w-[calc(100vw-32px)] rounded-[10px] border border-gray-200 bg-surface-2 px-3 pt-1 pb-2 text-txt shadow-[0_14px_34px_#000c]"
+    <TimeMenu
+      label="Snooze until"
+      choices={choices}
+      busy={busy}
+      onPick={(key) => onPick(key, choices.find((choice) => choice.key === key)!.at)}
+      onClose={onClose}
     >
-      <h3 className="py-1.5 font-mono text-[0.6rem] font-normal uppercase tracking-[0.13em] text-gray-600">
-        Snooze until
-      </h3>
       {options.error && <ActionError error={options.error} />}
-      {options.data?.map(({ preset, until }) => (
-        <button
-          key={preset}
-          type="button"
-          disabled={busy !== null}
-          aria-busy={busy === `snooze-${preset}`}
-          onClick={() => onPick(`snooze-${preset}`, until)}
-          className="flex cursor-pointer items-center justify-between gap-3 border-b border-line py-1.5 text-left text-[0.8rem] disabled:cursor-default disabled:opacity-50"
-        >
-          <span>{snoozePresetLabel[preset]}</span>
-          <span className="font-mono text-[0.7rem] text-gray-600">
-            {formatReturnTime(until, now)}
-          </span>
-        </button>
-      ))}
       <form onSubmit={pickCustom} className="flex items-center gap-2 pt-1.5 text-[0.8rem]">
         <label htmlFor="snooze-custom">Custom</label>
         <input
@@ -233,6 +221,6 @@ function SnoozePicker({
           aria-busy={busy === "snooze-custom"}
         />
       </form>
-    </dialog>
+    </TimeMenu>
   );
 }

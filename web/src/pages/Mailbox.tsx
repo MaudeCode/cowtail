@@ -8,6 +8,7 @@ import ListFilter from "../components/ui/ListFilter";
 import { SourceRow } from "../components/items/ItemRow";
 import SourceIcon from "../components/items/SourceIcon";
 import { QuickMute } from "../components/items/SenderControls";
+import { deliveryLine } from "../lib/itemPresentation";
 
 const listScrollPositions = new Map<string, number>();
 
@@ -270,6 +271,9 @@ export function MessageDetail() {
         </Link>
         <MessageTime at={detail.receivedAt} />
       </div>
+      <p className="mt-1 text-xs text-gray-600">
+        {deliveryLine(detail.delivery, detail.source.displayName)}
+      </p>
       {detail.hasTitle && (
         <h1 className="mt-4 text-2xl font-semibold [overflow-wrap:anywhere]">{detail.title}</h1>
       )}

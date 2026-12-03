@@ -922,3 +922,160 @@ describe("notification preferences endpoints", () => {
     expect(await read()).toEqual({ ...saved, quietHours: null });
   });
 });
+
+describe("temporary sender mutes", () => {
+  const HOUR = 60 * MINUTE;
+  // NOW is 21:00 in Tokyo and 13:00 in Berlin.
+  const berlinQuiet = { start: "22:00", end: "07:30", timeZone: "Europe/Berlin" };
+  const hermes = async (t: Backend) => {
+    const res = await request(t, "/api/me/notification-preferences/services?q=hermes", {
+      bearer: await ownerSession(t),
+    });
+    return (res.json as { services: Record<string, unknown>[] }).services[0];
+  };
+  const muteFor = async (t: Backend, duration?: string, expectedStatus = 200) => {
+    const res = await request(t, "/api/me/notification-preferences/services/hermes", {
+      method: "PUT",
+      bearer: await ownerSession(t),
+      body: { field: "notificationsEnabled", enabled: false, duration },
+    });
+    expect(res.status).toBe(expectedStatus);
+    return (res.json as { service: Record<string, unknown> }).service;
+  };
+  const send = async (t: Backend, title: string) => {
+    const res = await request(t, "/api/push/send", {
+      method: "POST",
+      bearer: SERVICE,
+      body: { userId: OWNER, source: "hermes", title, body: "Text" },
+    });
+    return res.json as { messageId: string; sent: number };
+  };
+  beforeEach(() => stubEnv({ DAILY_ROUNDUP_TIMEZONE: "Asia/Tokyo" }));
+
+  // An hour counts from the read or the write, a millisecond or two apart here.
+  const inAnHour = () => expect.closeTo(Date.now() + HOUR, -3);
+  test.each([
+    ["hour", null, inAnHour],
+    ["hour", berlinQuiet, inAnHour],
+    ["morning", null, () => Date.UTC(2026, 10, 24, 23, 0)],
+    ["morning", berlinQuiet, () => Date.UTC(2026, 10, 25, 6, 30)],
+    ["indefinite", null, () => undefined],
+    ["indefinite", berlinQuiet, () => undefined],
+  ] as const)(
+    "a mute %s with quiet hours %o shows the resume time the server computed before and after saving",
+    async (duration, quietHours, until) => {
+      const t = await newBackendWithSources();
+      if (quietHours) await setPreferences(t, { quietHours });
+      const shown = until();
+      expect((await hermes(t)).muteOptions).toEqual(
+        expect.arrayContaining([shown === undefined ? { duration } : { duration, until: shown }]),
+      );
+      const saved = await muteFor(t, duration);
+      expect(saved).toMatchObject({ notificationsEnabled: false, mode: "urgent_only" });
+      expect(saved.mutedUntil).toEqual(until());
+      expect((await hermes(t)).mutedUntil).toBe(saved.mutedUntil);
+    },
+  );
+
+  test("an expired mute reads as notifications on with the earlier urgent setting and replays nothing", async () => {
+    const t = await newBackendWithSources();
+    await muteFor(t, "hour");
+    await setSenderSwitch(t, "allowUrgentWhileMuted", false);
+    expect((await send(t, "Held")).sent).toBe(0);
+    await advance(t, HOUR + MINUTE, { only: [] });
+    expect(await hermes(t)).toMatchObject({
+      notificationsEnabled: true,
+      allowUrgentWhileMuted: false,
+      mode: "all",
+    });
+    expect((await hermes(t)).mutedUntil).toBeUndefined();
+    expect(pushTitles()).toEqual([]);
+    expect((await send(t, "After")).sent).toBe(1);
+    expect(pushTitles()).toEqual(["After"]);
+  });
+
+  test("a later mute without a duration replaces an earlier end", async () => {
+    const t = await newBackendWithSources();
+    await muteFor(t, "hour");
+    const saved = await muteFor(t);
+    expect(saved.mutedUntil).toBeUndefined();
+    await advance(t, 2 * HOUR, { only: [] });
+    expect(await hermes(t)).toMatchObject({ notificationsEnabled: false, mode: "urgent_only" });
+    expect((await send(t, "Still quiet")).sent).toBe(0);
+  });
+
+  test("muting an expired mute again starts a new one", async () => {
+    const t = await newBackendWithSources();
+    await muteFor(t, "hour");
+    await advance(t, 2 * HOUR, { only: [] });
+    const saved = await muteFor(t, "hour");
+    expect(saved).toMatchObject({ notificationsEnabled: false, mutedUntil: Date.now() + HOUR });
+    expect((await send(t, "Quiet again")).sent).toBe(0);
+  });
+});
+
+describe("message delivery", () => {
+  const detail = async (t: Backend, id: string) => {
+    const res = await request(t, `/api/me/messages/${id}`, { bearer: await ownerSession(t) });
+    expect(res.status).toBe(200);
+    return (res.json as { message: { delivery: unknown } }).message.delivery;
+  };
+  const sendDirect = async (t: Backend, body: Record<string, unknown> = {}) => {
+    const res = await request(t, "/api/push/send", {
+      method: "POST",
+      bearer: SERVICE,
+      body: { userId: OWNER, source: "hermes", title: "Notice", body: "Text", ...body },
+    });
+    return (res.json as { messageId: string }).messageId;
+  };
+  const itemMessage = async (t: Backend, itemId: string) => {
+    const res = await request(t, "/api/me/messages", { bearer: await ownerSession(t) });
+    const rows = (res.json as { messages: { id: string; itemId?: string }[] }).messages;
+    return rows.find((row) => row.itemId === itemId)!.id;
+  };
+
+  test("a direct message a device received reads as sent", async () => {
+    const t = await newBackendWithSources();
+    expect(await detail(t, await sendDirect(t))).toEqual({ outcome: "sent" });
+  });
+
+  test("a direct message from a muted sender reads as suppressed for the mute", async () => {
+    const t = await newBackendWithSources();
+    await setSenderSwitch(t, "notificationsEnabled", false);
+    expect(await detail(t, await sendDirect(t))).toEqual({
+      outcome: "suppressed",
+      reason: "source_muted",
+    });
+  });
+
+  test("a direct message no device took reads as failed", async () => {
+    const t = await newBackendWithSources();
+    sendPushToUser.mockResolvedValueOnce({
+      ok: false,
+      userId: OWNER,
+      sent: 0,
+      failed: 1,
+      skipped: 0,
+      results: [],
+    });
+    expect(await detail(t, await sendDirect(t))).toEqual({ outcome: "failed" });
+  });
+
+  test("an item message waiting in a today batch reads as pending, then sent", async () => {
+    const t = await newBackendWithSources("cron");
+    const id = await createItem(t, { urgency: "today", title: "Batched" });
+    const message = await itemMessage(t, id);
+    expect(await detail(t, message)).toEqual({ outcome: "pending" });
+    await advance(t, 5 * MINUTE);
+    expect(await detail(t, message)).toEqual({ outcome: "sent" });
+  });
+
+  test("a whenever item message reads as suppressed for its urgency", async () => {
+    const t = await newBackendWithSources("cron");
+    const id = await createItem(t, { urgency: "whenever" });
+    expect(await detail(t, await itemMessage(t, id))).toEqual({
+      outcome: "suppressed",
+      reason: "whenever",
+    });
+  });
+});

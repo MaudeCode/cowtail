@@ -1,4 +1,5 @@
 import type {
+  MuteOption,
   NotificationPreferences,
   ServiceNotificationPreference,
 } from "@maudecode/cowtail-protocol";
@@ -8,6 +9,8 @@ import type { Doc } from "./_generated/dataModel";
 import { internalMutation, internalQuery } from "./_generated/server";
 import type { QueryCtx } from "./_generated/server";
 import { itemUrgencyValidator, quietHoursValidator } from "./itemValidators";
+import { localTimeOn } from "./itemModel";
+import { resolveRoundupTimeZone } from "./roundup";
 import { sourceBySlug, registeredSourceInfo, sourceInfoValidator } from "./sources";
 import { cowtailOwnerUserId } from "./owner";
 
@@ -21,6 +24,17 @@ export async function effectiveUserUrgency(
 }
 
 const defaults = { notificationsEnabled: true, allowUrgentWhileMuted: true };
+type Switches = typeof defaults & { mutedUntil?: number };
+type Stored = Switches & { revision?: number };
+
+// A mute past its end reads as notifications on, so every device agrees and nothing is
+// replayed. The urgent exception keeps its value for the next mute.
+function effectiveSwitches(stored: Stored | null, now: number): Switches {
+  const { notificationsEnabled, allowUrgentWhileMuted, mutedUntil }: Stored = stored ?? defaults;
+  return notificationsEnabled || (mutedUntil !== undefined && mutedUntil <= now)
+    ? { notificationsEnabled: true, allowUrgentWhileMuted }
+    : { notificationsEnabled, allowUrgentWhileMuted, mutedUntil };
+}
 
 function senderMode(prefs: typeof defaults): ServiceNotificationPreference["mode"] {
   if (prefs.notificationsEnabled) return "all";
@@ -34,17 +48,38 @@ function senderPreferences(ctx: QueryCtx, userId: string, source: string) {
     .unique();
 }
 
+const HOUR_MS = 60 * 60 * 1000;
+
+// The mute menu's choices with when each would end: an hour from now, the next morning (the
+// end of quiet hours when they are set, else 08:00, in the account's time zone), or never.
+async function muteOptions(ctx: QueryCtx, userId: string, now: number): Promise<MuteOption[]> {
+  const { quietHours } = effectivePreferences(await preferencesRow(ctx, userId));
+  const timeZone = quietHours?.timeZone ?? resolveRoundupTimeZone();
+  const [hour, minute] = (quietHours?.end ?? "08:00").split(":").map(Number);
+  const today = localTimeOn(now, timeZone, 0, hour, minute);
+  return [
+    { duration: "hour", until: now + HOUR_MS },
+    {
+      duration: "morning",
+      until: today > now ? today : localTimeOn(now, timeZone, 1, hour, minute),
+    },
+    { duration: "indefinite" },
+  ];
+}
+
 function senderRow(
   source: Doc<"sources">,
-  stored: (typeof defaults & { revision?: number }) | null,
+  stored: Stored | null,
+  now: number,
+  options: MuteOption[],
 ) {
-  const { notificationsEnabled, allowUrgentWhileMuted } = stored ?? defaults;
+  const switches = effectiveSwitches(stored, now);
   return {
     ...registeredSourceInfo(source),
     revision: stored?.revision ?? 0,
-    notificationsEnabled,
-    allowUrgentWhileMuted,
-    mode: senderMode({ notificationsEnabled, allowUrgentWhileMuted }),
+    ...switches,
+    mode: senderMode(switches),
+    muteOptions: options,
   };
 }
 
@@ -54,16 +89,26 @@ export async function senderMutes(
   source: string,
   urgency: Doc<"items">["urgency"],
 ) {
-  const mode = senderMode((await senderPreferences(ctx, userId, source)) ?? defaults);
+  const stored = await senderPreferences(ctx, userId, source);
+  const mode = senderMode(effectiveSwitches(stored, Date.now()));
   return mode === "muted" || (mode === "urgent_only" && urgency !== "now");
 }
 
+const muteDurationValidator = v.union(
+  v.literal("hour"),
+  v.literal("morning"),
+  v.literal("indefinite"),
+);
 const senderRowValidator = v.object({
   revision: v.number(),
   ...sourceInfoValidator.fields,
   notificationsEnabled: v.boolean(),
   allowUrgentWhileMuted: v.boolean(),
+  mutedUntil: v.optional(v.number()),
   mode: v.union(v.literal("all"), v.literal("urgent_only"), v.literal("muted")),
+  muteOptions: v.array(
+    v.object({ duration: muteDurationValidator, until: v.optional(v.number()) }),
+  ),
 });
 
 export const listServices = internalQuery({
@@ -75,12 +120,16 @@ export const listServices = internalQuery({
   },
   returns: v.object({ services: v.array(senderRowValidator), nextCursor: v.optional(v.string()) }),
   handler: async (ctx, { userId, cursor, q, mode }) => {
+    const now = Date.now();
+    const options = await muteOptions(ctx, userId, now);
     const page = await ctx.db
       .query("sources")
       .withIndex("by_slug")
       .paginate({ numItems: 100, cursor: cursor ?? null });
     const services = await Promise.all(
-      page.page.map(async (s) => senderRow(s, await senderPreferences(ctx, userId, s.slug))),
+      page.page.map(async (s) =>
+        senderRow(s, await senderPreferences(ctx, userId, s.slug), now, options),
+      ),
     );
     return {
       services: services.filter(
@@ -101,24 +150,36 @@ export const updateService = internalMutation({
     field: v.union(v.literal("notificationsEnabled"), v.literal("allowUrgentWhileMuted")),
     enabled: v.boolean(),
     expectedRevision: v.optional(v.number()),
+    duration: v.optional(muteDurationValidator),
   },
   returns: v.union(v.null(), v.literal("conflict"), senderRowValidator),
-  handler: async (ctx, { userId, source, field, enabled, expectedRevision }) => {
+  handler: async (ctx, { userId, source, field, enabled, expectedRevision, duration }) => {
     const registered = await sourceBySlug(ctx, source);
     if (!registered) return null;
     const row = await senderPreferences(ctx, userId, source);
     const revision = row?.revision ?? 0;
     if (expectedRevision !== undefined && expectedRevision !== revision) return "conflict" as const;
-    if ((row ?? defaults)[field] === enabled) return senderRow(registered, row);
-    const next = {
-      notificationsEnabled: row?.notificationsEnabled ?? true,
-      allowUrgentWhileMuted: row?.allowUrgentWhileMuted ?? true,
-      [field]: enabled,
-      revision: revision + 1,
-    };
-    if (row) await ctx.db.patch(row._id, { [field]: enabled, revision: next.revision });
-    else await ctx.db.insert("serviceNotificationPreferences", { userId, source, ...next });
-    return senderRow(registered, next);
+    const now = Date.now();
+    const options = await muteOptions(ctx, userId, now);
+    const current = effectiveSwitches(row, now);
+    // A write of the main switch replaces any earlier end.
+    const mutedUntil =
+      field !== "notificationsEnabled"
+        ? current.mutedUntil
+        : enabled
+          ? undefined
+          : options.find((option) => option.duration === (duration ?? "indefinite"))?.until;
+    const next = { ...current, [field]: enabled, mutedUntil };
+    if (
+      next.notificationsEnabled === current.notificationsEnabled &&
+      next.allowUrgentWhileMuted === current.allowUrgentWhileMuted &&
+      next.mutedUntil === current.mutedUntil
+    )
+      return senderRow(registered, row, now, options);
+    const stored = { ...next, revision: revision + 1 };
+    if (row) await ctx.db.patch(row._id, stored);
+    else await ctx.db.insert("serviceNotificationPreferences", { userId, source, ...stored });
+    return senderRow(registered, stored, now, options);
   },
 });
 

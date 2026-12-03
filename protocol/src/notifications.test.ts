@@ -3,6 +3,7 @@ import { describe, expect, test } from "vitest";
 import {
   notificationPreferencesResponseSchema,
   notificationPreferencesUpdateRequestSchema,
+  servicePreferenceUpdateSchema,
 } from "./notifications.ts";
 
 const preferences = {
@@ -53,5 +54,17 @@ describe("notification preferences", () => {
     expect(overrides({ hermes: "now", "cron:fyi": "whenever" })).toBe(true);
     expect(overrides({ Hermes: "now" })).toBe(false);
     expect(overrides({ hermes: "urgent" })).toBe(false);
+  });
+});
+
+describe("sender mutes", () => {
+  test("a duration names only a mute", () => {
+    const update = (body: Record<string, unknown>) =>
+      servicePreferenceUpdateSchema.safeParse({ field: "notificationsEnabled", ...body }).success;
+    expect(update({ enabled: false, duration: "morning" })).toBe(true);
+    expect(update({ enabled: true, duration: "hour" })).toBe(false);
+    expect(update({ field: "allowUrgentWhileMuted", enabled: false, duration: "hour" })).toBe(
+      false,
+    );
   });
 });

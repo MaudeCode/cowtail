@@ -9,7 +9,9 @@ import type {
   ItemRecord,
   ItemState,
   ItemUrgency,
+  MailboxDelivery,
   MaintenanceWindowRecord,
+  MuteDuration,
   RunbookRunStatus,
   SnoozePreset,
 } from "@maudecode/cowtail-protocol";
@@ -73,6 +75,28 @@ export const snoozePresetLabel: Record<SnoozePreset, string> = {
   tomorrow: "Tomorrow",
   next_monday: "Next Monday",
 };
+
+export const muteDurationLabel: Record<MuteDuration, string> = {
+  hour: "For 1 hour",
+  morning: "Until tomorrow morning",
+  indefinite: "Until I turn it back on",
+};
+
+// The message page's line on what became of its notification.
+export function deliveryLine(delivery: MailboxDelivery, sender: string) {
+  if (delivery.outcome === "sent") return "Notified";
+  if (delivery.outcome === "failed") return "Notification failed";
+  if (delivery.outcome === "pending") return "Notification pending";
+  const why =
+    delivery.reason &&
+    {
+      source_muted: `${sender} is muted`,
+      whenever: "low urgency",
+      maintenance: "maintenance window",
+      handled: "handled before it was sent",
+    }[delivery.reason];
+  return why ? `Saved quietly · ${why}` : "Saved quietly";
+}
 
 export const investigationLabel: Record<ItemInvestigationStep, string> = {
   queued: "investigation queued",

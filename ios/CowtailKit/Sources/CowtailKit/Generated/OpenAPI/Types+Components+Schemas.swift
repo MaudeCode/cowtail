@@ -1150,6 +1150,10 @@ extension Components {
             }
             /// - Remark: Generated from `#/components/schemas/ServiceNotificationPreference/mode`.
             internal var mode: Components.Schemas.ServiceNotificationPreference.ModePayload
+            /// - Remark: Generated from `#/components/schemas/ServiceNotificationPreference/mutedUntil`.
+            internal var mutedUntil: Swift.Int?
+            /// - Remark: Generated from `#/components/schemas/ServiceNotificationPreference/muteOptions`.
+            internal var muteOptions: [Components.Schemas.MuteOption]
             /// Creates a new `ServiceNotificationPreference`.
             ///
             /// - Parameters:
@@ -1160,6 +1164,8 @@ extension Components {
             ///   - notificationsEnabled:
             ///   - allowUrgentWhileMuted:
             ///   - mode:
+            ///   - mutedUntil:
+            ///   - muteOptions:
             internal init(
                 slug: Swift.String,
                 displayName: Swift.String,
@@ -1167,7 +1173,9 @@ extension Components {
                 revision: Swift.Int? = nil,
                 notificationsEnabled: Swift.Bool,
                 allowUrgentWhileMuted: Swift.Bool,
-                mode: Components.Schemas.ServiceNotificationPreference.ModePayload
+                mode: Components.Schemas.ServiceNotificationPreference.ModePayload,
+                mutedUntil: Swift.Int? = nil,
+                muteOptions: [Components.Schemas.MuteOption]
             ) {
                 self.slug = slug
                 self.displayName = displayName
@@ -1176,6 +1184,8 @@ extension Components {
                 self.notificationsEnabled = notificationsEnabled
                 self.allowUrgentWhileMuted = allowUrgentWhileMuted
                 self.mode = mode
+                self.mutedUntil = mutedUntil
+                self.muteOptions = muteOptions
             }
             internal enum CodingKeys: String, CodingKey {
                 case slug
@@ -1185,7 +1195,38 @@ extension Components {
                 case notificationsEnabled
                 case allowUrgentWhileMuted
                 case mode
+                case mutedUntil
+                case muteOptions
             }
+        }
+        /// - Remark: Generated from `#/components/schemas/MuteOption`.
+        internal struct MuteOption: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/MuteOption/duration`.
+            internal var duration: Components.Schemas.MuteDuration
+            /// - Remark: Generated from `#/components/schemas/MuteOption/until`.
+            internal var until: Swift.Int?
+            /// Creates a new `MuteOption`.
+            ///
+            /// - Parameters:
+            ///   - duration:
+            ///   - until:
+            internal init(
+                duration: Components.Schemas.MuteDuration,
+                until: Swift.Int? = nil
+            ) {
+                self.duration = duration
+                self.until = until
+            }
+            internal enum CodingKeys: String, CodingKey {
+                case duration
+                case until
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/MuteDuration`.
+        internal enum MuteDuration: String, Codable, Hashable, Sendable, CaseIterable {
+            case hour = "hour"
+            case morning = "morning"
+            case indefinite = "indefinite"
         }
         /// - Remark: Generated from `#/components/schemas/ServicePreferenceResponse`.
         internal struct ServicePreferenceResponse: Codable, Hashable, Sendable {
@@ -1223,25 +1264,31 @@ extension Components {
             internal var enabled: Swift.Bool
             /// - Remark: Generated from `#/components/schemas/ServicePreferenceUpdate/expectedRevision`.
             internal var expectedRevision: Swift.Int?
+            /// - Remark: Generated from `#/components/schemas/ServicePreferenceUpdate/duration`.
+            internal var duration: Components.Schemas.MuteDuration?
             /// Creates a new `ServicePreferenceUpdate`.
             ///
             /// - Parameters:
             ///   - field:
             ///   - enabled:
             ///   - expectedRevision:
+            ///   - duration:
             internal init(
                 field: Components.Schemas.ServicePreferenceUpdate.FieldPayload,
                 enabled: Swift.Bool,
-                expectedRevision: Swift.Int? = nil
+                expectedRevision: Swift.Int? = nil,
+                duration: Components.Schemas.MuteDuration? = nil
             ) {
                 self.field = field
                 self.enabled = enabled
                 self.expectedRevision = expectedRevision
+                self.duration = duration
             }
             internal enum CodingKeys: String, CodingKey {
                 case field
                 case enabled
                 case expectedRevision
+                case duration
             }
             internal init(from decoder: any Swift.Decoder) throws {
                 let container = try decoder.container(keyedBy: CodingKeys.self)
@@ -1257,10 +1304,15 @@ extension Components {
                     Swift.Int.self,
                     forKey: .expectedRevision
                 )
+                self.duration = try container.decodeIfPresent(
+                    Components.Schemas.MuteDuration.self,
+                    forKey: .duration
+                )
                 try decoder.ensureNoAdditionalProperties(knownKeys: [
                     "field",
                     "enabled",
-                    "expectedRevision"
+                    "expectedRevision",
+                    "duration"
                 ])
             }
         }
@@ -2784,6 +2836,8 @@ extension Components {
             }
             /// - Remark: Generated from `#/components/schemas/MailboxDetail/data`.
             internal var data: Components.Schemas.MailboxDetail.DataPayload?
+            /// - Remark: Generated from `#/components/schemas/MailboxDetail/delivery`.
+            internal var delivery: Components.Schemas.MailboxDelivery
             /// Creates a new `MailboxDetail`.
             ///
             /// - Parameters:
@@ -2798,6 +2852,7 @@ extension Components {
             ///   - body:
             ///   - links:
             ///   - data:
+            ///   - delivery:
             internal init(
                 id: Swift.String,
                 source: Components.Schemas.MailboxDetail.SourcePayload,
@@ -2809,7 +2864,8 @@ extension Components {
                 itemId: Swift.String? = nil,
                 body: Swift.String,
                 links: Components.Schemas.MailboxDetail.LinksPayload,
-                data: Components.Schemas.MailboxDetail.DataPayload? = nil
+                data: Components.Schemas.MailboxDetail.DataPayload? = nil,
+                delivery: Components.Schemas.MailboxDelivery
             ) {
                 self.id = id
                 self.source = source
@@ -2822,6 +2878,7 @@ extension Components {
                 self.body = body
                 self.links = links
                 self.data = data
+                self.delivery = delivery
             }
             internal enum CodingKeys: String, CodingKey {
                 case id
@@ -2835,6 +2892,44 @@ extension Components {
                 case body
                 case links
                 case data
+                case delivery
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/MailboxDelivery`.
+        internal struct MailboxDelivery: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/MailboxDelivery/outcome`.
+            internal enum OutcomePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case sent = "sent"
+                case suppressed = "suppressed"
+                case failed = "failed"
+                case pending = "pending"
+            }
+            /// - Remark: Generated from `#/components/schemas/MailboxDelivery/outcome`.
+            internal var outcome: Components.Schemas.MailboxDelivery.OutcomePayload
+            /// - Remark: Generated from `#/components/schemas/MailboxDelivery/reason`.
+            internal enum ReasonPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case sourceMuted = "source_muted"
+                case whenever = "whenever"
+                case maintenance = "maintenance"
+                case handled = "handled"
+            }
+            /// - Remark: Generated from `#/components/schemas/MailboxDelivery/reason`.
+            internal var reason: Components.Schemas.MailboxDelivery.ReasonPayload?
+            /// Creates a new `MailboxDelivery`.
+            ///
+            /// - Parameters:
+            ///   - outcome:
+            ///   - reason:
+            internal init(
+                outcome: Components.Schemas.MailboxDelivery.OutcomePayload,
+                reason: Components.Schemas.MailboxDelivery.ReasonPayload? = nil
+            ) {
+                self.outcome = outcome
+                self.reason = reason
+            }
+            internal enum CodingKeys: String, CodingKey {
+                case outcome
+                case reason
             }
         }
         /// - Remark: Generated from `#/components/schemas/MailboxReadRequest`.
