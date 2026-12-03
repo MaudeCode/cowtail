@@ -1004,6 +1004,154 @@ describe("service counts and Alert once", () => {
   });
 });
 
+describe("workload mutes", () => {
+  const MEDIA = "/media/deployment/transcoder";
+  const SERVICES = "/api/me/notification-preferences/services";
+
+  beforeEach(() => vi.stubEnv("COWTAIL_ALERTMANAGER_WEBHOOK_TOKEN", "alertmanager-token"));
+
+  // One firing critical alert, titled by its alertname, so it pushes at once.
+  async function fire(t: Backend, alertname: string, labels: Record<string, string>) {
+    const response = await request(t, "/api/alerts/webhook", {
+      method: "POST",
+      bearer: "alertmanager-token",
+      body: {
+        status: "firing",
+        alerts: [
+          {
+            status: "firing",
+            fingerprint: `fp-${alertname}`,
+            startsAt: new Date(Date.now()).toISOString(),
+            labels: { alertname, severity: "critical", ...labels },
+            annotations: { description: alertname },
+          },
+        ],
+      },
+    });
+    expect(response.status).toBe(200);
+    await advance(t, 1);
+  }
+
+  async function setService(t: Backend, body: Record<string, unknown>, source = "alertmanager") {
+    return await request(t, `${SERVICES}/${source}`, {
+      method: "PUT",
+      bearer: await ownerSession(t),
+      body: { field: "notificationsEnabled", ...body },
+    });
+  }
+
+  async function why(t: Backend, alertname: string) {
+    const item = (await rows(t, "items")).find((row) => row.title === alertname)!;
+    return (await decisions(t, String(item._id))).at(-1)?.why;
+  }
+
+  test("a muted workload stays quiet while its namesake elsewhere and unidentified alerts push", async () => {
+    const t = await newBackendWithSources("cron");
+    const mute = await setService(t, { workload: MEDIA, enabled: false });
+    await fire(t, "MediaTranscoder", { namespace: "media", deployment: "transcoder" });
+    await fire(t, "EdgeTranscoder", { namespace: "edge", deployment: "transcoder" });
+    await fire(t, "MediaPod", { namespace: "media", pod: "transcoder-7f9c" });
+    await fire(t, "NoNamespace", { deployment: "transcoder" });
+
+    expect(pushTitles()).toEqual(["EdgeTranscoder", "MediaPod", "NoNamespace"]);
+    expect(await why(t, "MediaTranscoder")).toBe("workload_muted");
+    expect(mute.status).toBe(200);
+    // The message page says why it came quietly.
+    const bearer = await ownerSession(t);
+    const page = await request(t, "/api/me/messages", { bearer });
+    const rows = (page.json as { messages: { id: string; title: string }[] }).messages;
+    const id = rows.find((row) => row.title === "MediaTranscoder")!.id;
+    const opened = await request(t, `/api/me/messages/${id}`, { bearer });
+    expect((opened.json as { message: { delivery: unknown } }).message.delivery).toEqual({
+      outcome: "suppressed",
+      reason: "workload_muted",
+    });
+  });
+
+  test("the service's own mute decides before a workload mute", async () => {
+    const t = await newBackendWithSources("cron");
+    expect((await setService(t, { workload: MEDIA, enabled: false })).status).toBe(200);
+    expect((await setService(t, { enabled: false })).status).toBe(200);
+    const urgent = { field: "allowUrgentWhileMuted", enabled: false };
+    expect((await setService(t, urgent)).status).toBe(200);
+    await fire(t, "MediaTranscoder", { namespace: "media", deployment: "transcoder" });
+    await fire(t, "EdgeTranscoder", { namespace: "edge", deployment: "transcoder" });
+
+    expect(pushTitles()).toEqual([]);
+    expect(await why(t, "MediaTranscoder")).toBe("source_muted");
+    expect(await why(t, "EdgeTranscoder")).toBe("source_muted");
+  });
+
+  test("a message names the workload its producer labels identify and whether it is muted", async () => {
+    const t = await newBackendWithSources("cron");
+    await fire(t, "ProdTranscoder", {
+      cluster: "prod",
+      namespace: "media",
+      workload_type: "StatefulSet",
+      workload: "transcoder",
+    });
+    await fire(t, "MediaPod", { namespace: "media", pod: "transcoder-7f9c" });
+    await fire(t, "JobByScrape", { namespace: "media", job: "kube-state-metrics" });
+
+    const prod = { key: "prod/media/statefulset/transcoder", name: "prod · media/transcoder" };
+    const workloads = async () => {
+      const page = await request(t, "/api/me/messages", { bearer: await ownerSession(t) });
+      return (page.json as { messages: { title: string; workload?: unknown }[] }).messages
+        .map(({ title, workload }) => [title, workload])
+        .sort();
+    };
+    expect(await workloads()).toEqual([
+      ["JobByScrape", undefined],
+      ["MediaPod", undefined],
+      ["ProdTranscoder", { ...prod, notificationsEnabled: true }],
+    ]);
+    await setService(t, { workload: prod.key, enabled: false });
+    expect((await workloads())[2]).toEqual([
+      "ProdTranscoder",
+      { ...prod, notificationsEnabled: false },
+    ]);
+  });
+
+  test("the Alertmanager service lists its muted workloads and Undo restores them by revision", async () => {
+    const t = await newBackendWithSources("cron");
+    const media = { key: MEDIA, name: "media/transcoder" };
+    const muted = (await setService(t, { workload: MEDIA, enabled: false })).json as {
+      service: { revision: number; mutedWorkloads: unknown };
+      workload: unknown;
+    };
+    expect(muted.service.mutedWorkloads).toEqual([{ ...media, notificationsEnabled: false }]);
+    expect(muted.workload).toEqual({ ...media, notificationsEnabled: false });
+
+    const revision = muted.service.revision;
+    const undo = await setService(t, {
+      workload: MEDIA,
+      enabled: true,
+      expectedRevision: revision,
+    });
+    expect(undo.json).toMatchObject({
+      service: { mutedWorkloads: [] },
+      workload: { ...media, notificationsEnabled: true },
+    });
+    const stale = await setService(t, {
+      workload: MEDIA,
+      enabled: false,
+      expectedRevision: revision,
+    });
+    expect(stale.status).toBe(409);
+  });
+
+  test("a workload change is refused for a service without workloads or a key no alert makes", async () => {
+    const t = await newBackendWithSources("cron");
+    const mute = { workload: MEDIA, enabled: false };
+    expect((await setService(t, mute, "hermes")).status).toBe(400);
+    expect((await setService(t, { ...mute, workload: "media/transcoder" })).status).toBe(400);
+    const hermes = await request(t, SERVICES, { bearer: await ownerSession(t) });
+    const services = (hermes.json as { services: { slug: string; mutedWorkloads?: unknown }[] })
+      .services;
+    expect(services.find((s) => s.slug === "hermes")).not.toHaveProperty("mutedWorkloads");
+  });
+});
+
 describe("notification preferences endpoints", () => {
   test("round-trip quiet hours, urgency overrides and the approval auth setting", async () => {
     const t = await newBackendWithSources("cron");

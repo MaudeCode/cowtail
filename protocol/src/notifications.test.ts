@@ -71,6 +71,11 @@ describe("sender mutes", () => {
     expect(update({ enabled: false, mutedUntil: 1_800_000_000_000 })).toBe(true);
     expect(update({ enabled: true, mutedUntil: 1_800_000_000_000 })).toBe(false);
     expect(update({ enabled: false, duration: "hour", mutedUntil: 1_800_000_000_000 })).toBe(false);
+    // A workload mute has no end.
+    expect(update({ enabled: false, workload: "/media/deployment/transcoder" })).toBe(true);
+    expect(
+      update({ enabled: false, workload: "/media/deployment/transcoder", duration: "hour" }),
+    ).toBe(false);
   });
 });
 

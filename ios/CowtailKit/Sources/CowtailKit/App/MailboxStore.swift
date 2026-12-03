@@ -44,14 +44,18 @@ final class MailboxStore {
     /// What the server last confirmed for each of those messages: a refusal goes back to it.
     private var confirmedUnread: [String: Bool] = [:]
     private var readsOnTheirWay: [String: Int] = [:]
-    /// Counts the read writes the server has answered. A read from the server notes it before it
-    /// asks, so an answer taken before a write settled cannot bring the old flag or count back.
+    /// Counts the read and workload writes the server has answered. A read from the server notes it
+    /// before it asks, so an answer taken before a write settled cannot bring the old flag, count or
+    /// workload state back.
     private var readsSettled = 0
     /// Two messages' writes overlapped, so their replies' totals may have arrived out of order.
     private var totalMayBeStale = false
     /// Each message's flag as its last write left it, with the count at which that write settled.
     /// ponytail: one entry per message the owner marked, until sign-out; prune if that grows.
     private var settledUnread: [String: (unread: Bool, at: Int)] = [:]
+    /// Each workload as its last write left it, by key, with the count at which that write settled.
+    /// ponytail: one entry per workload the owner changed, until sign-out; prune if that grows.
+    private var settledWorkloads: [String: (workload: Workload, at: Int)] = [:]
     /// Rows the unread filter dropped when the owner marked them read, for marking unread again.
     private var hiddenRows: [String: MailboxMessage] = [:]
 
@@ -89,6 +93,11 @@ final class MailboxStore {
         let field: SenderPreference.Field
         let enabled: Bool
         var end: MuteEnd?
+        var workload: Workload?
+
+        func applied(to preference: SenderPreference) -> SenderPreference {
+            preference.showing(field, enabled, end: end, workload: workload)
+        }
     }
 
     private enum WriteOutcome<Value> {
@@ -156,6 +165,7 @@ final class MailboxStore {
         readsOnTheirWay = [:]
         totalMayBeStale = false
         settledUnread = [:]
+        settledWorkloads = [:]
         hiddenRows = [:]
         senders = []
         sendersError = nil
@@ -394,12 +404,13 @@ final class MailboxStore {
             return
         }
         guard session == self.session else { return }
+        let taken = readsSettled
 
         do {
             let reply = try await api.setMessageRead(id: id, read: read, sessionToken: token)
             guard session == self.session else { return }
             serverUnreadCount = reply.unreadCount
-            settleRead(read, messageID: id, .confirmed(reply.detail))
+            settleRead(read, messageID: id, .confirmed(reply.detail), taken: taken)
             await DeliveredNotifications.show(
                 unreadCount: reply.unreadCount,
                 readMessageIDs: reply.detail.message.unread ? [] : [id],
@@ -415,7 +426,7 @@ final class MailboxStore {
             do {
                 let confirmed = try await api.fetchMessage(id: id, sessionToken: token)
                 guard session == self.session else { return }
-                settleRead(read, messageID: id, confirmed.map { .confirmed($0) } ?? .refused)
+                settleRead(read, messageID: id, confirmed.map { .confirmed($0) } ?? .refused, taken: taken)
                 await load(filter)
             } catch {
                 guard session == self.session else { return }
@@ -440,11 +451,18 @@ final class MailboxStore {
 
     /// The server answered the oldest write to this message. Only this message changes: a later
     /// write still on its way keeps showing, and other messages keep what the server confirmed.
-    private func settleRead(_ read: Bool, messageID id: String, _ outcome: WriteOutcome<MailboxMessageDetail>) {
+    /// `taken` is the count when the write was sent: its reply cannot bring back a workload state
+    /// that settled since.
+    private func settleRead(
+        _ read: Bool,
+        messageID id: String,
+        _ outcome: WriteOutcome<MailboxMessageDetail>,
+        taken: Int? = nil
+    ) {
         switch outcome {
         case .confirmed(let detail):
             confirmedUnread[id] = detail.message.unread
-            details[id] = overlaid(detail, taken: readsSettled)
+            details[id] = overlaid(detail, taken: taken ?? readsSettled)
         case .refused:
             break
         case .unknown:
@@ -509,13 +527,23 @@ final class MailboxStore {
     }
 
     /// A message as the server sent it in a read that began at `taken`, with the owner's unanswered
-    /// change applied, or else a change the server answered after the read began.
+    /// change applied, or else a change the server answered after the read began. A read that began
+    /// after a workload write settled becomes that workload's state for older answers.
     private func overlaid(_ message: MailboxMessage, taken: Int) -> MailboxMessage {
         var shown = message
         if let unread = pendingUnread[message.id] {
             shown.unread = unread
         } else if let settled = settledUnread[message.id], settled.at > taken {
             shown.unread = settled.unread
+        }
+        if let workload = message.workload, let settled = settledWorkloads[workload.key] {
+            if settled.at > taken {
+                shown.workload = settled.workload
+            } else {
+                // A read since the write is newer: an older answer that lands later shows it instead,
+                // so a reconciled unknown write cannot come back.
+                settledWorkloads[workload.key] = (workload, settled.at)
+            }
         }
         return shown
     }
@@ -565,15 +593,16 @@ final class MailboxStore {
         }
     }
 
-    /// Flips one switch of one service: shown at once, then sent after any earlier change to the
-    /// same service. A mute's `end` sets when it ends. The saved service when the server
-    /// confirmed this change.
+    /// Flips one switch of one service, or of one workload inside it: shown at once, then sent
+    /// after any earlier change to the same service. A mute's `end` sets when it ends. The saved
+    /// service when the server confirmed this change.
     @discardableResult
     func setSender(
         _ field: SenderPreference.Field,
         _ enabled: Bool,
         slug: String,
         end: MuteEnd? = nil,
+        workload: Workload? = nil,
         expectedRevision: Int? = nil
     ) async -> SenderPreference? {
         guard let current = sender(slug) else { return nil }
@@ -581,7 +610,7 @@ final class MailboxStore {
         if senderEdits[slug, default: []].isEmpty {
             confirmedSenders[slug] = current
         }
-        let edit = SenderEdit(field: field, enabled: enabled, end: end)
+        let edit = SenderEdit(field: field, enabled: enabled, end: end, workload: workload)
         senderEdits[slug, default: []].append(edit)
         showEdits(slug)
         let session = session
@@ -612,6 +641,7 @@ final class MailboxStore {
                 field: edit.field,
                 enabled: edit.enabled,
                 end: edit.end,
+                workload: edit.workload?.key,
                 expectedRevision: expectedRevision,
                 sessionToken: token
             )
@@ -625,6 +655,11 @@ final class MailboxStore {
         } catch {
             // The change may have landed: read the server before keeping or restoring it.
             guard session == self.session else { return nil }
+            if var workload = edit.workload {
+                // Its messages keep showing the change until they are read again below.
+                workload.notificationsEnabled = edit.enabled
+                show(workload)
+            }
             let read = try? await api.fetchSenderPreferences(sort: senderSort, sessionToken: token)
             guard session == self.session else { return nil }
             if let read {
@@ -633,6 +668,9 @@ final class MailboxStore {
             } else {
                 settleSender(slug, .unknown)
                 senderErrors[slug] = Self.unconfirmedMessage
+            }
+            if let key = edit.workload?.key {
+                await reloadMessages(about: key)
             }
         }
         return nil
@@ -644,16 +682,16 @@ final class MailboxStore {
         guard var edits = senderEdits[slug], !edits.isEmpty else { return }
         let answered = edits.removeFirst()
         switch outcome {
-        case .confirmed(let saved):
+        case .confirmed(var saved):
+            if let workload = saved.savedWorkload {
+                show(workload)
+            }
+            saved.savedWorkload = nil
             confirmedSenders[slug] = saved
         case .refused:
             break
         case .unknown:
-            confirmedSenders[slug] = confirmedSenders[slug]?.showing(
-                answered.field,
-                answered.enabled,
-                end: answered.end
-            )
+            confirmedSenders[slug] = confirmedSenders[slug].map(answered.applied)
         }
         senderEdits[slug] = edits
         showEdits(slug)
@@ -666,16 +704,60 @@ final class MailboxStore {
 
     private func showEdits(_ slug: String) {
         guard let confirmed = confirmedSenders[slug] else { return }
-        let shown = senderEdits[slug, default: []].reduce(confirmed) {
-            $0.showing($1.field, $1.enabled, end: $1.end)
-        }
+        let shown = senderEdits[slug, default: []].reduce(confirmed) { $1.applied(to: $0) }
         pendingSenders[slug] = shown
         replace(shown)
     }
 
-    /// Mutes or unmutes a service from one of its messages, and offers to undo it. A mute's
-    /// `duration` sets when it ends.
-    func toggleMute(slug: String, duration: MuteOption.Duration? = nil) async {
+    /// Whether a message's workload is unmuted: the owner's unanswered change to it, or else what
+    /// the server said.
+    func workloadEnabled(_ workload: Workload, slug: String) -> Bool {
+        senderEdits[slug]?.last { $0.workload?.key == workload.key }?.enabled ?? workload.notificationsEnabled
+    }
+
+    /// Reads again every listed, opened or batched message about the workload, for the state the
+    /// server holds.
+    private func reloadMessages(about key: String) async {
+        if messages.contains(where: { $0.workload?.key == key }) {
+            await load(filter)
+        }
+        for (id, detail) in details where detail.message.workload?.key == key {
+            await loadDetail(messageID: id)
+        }
+        for (id, batch) in batches where batch.contains(where: { $0.workload?.key == key }) {
+            await loadBatch(id: id)
+        }
+    }
+
+    /// Every listed or opened message about the workload, as the server confirmed it. A read that
+    /// began before this answer keeps it too.
+    private func show(_ workload: Workload) {
+        readsSettled += 1
+        settledWorkloads[workload.key] = (workload, readsSettled)
+        func apply(_ message: inout MailboxMessage) {
+            if message.workload?.key == workload.key {
+                message.workload = workload
+            }
+        }
+        for index in messages.indices {
+            apply(&messages[index])
+        }
+        for batchID in batches.keys {
+            for index in batches[batchID, default: []].indices {
+                apply(&batches[batchID]![index])
+            }
+        }
+        for id in details.keys {
+            apply(&details[id]!.message)
+        }
+        for id in hiddenRows.keys {
+            apply(&hiddenRows[id]!)
+        }
+    }
+
+    /// Mutes or unmutes a service, or one workload inside it, from one of its messages, and offers
+    /// to undo it. A service mute's `duration` sets when it ends; a workload mute has no end.
+    func toggleMute(slug: String, workload: Workload? = nil, duration: MuteOption.Duration? = nil) async {
         if sender(slug) == nil {
             await loadSenders()
         }
@@ -684,18 +766,20 @@ final class MailboxStore {
             return
         }
         undo = nil
-        let wasEnabled = current.notificationsEnabled
+        let wasEnabled = workload.map { workloadEnabled($0, slug: slug) } ?? current.notificationsEnabled
         let saved = await setSender(
             .notificationsEnabled,
             !wasEnabled,
             slug: slug,
-            end: wasEnabled ? duration.map(MuteEnd.after) : nil
+            end: wasEnabled && workload == nil ? duration.map(MuteEnd.after) : nil,
+            workload: workload
         )
         if let saved, let revision = saved.revision {
             undo = SenderUndo(
                 slug: slug,
+                workload: workload,
                 notificationsEnabled: wasEnabled,
-                mutedUntil: current.mutedUntil,
+                mutedUntil: workload == nil ? current.mutedUntil : nil,
                 revision: revision
             )
         }
@@ -711,6 +795,7 @@ final class MailboxStore {
             offered.notificationsEnabled,
             slug: offered.slug,
             end: offered.mutedUntil.map(MuteEnd.at),
+            workload: offered.workload,
             expectedRevision: offered.revision
         )
     }

@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { itemLinkSchema } from "./items.ts";
+import { workloadSchema } from "./notifications.ts";
 import { sourceSlugSchema, sourceInfoSchema } from "./sources.ts";
 import { jsonObjectSchema, nonEmptyStringSchema, timestampSchema } from "./shared.ts";
 
@@ -55,14 +56,18 @@ export const mailboxRowSchema = z
     receivedAt: timestampSchema,
     unread: z.boolean(),
     itemId: nonEmptyStringSchema.optional(),
+    // The workload the message is about, when its producer named one; a client offers to
+    // mute that workload alone.
+    workload: workloadSchema.optional(),
   })
   .meta({ id: "MailboxRow" });
 // What became of a message's notification, as the server recorded it. A suppressed one says
-// why when the server knows: its sender was muted, it was low urgency (`whenever`), a
-// maintenance window held it, or it was handled before it went out.
+// why when the server knows: its sender or its workload was muted, it was low urgency
+// (`whenever`), a maintenance window held it, or it was handled before it went out.
 export const mailboxDeliveryOutcomes = ["sent", "suppressed", "failed", "pending"] as const;
 export const mailboxSuppressedReasons = [
   "source_muted",
+  "workload_muted",
   "whenever",
   "maintenance",
   "handled",

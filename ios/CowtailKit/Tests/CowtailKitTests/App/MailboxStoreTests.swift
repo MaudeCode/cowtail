@@ -224,6 +224,114 @@ final class MailboxStoreTests: XCTestCase {
         XCTAssertNil(store.offeredUndo)
     }
 
+    func testAWorkloadMuteLeavesItsServiceOnAndItsUndoUnmutesThatWorkload() async {
+        let media = Workload(key: "/media/deployment/transcoder", name: "media/transcoder")
+        var message = MailboxMessageDetail.fixture("crash")
+        message.message.workload = media
+        let api = FakeMailboxAPI(messages: [message], senders: [.fixture("alertmanager", revision: 3)])
+        let store = store(api: api)
+        await store.load(MailboxFilter())
+        await store.loadSenders()
+
+        await store.toggleMute(slug: "alertmanager", workload: media)
+        // The message shows the workload as the server confirmed it.
+        XCTAssertEqual(store.messages.first?.workload?.notificationsEnabled, false)
+        XCTAssertEqual(store.sender("alertmanager")?.notificationsEnabled, true)
+        XCTAssertEqual(
+            store.offeredUndo,
+            SenderUndo(slug: "alertmanager", workload: media, notificationsEnabled: true, revision: 4)
+        )
+
+        await store.undoMute()
+
+        let last = await api.senderWrites.last
+        XCTAssertEqual(last, SenderWrite(
+            slug: "alertmanager",
+            field: .notificationsEnabled,
+            enabled: true,
+            workload: media.key,
+            expectedRevision: 4
+        ))
+        XCTAssertEqual(store.sender("alertmanager")?.mutedWorkloads, [])
+        XCTAssertEqual(store.messages.first?.workload?.notificationsEnabled, true)
+    }
+
+    func testAWorkloadMuteWhoseReplyIsLostShowsWhatTheServerSavedOnItsMessage() async {
+        let media = Workload(key: "/media/deployment/transcoder", name: "media/transcoder")
+        var message = MailboxMessageDetail.fixture("crash")
+        message.message.workload = media
+        let api = FakeMailboxAPI(messages: [message], senders: [.fixture("alertmanager", revision: 3)])
+        let store = store(api: api)
+        await store.load(MailboxFilter())
+        await store.loadSenders()
+        await api.loseNextReply()
+
+        await store.toggleMute(slug: "alertmanager", workload: media)
+
+        let shown = try? XCTUnwrap(store.messages.first?.workload)
+        XCTAssertEqual(shown?.notificationsEnabled, false)
+        XCTAssertEqual(shown.map { store.workloadEnabled($0, slug: "alertmanager") }, false)
+    }
+
+    func testAListReadTakenBeforeAWorkloadMuteCannotBringTheOldStateBack() async {
+        let media = Workload(key: "/media/deployment/transcoder", name: "media/transcoder")
+        var message = MailboxMessageDetail.fixture("crash")
+        message.message.workload = media
+        let api = FakeMailboxAPI(messages: [message], senders: [.fixture("alertmanager", revision: 3)])
+        let store = store(api: api)
+        await store.load(MailboxFilter())
+        await store.loadSenders()
+        await api.holdListReads()
+
+        let refresh = Task { await store.load(MailboxFilter()) }
+        await api.waitUntilHeld()
+        await store.toggleMute(slug: "alertmanager", workload: media)
+        await api.releaseHeld(with: nil)
+        await refresh.value
+
+        XCTAssertEqual(store.messages.first?.workload?.notificationsEnabled, false)
+    }
+
+    func testAWorkloadMuteThatNeverLandedRollsBackOnItsBatchedMessage() async {
+        let media = Workload(key: "/media/deployment/transcoder", name: "media/transcoder")
+        var message = MailboxMessageDetail.fixture("crash")
+        message.message.workload = media
+        let api = FakeMailboxAPI(messages: [message], senders: [.fixture("alertmanager", revision: 3)])
+        let store = store(api: api)
+        await store.loadBatch(id: "batch")
+        await store.loadSenders()
+        await api.holdWrites()
+
+        let mute = Task { await store.toggleMute(slug: "alertmanager", workload: media) }
+        await api.waitUntilHeld()
+        await api.releaseHeld(with: URLError(.networkConnectionLost))
+        await mute.value
+
+        XCTAssertEqual(store.batches["batch"]?.first?.workload?.notificationsEnabled, true)
+    }
+
+    func testAReadReplyFromBeforeAReconciledWorkloadMuteKeepsTheServersState() async {
+        let media = Workload(key: "/media/deployment/transcoder", name: "media/transcoder")
+        var message = MailboxMessageDetail.fixture("crash", unread: true)
+        message.message.workload = media
+        let api = FakeMailboxAPI(messages: [message], senders: [.fixture("alertmanager", revision: 3)])
+        let store = store(api: api)
+        await store.load(MailboxFilter())
+        await store.loadDetail(messageID: "crash")
+        await store.loadSenders()
+        await api.holdReadReplies()
+
+        let read = Task { await store.setRead(true, messageID: "crash") }
+        await api.waitUntilHeld()
+        // The mute never lands, and the reads after it say so.
+        await api.failNextWrite()
+        await store.toggleMute(slug: "alertmanager", workload: media)
+        await api.releaseHeld(with: nil)
+        await read.value
+
+        XCTAssertEqual(store.details["crash"]?.message.workload?.notificationsEnabled, true)
+    }
+
     func testUndoIsWithdrawnOnceTheServiceHasChangedAgain() async {
         let api = FakeMailboxAPI(senders: [.fixture("backups", revision: 3)])
         let store = store(api: api)
@@ -394,6 +502,7 @@ private struct SenderWrite: Equatable {
     let slug: String
     let field: SenderPreference.Field
     let enabled: Bool
+    var workload: String?
     let expectedRevision: Int?
     var end: MuteEnd?
 }
@@ -412,6 +521,7 @@ private actor FakeMailboxAPI: MailboxAPIClient {
     private var holdsListReads = false
     private var holdsReadReplies = false
     private var losesNextReply = false
+    private var failsNextWrite = false
     private var heldWrite: CheckedContinuation<Error?, Never>?
     private var heldWaiters: [CheckedContinuation<Void, Never>] = []
 
@@ -433,6 +543,11 @@ private actor FakeMailboxAPI: MailboxAPIClient {
         holdsReadReplies = true
     }
 
+    /// The next write fails as a dropped connection does, before it is applied.
+    func failNextWrite() {
+        failsNextWrite = true
+    }
+
     /// The next write is applied, then fails as a dropped connection does.
     func loseNextReply() {
         losesNextReply = true
@@ -452,6 +567,10 @@ private actor FakeMailboxAPI: MailboxAPIClient {
 
     /// Runs before a write is applied: a held write waits here, and a refusal applies nothing.
     private func admit() async throws {
+        if failsNextWrite {
+            failsNextWrite = false
+            throw URLError(.networkConnectionLost)
+        }
         guard holdsWrites else { return }
         holdsWrites = false
         try await hold()
@@ -496,8 +615,9 @@ private actor FakeMailboxAPI: MailboxAPIClient {
         return page
     }
 
+    /// Every message is in the one batch.
     func fetchBatch(id _: String, offset _: Int, sessionToken _: String) async throws -> MailboxBatchPage? {
-        nil
+        MailboxBatchPage(messages: messages.map(\.message))
     }
 
     func fetchMessage(id: String, sessionToken _: String) async throws -> MailboxMessageDetail? {
@@ -530,6 +650,7 @@ private actor FakeMailboxAPI: MailboxAPIClient {
         field: SenderPreference.Field,
         enabled: Bool,
         end: MuteEnd?,
+        workload: String?,
         expectedRevision: Int?,
         sessionToken _: String
     ) async throws -> SenderPreference {
@@ -541,12 +662,26 @@ private actor FakeMailboxAPI: MailboxAPIClient {
             slug: slug,
             field: field,
             enabled: enabled,
+            workload: workload,
             expectedRevision: expectedRevision,
             end: end
         ))
-        var saved = senders[index].showing(field, enabled, end: end)
+        let named = workload.map { key in
+            messages.compactMap(\.message.workload).first { $0.key == key } ?? Workload(key: key, name: key)
+        }
+        var saved = senders[index].showing(field, enabled, end: end, workload: named)
         saved.revision = (saved.revision ?? 0) + 1
+        saved.savedWorkload = named.map { named in
+            Workload(key: named.key, name: named.name, notificationsEnabled: !saved.mutedWorkloads.contains { $0.key == named.key })
+        }
         senders[index] = saved
+        // A read never carries the write's own answer.
+        senders[index].savedWorkload = nil
+        if let workload = saved.savedWorkload {
+            for message in messages.indices where messages[message].message.workload?.key == workload.key {
+                messages[message].message.workload = workload
+            }
+        }
         try reply()
         return saved
     }

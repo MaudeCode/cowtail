@@ -109,6 +109,7 @@ export function deliveryLine(delivery: MailboxDelivery, sender: string) {
     delivery.reason &&
     {
       source_muted: `${sender} is muted`,
+      workload_muted: "its workload is muted",
       whenever: "low urgency",
       maintenance: "maintenance window",
       handled: "handled before it was sent",

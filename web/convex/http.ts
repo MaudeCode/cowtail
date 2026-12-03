@@ -148,6 +148,7 @@ import { sendPushToUser } from "./pushDelivery";
 import { resolveRoundupTimeZone } from "./roundup";
 import { snoozeOptions } from "./itemModel";
 import { SOURCE_TOKEN_PREFIX, sourceIconError } from "./sources";
+import { parseWorkloadKey } from "./workloads";
 
 const SESSION_COOKIE = "cowtail_session";
 // The web Sign in with Apple's `state.nonce` while the browser is at Apple. Apple posts the
@@ -2969,8 +2970,15 @@ app.put("/api/me/notification-preferences/services/:source", async (c) => {
     ...update.data,
   });
   if (service === "conflict") return jsonError("Sender settings changed since this mute.", 409);
+  if (service === "invalid") return jsonError("This service has no such workload.");
   if (!service) return jsonError("Source not found", 404);
-  return c.json(servicePreferenceResponseSchema.parse({ ok: true, service }));
+  const key = update.data.workload;
+  const named = key ? parseWorkloadKey(key) : undefined;
+  const workload = named && {
+    ...named,
+    notificationsEnabled: !service.mutedWorkloads?.some((w) => w.key === named.key),
+  };
+  return c.json(servicePreferenceResponseSchema.parse({ ok: true, service, workload }));
 });
 
 // GET /api/me/devices — the signed-in account's enabled push devices

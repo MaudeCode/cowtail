@@ -12,6 +12,8 @@ import {
 import { sourceInfo, sourceInfoValidator } from "./sources";
 import { cowtailOwnerUserId } from "./owner";
 import { sendPushToUser } from "./pushDelivery";
+import { workloadState, workloadValidator } from "./notificationPreferences";
+import { itemWorkload } from "./workloads";
 
 export const accountFor = (ctx: QueryCtx, userId: string) =>
   ctx.db
@@ -154,6 +156,7 @@ const rowFields = {
   receivedAt: v.number(),
   unread: v.boolean(),
   itemId: v.optional(v.id("items")),
+  workload: v.optional(workloadValidator),
 };
 const mailboxRows = v.array(v.object(rowFields));
 const mailboxDetail = v.object({
@@ -171,6 +174,7 @@ const mailboxDetail = v.object({
     reason: v.optional(
       v.union(
         v.literal("source_muted"),
+        v.literal("workload_muted"),
         v.literal("whenever"),
         v.literal("maintenance"),
         v.literal("handled"),
@@ -188,6 +192,9 @@ const mailboxPageArgs = {
   limit: v.number(),
 };
 async function row(ctx: QueryCtx, message: Doc<"mailboxMessages">) {
+  const item = message.itemId && (await ctx.db.get(message.itemId));
+  const named = item ? await itemWorkload(ctx, item) : undefined;
+  const workload = named && (await workloadState(ctx, message.userId, named));
   return {
     id: String(message._id),
     source: await sourceInfo(ctx, message.source),
@@ -197,6 +204,7 @@ async function row(ctx: QueryCtx, message: Doc<"mailboxMessages">) {
     receivedAt: message.receivedAt ?? Math.floor(message._creationTime),
     unread: message.read === false,
     itemId: message.itemId,
+    ...(workload ? { workload } : {}),
   };
 }
 
@@ -255,6 +263,7 @@ async function findMessage(ctx: MutationCtx, userId: string, id: string) {
 // Why a skipped item push was left out, as the message page names it.
 const skipReasons: Record<string, MailboxDelivery["reason"]> = {
   source_muted: "source_muted",
+  workload_muted: "workload_muted",
   whenever: "whenever",
   // Only an item lowered to `whenever` leaves a batch unpushed while open.
   not_today: "whenever",

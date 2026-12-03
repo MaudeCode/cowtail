@@ -72,6 +72,9 @@ struct MessageDetailView: View {
             ReadToggle(message: message)
                 .accessibilityIdentifier("button.message.read")
             MuteSenderButton(sender: message.sender)
+            if let workload = message.workload {
+                MuteWorkloadButton(sender: message.sender, workload: workload)
+            }
         } content: {
             SenderTitle(
                 iconURL: message.sender.iconURL,

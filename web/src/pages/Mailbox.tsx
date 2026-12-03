@@ -80,6 +80,7 @@ function MessageRow({ message }: { message: MailboxRow }) {
             onClick={() => read.mutation.mutate(read.unread)}
           />
           <QuickMute slug={message.source.slug} />
+          {message.workload && <QuickMute slug={message.source.slug} workload={message.workload} />}
         </div>
       )}
       <ActionError error={read.error} />
@@ -241,6 +242,13 @@ export function MessageDetail() {
         />
         <div className="flex flex-wrap items-center gap-2">
           <QuickMute key={detail.source.slug} slug={detail.source.slug} />
+          {detail.workload && (
+            <QuickMute
+              key={detail.workload.key}
+              slug={detail.source.slug}
+              workload={detail.workload}
+            />
+          )}
           <IconButton
             icon={read.unread ? "check" : "mail"}
             label={read.unread ? "Mark read" : "Mark unread"}

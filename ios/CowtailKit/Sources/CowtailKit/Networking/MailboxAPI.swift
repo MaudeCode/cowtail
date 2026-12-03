@@ -17,14 +17,16 @@ protocol MailboxAPIClient: Sendable {
     func setMessageRead(id: String, read: Bool, sessionToken: String) async throws -> MailboxReadReply
     /// Every registered service, in the order the server sorts them by.
     func fetchSenderPreferences(sort: SenderPreference.Sort, sessionToken: String) async throws -> [SenderPreference]
-    /// Changes one switch of one service. With `expectedRevision`, the server refuses the change
-    /// unless the service still holds that revision.
-    /// A mute's `end` sets when it ends; a write of the main switch without one has no end.
+    /// Changes one switch of one service, or with `workload` (a key) that workload's
+    /// notifications inside it. With `expectedRevision`, the server refuses the change unless the
+    /// service still holds that revision. A mute's `end` sets when it ends; a write of the main
+    /// switch without one has no end.
     func setSenderPreference(
         slug: String,
         field: SenderPreference.Field,
         enabled: Bool,
         end: MuteEnd?,
+        workload: String?,
         expectedRevision: Int?,
         sessionToken: String
     ) async throws -> SenderPreference
@@ -126,6 +128,7 @@ extension CowtailAPI: MailboxAPIClient {
         field: SenderPreference.Field,
         enabled: Bool,
         end: MuteEnd?,
+        workload: String?,
         expectedRevision: Int?,
         sessionToken: String
     ) async throws -> SenderPreference {
@@ -139,6 +142,7 @@ extension CowtailAPI: MailboxAPIClient {
         let update = Components.Schemas.ServicePreferenceUpdate(
             field: Components.Schemas.ServicePreferenceUpdate.FieldPayload(rawValue: field.rawValue) ?? .notificationsEnabled,
             enabled: enabled,
+            workload: workload,
             expectedRevision: expectedRevision,
             duration: duration,
             mutedUntil: mutedUntil
@@ -149,7 +153,10 @@ extension CowtailAPI: MailboxAPIClient {
         )
         switch output {
         case .ok(let response):
-            return Self.makeSenderPreference(try response.body.json.service)
+            let body = try response.body.json
+            var saved = Self.makeSenderPreference(body.service)
+            saved.savedWorkload = body.workload.map(Self.makeWorkload)
+            return saved
         case .notFound(let response):
             throw CowtailAPIError.refused(try response.body.json.error)
         case .undocumented(let statusCode, let payload):
@@ -181,8 +188,13 @@ extension CowtailAPI: MailboxAPIClient {
             bodyPreview: row.bodyPreview,
             receivedAt: date(row.receivedAt),
             unread: row.unread,
-            itemID: row.itemId
+            itemID: row.itemId,
+            workload: row.workload.map(makeWorkload)
         )
+    }
+
+    private static func makeWorkload(_ workload: Components.Schemas.Workload) -> Workload {
+        Workload(key: workload.key, name: workload.name, notificationsEnabled: workload.notificationsEnabled)
     }
 
     private static func makeDetail(_ detail: Components.Schemas.MailboxDetail) -> MailboxMessageDetail {
@@ -199,7 +211,8 @@ extension CowtailAPI: MailboxAPIClient {
                 bodyPreview: detail.bodyPreview,
                 receivedAt: date(detail.receivedAt),
                 unread: detail.unread,
-                itemID: detail.itemId
+                itemID: detail.itemId,
+                workload: detail.workload.map(makeWorkload)
             ),
             body: detail.body,
             links: detail.links.compactMap { link in
@@ -232,7 +245,8 @@ extension CowtailAPI: MailboxAPIClient {
                 MuteOption.Duration(rawValue: option.duration.rawValue).map {
                     MuteOption(duration: $0, until: option.until.map(date))
                 }
-            }
+            },
+            mutedWorkloads: (service.mutedWorkloads ?? []).map(makeWorkload)
         )
     }
 }

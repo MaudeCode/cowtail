@@ -5,10 +5,11 @@ import {
   SERVICE_COUNT_WINDOW_DAYS,
   type MuteDuration,
   type ServiceNotificationPreference,
+  type Workload,
 } from "@maudecode/cowtail-protocol";
 import { formatReturnTime } from "../../lib/format";
 import { muteDurationLabel } from "../../lib/itemPresentation";
-import { senderList, useSenderSwitch } from "../../lib/mailbox";
+import { senderList, useSenderSwitch, type SenderUpdate } from "../../lib/mailbox";
 import { ActionError, Empty, Help, IconButton, Section, Switch, QueryError, TimeMenu } from "../ui";
 import ListFilter from "../ui/ListFilter";
 import SourceIcon from "./SourceIcon";
@@ -48,6 +49,66 @@ function MuteMenu({
 
 const sorts = { notifications: "Most notifications" } as const;
 const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? "" : "s"}`;
+
+// A notification switch change that offers Undo while the service still holds the revision it made.
+function useUndoable(mutation: ReturnType<typeof useSenderSwitch>["mutation"], revision?: number) {
+  const [undo, setUndo] = useState<{ update: SenderUpdate; name: string; revision: number }>();
+  function change(update: SenderUpdate, name: string) {
+    setUndo(undefined);
+    mutation.mutate(update, {
+      onSuccess: ({ service }) => {
+        if (service.revision !== undefined)
+          setUndo({
+            update: { ...update, enabled: !update.enabled },
+            name,
+            revision: service.revision,
+          });
+      },
+    });
+  }
+  const offered = undo?.revision === revision ? undo : undefined;
+  const button = offered && (
+    <IconButton
+      icon="reply"
+      label={`Undo change to ${offered.name}`}
+      onClick={() => {
+        mutation.mutate({ ...offered.update, expectedRevision: offered.revision });
+        setUndo(undefined);
+      }}
+    />
+  );
+  return { change, changed: offered !== undefined, name: offered?.name, button };
+}
+
+// One workload's mute inside its service, from a message: no durations, Undo by revision.
+function WorkloadMute({
+  source,
+  workload,
+}: {
+  source: ServiceNotificationPreference;
+  workload: Workload;
+}) {
+  const { shown, mutation, error, workloadEnabled } = useSenderSwitch(source);
+  const undo = useUndoable(mutation, shown.revision);
+  const enabled = workloadEnabled(workload);
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <IconButton
+        icon={enabled ? "mute" : "bell"}
+        label={`${enabled ? "Mute" : "Unmute"} ${workload.name}`}
+        onClick={() =>
+          undo.change({ field: "notificationsEnabled", enabled: !enabled, workload }, workload.name)
+        }
+      />
+      {/* Beside the service's own bell, the name says which workload this one mutes. */}
+      <span className="text-xs text-gray-600">{workload.name}</span>
+      {(!enabled || undo.changed) && <output>{enabled ? modes.all : modes.muted}</output>}
+      {undo.button}
+      <ActionError error={error} />
+    </div>
+  );
+}
+
 export function SenderControls({
   source,
   quick = false,
@@ -56,6 +117,7 @@ export function SenderControls({
   quick?: boolean;
 }) {
   const { shown, mutation, error } = useSenderSwitch(source);
+  const workloadUndo = useUndoable(mutation, shown.revision);
   const [undo, setUndo] = useState<{
     enabled: boolean;
     mutedUntil?: number;
@@ -160,15 +222,39 @@ export function SenderControls({
           />
         </div>
       )}
+      {shown.mutedWorkloads?.map((w) => (
+        <div key={w.key} className="ml-8 mt-2 flex items-center justify-between gap-2 text-xs">
+          <span className="min-w-0 [overflow-wrap:anywhere]">{w.name}</span>
+          <Switch
+            label={`Notifications for ${w.name}`}
+            checked={w.notificationsEnabled}
+            onChange={(enabled) =>
+              workloadUndo.change({ field: "notificationsEnabled", enabled, workload: w }, w.name)
+            }
+          />
+        </div>
+      ))}
+      {/* An unmuted workload's row is gone; the name says what Undo brings back. */}
+      {workloadUndo.button && (
+        <div className="ml-8 mt-2 flex items-center gap-2 text-xs">
+          {workloadUndo.button}
+          <span className="[overflow-wrap:anywhere]">{workloadUndo.name}</span>
+        </div>
+      )}
       <ActionError error={error} />
     </div>
   );
 }
-export function QuickMute({ slug }: { slug: string }) {
+export function QuickMute({ slug, workload }: { slug: string; workload?: Workload }) {
   const services = useQuery(senderList());
   const source = services.data?.find((s) => s.slug === slug);
   if (services.error && !source) return <QueryError error={services.error} />;
-  return source ? <SenderControls source={source} quick /> : null;
+  if (!source) return null;
+  return workload ? (
+    <WorkloadMute source={source} workload={workload} />
+  ) : (
+    <SenderControls source={source} quick />
+  );
 }
 
 export function SenderSettings() {

@@ -411,6 +411,8 @@ export default defineSchema({
     mutedUntil: v.optional(v.number()),
     // Absent until the owner first sets it: the service keeps re-sending urgent items.
     alertOnce: v.optional(v.boolean()),
+    // Workload keys (`workloads.ts`) muted inside the service.
+    mutedWorkloads: v.optional(v.array(v.string())),
   }).index("by_user_source", ["userId", "source"]),
 
   userNotificationPreferences: defineTable({

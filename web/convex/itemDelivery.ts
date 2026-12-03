@@ -27,6 +27,7 @@ import {
 import { cowtailOwnerUserId } from "./owner";
 import { sendPushToUser } from "./pushDelivery";
 import { saveItemMessage } from "./mailbox";
+import { itemWorkload } from "./workloads";
 import { sourceInfo } from "./sources";
 
 export const RESEND_INTERVAL_MS = 10 * 60_000;
@@ -279,6 +280,16 @@ async function heldForMaintenance(ctx: MutationCtx, item: Doc<"items">, now: num
   return { maintenanceWindowId: String(window._id) };
 }
 
+// The owner's service or workload mute that keeps this item's push quiet, if any.
+async function itemMutes(
+  ctx: QueryCtx,
+  userId: string,
+  item: Doc<"items">,
+  urgency: Doc<"items">["urgency"],
+) {
+  return await senderMutes(ctx, userId, item.source, urgency, (await itemWorkload(ctx, item))?.key);
+}
+
 async function snoozedSince(ctx: QueryCtx, itemId: Id<"items">, since: number) {
   const events = await ctx.db
     .query("itemEvents")
@@ -324,8 +335,8 @@ export const planDelivery = internalMutation({
     if (latestAction?.payload.type !== "snooze") {
       const held = await heldForMaintenance(ctx, item, now);
       if (held) return await skip("maintenance", held);
-      if (await senderMutes(ctx, userId, item.source, item.urgency))
-        return await skip("source_muted");
+      const muted = await itemMutes(ctx, userId, item, item.urgency);
+      if (muted) return await skip(muted);
     }
     // A requested reminder pushes once, at least as loud as today.
     if (reason === "reminder") {
@@ -401,20 +412,14 @@ export const planBatch = internalMutation({
     // An item a maintenance window started since covers leaves the batch silently.
     const items: Doc<"items">[] = [];
     const removed = new Set<Id<"items">>();
-    const muteBySource = new Map<string, boolean>();
     for (const item of await Promise.all(batch.itemIds.map((id) => ctx.db.get(id)))) {
       if (!item) continue;
       const held = item.state === "open" && (await heldForMaintenance(ctx, item, now));
-      if (
+      const muted =
         !held &&
         item.state === "open" &&
         item.urgency === "today" &&
-        !muteBySource.has(item.source)
-      ) {
-        muteBySource.set(item.source, await senderMutes(ctx, userId, item.source, "today"));
-      }
-      const muted =
-        item.state === "open" && item.urgency === "today" && muteBySource.get(item.source);
+        (await itemMutes(ctx, userId, item, "today"));
       if (!held && !muted) {
         items.push(item);
         continue;
@@ -423,7 +428,7 @@ export const planBatch = internalMutation({
       await recordDecision(ctx, item._id, now, {
         ...decided,
         decision: "skipped",
-        why: held ? "maintenance" : "source_muted",
+        why: held ? "maintenance" : muted,
         ...held,
       });
     }

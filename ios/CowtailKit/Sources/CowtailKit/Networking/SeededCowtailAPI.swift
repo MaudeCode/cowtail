@@ -450,6 +450,7 @@ extension SeededCowtailAPI: MailboxAPIClient {
         field: SenderPreference.Field,
         enabled: Bool,
         end: MuteEnd?,
+        workload: String?,
         expectedRevision: Int?,
         sessionToken _: String
     ) async throws -> SenderPreference {
@@ -459,9 +460,23 @@ extension SeededCowtailAPI: MailboxAPIClient {
         if let expectedRevision, seed.senders[index].revision != expectedRevision {
             throw CowtailAPIError.refused("This service changed since then.")
         }
-        var saved = seed.senders[index].showing(field, enabled, end: end)
+        // Every workload the fixtures name, so one unmuted and muted again keeps its name.
+        let known = (seed.messages + CowtailPreviewFixtures.messages).compactMap(\.message.workload)
+            + CowtailPreviewFixtures.senderPreferences.flatMap(\.mutedWorkloads)
+        let named = workload.map { key in known.first { $0.key == key } ?? Workload(key: key, name: key) }
+        var saved = seed.senders[index].showing(field, enabled, end: end, workload: named)
         saved.revision = (saved.revision ?? 0) + 1
+        saved.savedWorkload = named.map { named in
+            Workload(key: named.key, name: named.name, notificationsEnabled: !saved.mutedWorkloads.contains { $0.key == named.key })
+        }
         seed.senders[index] = saved
+        // A read never carries the write's own answer.
+        seed.senders[index].savedWorkload = nil
+        if let workload = saved.savedWorkload {
+            for message in seed.messages.indices where seed.messages[message].message.workload?.key == workload.key {
+                seed.messages[message].message.workload = workload
+            }
+        }
         return saved
     }
 }

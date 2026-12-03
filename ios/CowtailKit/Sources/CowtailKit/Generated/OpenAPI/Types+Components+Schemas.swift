@@ -1162,6 +1162,8 @@ extension Components {
             internal var mutedUntil: Swift.Int?
             /// - Remark: Generated from `#/components/schemas/ServiceNotificationPreference/muteOptions`.
             internal var muteOptions: [Components.Schemas.MuteOption]
+            /// - Remark: Generated from `#/components/schemas/ServiceNotificationPreference/mutedWorkloads`.
+            internal var mutedWorkloads: [Components.Schemas.Workload]?
             /// Creates a new `ServiceNotificationPreference`.
             ///
             /// - Parameters:
@@ -1178,6 +1180,7 @@ extension Components {
             ///   - resendCount:
             ///   - mutedUntil:
             ///   - muteOptions:
+            ///   - mutedWorkloads:
             internal init(
                 slug: Swift.String,
                 displayName: Swift.String,
@@ -1191,7 +1194,8 @@ extension Components {
                 notificationCount: Swift.Int,
                 resendCount: Swift.Int,
                 mutedUntil: Swift.Int? = nil,
-                muteOptions: [Components.Schemas.MuteOption]
+                muteOptions: [Components.Schemas.MuteOption],
+                mutedWorkloads: [Components.Schemas.Workload]? = nil
             ) {
                 self.slug = slug
                 self.displayName = displayName
@@ -1206,6 +1210,7 @@ extension Components {
                 self.resendCount = resendCount
                 self.mutedUntil = mutedUntil
                 self.muteOptions = muteOptions
+                self.mutedWorkloads = mutedWorkloads
             }
             internal enum CodingKeys: String, CodingKey {
                 case slug
@@ -1221,6 +1226,7 @@ extension Components {
                 case resendCount
                 case mutedUntil
                 case muteOptions
+                case mutedWorkloads
             }
         }
         /// - Remark: Generated from `#/components/schemas/MuteOption`.
@@ -1252,27 +1258,62 @@ extension Components {
             case morning = "morning"
             case indefinite = "indefinite"
         }
+        /// - Remark: Generated from `#/components/schemas/Workload`.
+        internal struct Workload: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/Workload/key`.
+            internal var key: Swift.String
+            /// - Remark: Generated from `#/components/schemas/Workload/name`.
+            internal var name: Swift.String
+            /// - Remark: Generated from `#/components/schemas/Workload/notificationsEnabled`.
+            internal var notificationsEnabled: Swift.Bool
+            /// Creates a new `Workload`.
+            ///
+            /// - Parameters:
+            ///   - key:
+            ///   - name:
+            ///   - notificationsEnabled:
+            internal init(
+                key: Swift.String,
+                name: Swift.String,
+                notificationsEnabled: Swift.Bool
+            ) {
+                self.key = key
+                self.name = name
+                self.notificationsEnabled = notificationsEnabled
+            }
+            internal enum CodingKeys: String, CodingKey {
+                case key
+                case name
+                case notificationsEnabled
+            }
+        }
         /// - Remark: Generated from `#/components/schemas/ServicePreferenceResponse`.
         internal struct ServicePreferenceResponse: Codable, Hashable, Sendable {
             /// - Remark: Generated from `#/components/schemas/ServicePreferenceResponse/ok`.
             internal var ok: Swift.Bool
             /// - Remark: Generated from `#/components/schemas/ServicePreferenceResponse/service`.
             internal var service: Components.Schemas.ServiceNotificationPreference
+            /// - Remark: Generated from `#/components/schemas/ServicePreferenceResponse/workload`.
+            internal var workload: Components.Schemas.Workload?
             /// Creates a new `ServicePreferenceResponse`.
             ///
             /// - Parameters:
             ///   - ok:
             ///   - service:
+            ///   - workload:
             internal init(
                 ok: Swift.Bool,
-                service: Components.Schemas.ServiceNotificationPreference
+                service: Components.Schemas.ServiceNotificationPreference,
+                workload: Components.Schemas.Workload? = nil
             ) {
                 self.ok = ok
                 self.service = service
+                self.workload = workload
             }
             internal enum CodingKeys: String, CodingKey {
                 case ok
                 case service
+                case workload
             }
         }
         /// - Remark: Generated from `#/components/schemas/ServicePreferenceUpdate`.
@@ -1287,6 +1328,8 @@ extension Components {
             internal var field: Components.Schemas.ServicePreferenceUpdate.FieldPayload
             /// - Remark: Generated from `#/components/schemas/ServicePreferenceUpdate/enabled`.
             internal var enabled: Swift.Bool
+            /// - Remark: Generated from `#/components/schemas/ServicePreferenceUpdate/workload`.
+            internal var workload: Swift.String?
             /// - Remark: Generated from `#/components/schemas/ServicePreferenceUpdate/expectedRevision`.
             internal var expectedRevision: Swift.Int?
             /// - Remark: Generated from `#/components/schemas/ServicePreferenceUpdate/duration`.
@@ -1298,18 +1341,21 @@ extension Components {
             /// - Parameters:
             ///   - field:
             ///   - enabled:
+            ///   - workload:
             ///   - expectedRevision:
             ///   - duration:
             ///   - mutedUntil:
             internal init(
                 field: Components.Schemas.ServicePreferenceUpdate.FieldPayload,
                 enabled: Swift.Bool,
+                workload: Swift.String? = nil,
                 expectedRevision: Swift.Int? = nil,
                 duration: Components.Schemas.MuteDuration? = nil,
                 mutedUntil: Swift.Int? = nil
             ) {
                 self.field = field
                 self.enabled = enabled
+                self.workload = workload
                 self.expectedRevision = expectedRevision
                 self.duration = duration
                 self.mutedUntil = mutedUntil
@@ -1317,6 +1363,7 @@ extension Components {
             internal enum CodingKeys: String, CodingKey {
                 case field
                 case enabled
+                case workload
                 case expectedRevision
                 case duration
                 case mutedUntil
@@ -1330,6 +1377,10 @@ extension Components {
                 self.enabled = try container.decode(
                     Swift.Bool.self,
                     forKey: .enabled
+                )
+                self.workload = try container.decodeIfPresent(
+                    Swift.String.self,
+                    forKey: .workload
                 )
                 self.expectedRevision = try container.decodeIfPresent(
                     Swift.Int.self,
@@ -1346,6 +1397,7 @@ extension Components {
                 try decoder.ensureNoAdditionalProperties(knownKeys: [
                     "field",
                     "enabled",
+                    "workload",
                     "expectedRevision",
                     "duration",
                     "mutedUntil"
@@ -2706,6 +2758,8 @@ extension Components {
             internal var unread: Swift.Bool
             /// - Remark: Generated from `#/components/schemas/MailboxRow/itemId`.
             internal var itemId: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/MailboxRow/workload`.
+            internal var workload: Components.Schemas.Workload?
             /// Creates a new `MailboxRow`.
             ///
             /// - Parameters:
@@ -2717,6 +2771,7 @@ extension Components {
             ///   - receivedAt:
             ///   - unread:
             ///   - itemId:
+            ///   - workload:
             internal init(
                 id: Swift.String,
                 source: Components.Schemas.MailboxRow.SourcePayload,
@@ -2725,7 +2780,8 @@ extension Components {
                 bodyPreview: Swift.String,
                 receivedAt: Swift.Int,
                 unread: Swift.Bool,
-                itemId: Swift.String? = nil
+                itemId: Swift.String? = nil,
+                workload: Components.Schemas.Workload? = nil
             ) {
                 self.id = id
                 self.source = source
@@ -2735,6 +2791,7 @@ extension Components {
                 self.receivedAt = receivedAt
                 self.unread = unread
                 self.itemId = itemId
+                self.workload = workload
             }
             internal enum CodingKeys: String, CodingKey {
                 case id
@@ -2745,6 +2802,7 @@ extension Components {
                 case receivedAt
                 case unread
                 case itemId
+                case workload
             }
         }
         /// - Remark: Generated from `#/components/schemas/MailboxReadResponse`.
@@ -2823,6 +2881,8 @@ extension Components {
             internal var unread: Swift.Bool
             /// - Remark: Generated from `#/components/schemas/MailboxDetail/itemId`.
             internal var itemId: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/MailboxDetail/workload`.
+            internal var workload: Components.Schemas.Workload?
             /// - Remark: Generated from `#/components/schemas/MailboxDetail/body`.
             internal var body: Swift.String
             /// - Remark: Generated from `#/components/schemas/MailboxDetail/LinksPayload`.
@@ -2885,6 +2945,7 @@ extension Components {
             ///   - receivedAt:
             ///   - unread:
             ///   - itemId:
+            ///   - workload:
             ///   - body:
             ///   - links:
             ///   - data:
@@ -2898,6 +2959,7 @@ extension Components {
                 receivedAt: Swift.Int,
                 unread: Swift.Bool,
                 itemId: Swift.String? = nil,
+                workload: Components.Schemas.Workload? = nil,
                 body: Swift.String,
                 links: Components.Schemas.MailboxDetail.LinksPayload,
                 data: Components.Schemas.MailboxDetail.DataPayload? = nil,
@@ -2911,6 +2973,7 @@ extension Components {
                 self.receivedAt = receivedAt
                 self.unread = unread
                 self.itemId = itemId
+                self.workload = workload
                 self.body = body
                 self.links = links
                 self.data = data
@@ -2925,6 +2988,7 @@ extension Components {
                 case receivedAt
                 case unread
                 case itemId
+                case workload
                 case body
                 case links
                 case data
@@ -2945,6 +3009,7 @@ extension Components {
             /// - Remark: Generated from `#/components/schemas/MailboxDelivery/reason`.
             internal enum ReasonPayload: String, Codable, Hashable, Sendable, CaseIterable {
                 case sourceMuted = "source_muted"
+                case workloadMuted = "workload_muted"
                 case whenever = "whenever"
                 case maintenance = "maintenance"
                 case handled = "handled"

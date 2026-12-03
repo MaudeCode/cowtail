@@ -54,6 +54,26 @@ struct MuteSenderButton: View {
     }
 }
 
+/// Mutes or unmutes one workload inside a message's sender in one tap; a workload mute has no
+/// end. The Undo bar offers to reverse it.
+struct MuteWorkloadButton: View {
+    let sender: MessageSender
+    let workload: Workload
+
+    @Environment(MailboxStore.self) private var mailbox
+
+    var body: some View {
+        let isMuted = !mailbox.workloadEnabled(workload, slug: sender.slug)
+        Button(
+            isMuted ? "Unmute \(workload.name)" : "Mute \(workload.name)",
+            systemImage: isMuted ? "bell" : "bell.slash"
+        ) {
+            Task { await mailbox.toggleMute(slug: sender.slug, workload: workload) }
+        }
+        .accessibilityIdentifier("button.workload.mute.\(workload.key)")
+    }
+}
+
 /// A mute menu's choices: how long, each with the time the server would end it.
 struct MuteDurationItems: View {
     let slug: String
@@ -81,7 +101,7 @@ struct SenderUndoBar: View {
     @Environment(MailboxStore.self) private var mailbox
 
     var body: some View {
-        if let undo = mailbox.offeredUndo, let name = mailbox.sender(undo.slug)?.sender.name {
+        if let undo = mailbox.offeredUndo, let name = undo.workload?.name ?? mailbox.sender(undo.slug)?.sender.name {
             HStack(spacing: 4) {
                 Text(undo.notificationsEnabled ? "\(name) muted" : "\(name) unmuted")
                     .cowtailFont(14, weight: .medium)
@@ -142,9 +162,10 @@ struct ServiceSortMenu: View {
 
 /// Settings' Services section: each registered service's notification switch and the
 /// notifications it sent lately, under a muted one whether its urgent alerts still come through,
-/// and for one that re-sends, whether it alerts only once. Turning a service off asks how long
-/// first; every other change saves at once. The switch is the state, so no line repeats it; a
-/// temporary mute shows when it ends.
+/// and for one that re-sends, whether it alerts only once, and each workload muted inside it.
+/// Turning a service off asks how long first; every other change saves at once, and a workload's
+/// offers Undo, since its row goes once it is unmuted. The switch is the state, so no line repeats
+/// it; a temporary mute shows when it ends.
 struct ServicePreferenceRows: View {
     @Environment(MailboxStore.self) private var mailbox
     @Environment(\.cowtailPalette) private var palette
@@ -199,6 +220,15 @@ struct ServicePreferenceRows: View {
                     .padding(.leading, 48)
                     .cowtailRow()
                     .accessibilityIdentifier("toggle.service.\(service.id).alert-once")
+            }
+            ForEach(service.mutedWorkloads, id: \.key) { workload in
+                Toggle(workload.name, isOn: Binding(get: { workload.notificationsEnabled }, set: { _ in
+                    Task { await mailbox.toggleMute(slug: service.id, workload: workload) }
+                }))
+                .cowtailFont(15)
+                .padding(.leading, 48)
+                .cowtailRow()
+                .accessibilityIdentifier("toggle.workload.\(workload.key)")
             }
             if let error = mailbox.senderErrors[service.id] {
                 note(error)

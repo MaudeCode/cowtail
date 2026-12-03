@@ -21,6 +21,14 @@ final class HostedSettingsTests: XCTestCase {
         XCTAssertNil(screen.element("toggle.service.backups.alert-once"))
     }
 
+    func testAServicesMutedWorkloadShowsUnderItAsASwitchedOffRow() throws {
+        let screen = try HostedScreen.root(.notificationsReady, settings: true)
+        defer { screen.close() }
+        // The seeded server mutes edge/ingress inside Alertmanager.
+        screen.assertVisible(["toggle.workload./edge/deployment/ingress"])
+        screen.assertValue("0", for: "toggle.workload./edge/deployment/ingress")
+    }
+
     func testSettingsTabShowsItsSectionsInOrder() throws {
         let screen = try HostedScreen.root(.notificationsReady, settings: true)
         defer { screen.close() }

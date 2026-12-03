@@ -139,6 +139,7 @@ extension MailboxDelivery {
         case .suppressed:
             let why: String? = switch reason {
             case .sourceMuted: "\(sender) is muted"
+            case .workloadMuted: "its workload is muted"
             case .whenever: "low urgency"
             case .maintenance: "maintenance window"
             case .handled: "handled before it was sent"

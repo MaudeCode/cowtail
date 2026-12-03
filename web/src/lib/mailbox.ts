@@ -8,6 +8,7 @@ import {
   type ServiceNotificationPreference,
   type ServicePreferenceUpdate,
   type MailboxRow,
+  type Workload,
 } from "@maudecode/cowtail-protocol";
 import {
   type InfiniteData,
@@ -117,7 +118,10 @@ export function useReadSwitch(id: string, message: ReadState | undefined) {
         body: { read },
       }),
     onSuccess: (data) => {
-      client.setQueryData(mailDetail(id).queryKey, data.message);
+      // A read's answer can predate a workload change; the workload's own answers keep it.
+      client.setQueryData(mailDetail(id).queryKey, (shown?: typeof data.message) =>
+        shown ? { ...data.message, workload: shown.workload } : data.message,
+      );
       updateReadRows(
         client,
         data.message.id,
@@ -147,11 +151,36 @@ export function useReadSwitch(id: string, message: ReadState | undefined) {
   };
 }
 
-type SenderUpdate = ServicePreferenceUpdate;
+// With `workload`, `enabled` is that workload's notifications inside the service; the request
+// carries its key.
+export type SenderUpdate = Omit<ServicePreferenceUpdate, "workload"> & { workload?: Workload };
 type ShownSender = ServiceNotificationPreference & { confirmationPending?: boolean };
+
+// Every listed or opened message about the workload, as the server confirmed it.
+function updateWorkloadRows(client: QueryClient, workload: Workload) {
+  const apply = (message: MailboxRow) =>
+    message.workload?.key === workload.key ? { ...message, workload } : message;
+  client.setQueriesData<InfiniteData<{ messages: MailboxRow[] }>>(
+    { queryKey: ["mailbox", "list"] },
+    (data) =>
+      data && {
+        ...data,
+        pages: data.pages.map((page) => ({ ...page, messages: page.messages.map(apply) })),
+      },
+  );
+  client.setQueriesData<MailboxRow>({ queryKey: ["mailbox", "detail"] }, (message) =>
+    message ? apply(message) : message,
+  );
+}
 
 // A write of the main switch replaces the end of any mute with the chosen option's.
 function applySenderUpdate(source: ShownSender, update: SenderUpdate): ShownSender {
+  const { workload } = update;
+  if (workload) {
+    const others = (source.mutedWorkloads ?? []).filter((w) => w.key !== workload.key);
+    const muted = { ...workload, notificationsEnabled: false };
+    return { ...source, mutedWorkloads: update.enabled ? others : [...others, muted] };
+  }
   const shown = { ...source, [update.field]: update.enabled };
   if (update.field === "notificationsEnabled")
     shown.mutedUntil = update.enabled
@@ -176,19 +205,28 @@ export function useSenderSwitch(source: ShownSender) {
   const mutation = useMutation({
     mutationKey: key,
     scope: { id: "sender/" + source.slug },
-    mutationFn: (body: SenderUpdate) =>
+    mutationFn: ({ workload, ...body }: SenderUpdate) =>
       api(SERVICES + "/" + encodeURIComponent(source.slug), servicePreferenceResponseSchema, {
         method: "PUT",
-        body,
+        body: workload ? { ...body, workload: workload.key } : body,
       }),
-    onSuccess: ({ service }) => {
+    onSuccess: async ({ service, workload }) => {
       client.setQueriesData<ServiceNotificationPreference[]>({ queryKey: ["senders"] }, (rows) =>
         rows?.map((r) => (r.slug === service.slug ? service : r)),
       );
+      if (!workload) return;
+      // A mailbox read that began before this answer cannot bring the old state back.
+      await client.cancelQueries({ queryKey: ["mailbox"] }, { revert: false });
+      updateWorkloadRows(client, workload);
     },
     onError: async (error, update) => {
       if (refused(error)) return;
       await client.cancelQueries({ queryKey: ["senders"] }, { revert: false });
+      // Its messages keep showing the change until a read says what the server holds.
+      if (update.workload) {
+        await client.cancelQueries({ queryKey: ["mailbox"] }, { revert: false });
+        updateWorkloadRows(client, { ...update.workload, notificationsEnabled: update.enabled });
+      }
       client.setQueriesData<ShownSender[]>({ queryKey: ["senders"] }, (rows) =>
         rows?.map((row) =>
           row.slug === source.slug
@@ -197,11 +235,19 @@ export function useSenderSwitch(source: ShownSender) {
         ),
       );
     },
-    onSettled: () => client.invalidateQueries({ queryKey: ["senders"] }),
+    onSettled: (_data, _error, update) =>
+      Promise.all([
+        client.invalidateQueries({ queryKey: ["senders"] }),
+        update.workload && client.invalidateQueries({ queryKey: ["mailbox"] }),
+      ]),
   });
   const shown = pending.reduce(applySenderUpdate, source);
   return {
     shown,
+    // The server's state of a message's workload, under the owner's own unanswered change.
+    workloadEnabled: (workload: Workload) =>
+      pending.findLast((update) => update.workload?.key === workload.key)?.enabled ??
+      workload.notificationsEnabled,
     mutation,
     error: shown.confirmationPending
       ? new Error("Waiting for Cowtail to confirm this setting.")
