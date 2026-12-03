@@ -411,10 +411,16 @@ extension SeededCowtailAPI: MailboxAPIClient {
         }
         let start = min(cursor.flatMap(Int.init) ?? 0, matching.count)
         let end = min(start + limit, matching.count)
+        let readAll = matching.first.flatMap { newest in
+            let request = MailboxReadAll(before: newest.message.receivedAt, senderSlug: filter.senderSlug)
+            return cursor == nil && seed.messages.contains { $0.message.unread && request.covers($0.message) }
+                ? request : nil
+        }
         return MailboxPage(
             messages: matching[start ..< end].map(\.message),
             unreadCount: unreadCount,
-            nextCursor: end < matching.count ? String(end) : nil
+            nextCursor: end < matching.count ? String(end) : nil,
+            readAll: readAll
         )
     }
 
@@ -437,12 +443,9 @@ extension SeededCowtailAPI: MailboxAPIClient {
         return MailboxReadReply(detail: seed.messages[index], unreadCount: unreadCount)
     }
 
-    func markAllRead(senderSlug: String?, before: Date, sessionToken _: String) async throws -> Int {
-        for index in seed.messages.indices {
-            let message = seed.messages[index].message
-            if message.receivedAt <= before, senderSlug == nil || message.sender.slug == senderSlug {
-                seed.messages[index].message.unread = false
-            }
+    func markAllRead(_ request: MailboxReadAll, sessionToken _: String) async throws -> Int {
+        for index in seed.messages.indices where request.covers(seed.messages[index].message) {
+            seed.messages[index].message.unread = false
         }
         return unreadCount
     }

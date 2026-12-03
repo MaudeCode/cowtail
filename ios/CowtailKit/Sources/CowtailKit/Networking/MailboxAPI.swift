@@ -15,9 +15,9 @@ protocol MailboxAPIClient: Sendable {
     func fetchMessage(id: String, sessionToken: String) async throws -> MailboxMessageDetail?
     /// Idempotent: sent twice, the second changes nothing.
     func setMessageRead(id: String, read: Bool, sessionToken: String) async throws -> MailboxReadReply
-    /// Marks read every unread message received at or before `before`, from `senderSlug` alone
-    /// when given, loaded or not. Idempotent. Returns the server's unread total.
-    func markAllRead(senderSlug: String?, before: Date, sessionToken: String) async throws -> Int
+    /// Marks read every unread message the request reaches, loaded or not. Idempotent. Returns the
+    /// server's unread total.
+    func markAllRead(_ request: MailboxReadAll, sessionToken: String) async throws -> Int
     /// Every registered service, in the order the server sorts them by.
     func fetchSenderPreferences(sort: SenderPreference.Sort, sessionToken: String) async throws -> [SenderPreference]
     /// Changes one switch of one service, or with `workload` (a key) that workload's
@@ -56,7 +56,8 @@ extension CowtailAPI: MailboxAPIClient {
                 messages: page.messages.map(Self.makeMessage),
                 unreadCount: page.badge,
                 historyPending: page.historyPending,
-                nextCursor: page.nextCursor
+                nextCursor: page.nextCursor,
+                readAll: page.readAll.map { MailboxReadAll(before: Self.date($0.before), senderSlug: $0.source) }
             )
         case .undocumented(let statusCode, let payload):
             throw await Self.failure("Message list request", statusCode, payload)
@@ -108,9 +109,9 @@ extension CowtailAPI: MailboxAPIClient {
         }
     }
 
-    func markAllRead(senderSlug: String?, before: Date, sessionToken: String) async throws -> Int {
+    func markAllRead(_ request: MailboxReadAll, sessionToken: String) async throws -> Int {
         let output = try await sessionClient(sessionToken: sessionToken).markAllMailboxRead(
-            body: .json(.init(source: senderSlug, before: Self.milliseconds(before)))
+            body: .json(.init(source: request.senderSlug, before: Self.milliseconds(request.before)))
         )
         switch output {
         case .ok(let response):

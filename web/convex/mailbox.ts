@@ -1,6 +1,6 @@
 import type { MailboxDelivery } from "@maudecode/cowtail-protocol";
 import { makeFunctionReference, type WithoutSystemFields } from "convex/server";
-import { v } from "convex/values";
+import { v, type ObjectType } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
 import {
   internalAction,
@@ -208,6 +208,19 @@ async function row(ctx: QueryCtx, message: Doc<"mailboxMessages">) {
   };
 }
 
+// The user's unread messages received at or before `before`, from `source` alone when given,
+// oldest first.
+function unreadUpTo(ctx: QueryCtx, userId: string, source: string | undefined, before: number) {
+  const messages = ctx.db.query("mailboxMessages");
+  return source !== undefined
+    ? messages.withIndex("by_recipient_source_read_received", (i) =>
+        i.eq("userId", userId).eq("source", source).eq("read", false).lte("receivedAt", before),
+      )
+    : messages.withIndex("by_recipient_read_received", (i) =>
+        i.eq("userId", userId).eq("read", false).lte("receivedAt", before),
+      );
+}
+
 function matchesText(m: Doc<"mailboxMessages">, needle?: string) {
   return !needle || [m.title, m.body, m.source].some((s) => s.toLowerCase().includes(needle));
 }
@@ -219,6 +232,7 @@ export const list = internalQuery({
     badge: v.number(),
     historyPending: v.boolean(),
     nextCursor: v.optional(v.string()),
+    readAll: v.optional(v.object({ before: v.number(), source: v.optional(v.string()) })),
   }),
   handler: async (ctx, { userId, source, unread, q, cursor, limit }) => {
     const messages = ctx.db.query("mailboxMessages");
@@ -240,11 +254,17 @@ export const list = internalQuery({
     const needle = q?.trim().toLowerCase();
     const kept = page.page.filter((m) => matchesText(m, needle));
     const account = await accountFor(ctx, userId);
+    // Mark all as read reaches up to the newest message a first page lists, when any unread
+    // message from the filtered sender is that old or older.
+    const newest = cursor ? undefined : kept[0];
+    const before = newest && (newest.receivedAt ?? Math.floor(newest._creationTime));
+    const offered = before !== undefined && (await unreadUpTo(ctx, userId, source, before).first());
     return {
       messages: await Promise.all(kept.map((m) => row(ctx, m))),
       badge: account?.unread ?? 0,
       historyPending: !account?.historyComplete,
       nextCursor: page.isDone ? undefined : page.continueCursor,
+      ...(offered ? { readAll: { before, ...(source !== undefined ? { source } : {}) } } : {}),
     };
   },
 });
@@ -326,7 +346,11 @@ export const setRead = internalMutation({
     if (!account?.active) await importPage(ctx, userId);
     let badge;
     if ((m.read ?? true) !== read) {
-      await ctx.db.patch(m._id, { read, receivedAt: m.receivedAt ?? Math.floor(m._creationTime) });
+      await ctx.db.patch(m._id, {
+        read,
+        readChangedAt: Date.now(),
+        receivedAt: m.receivedAt ?? Math.floor(m._creationTime),
+      });
       badge = await changeUnread(ctx, userId, read ? -1 : 1);
     } else badge = (await accountFor(ctx, userId))?.unread ?? 0;
     return { message: await detail(ctx, { ...m, read }), badge };
@@ -334,40 +358,46 @@ export const setRead = internalMutation({
 });
 
 const readAllPage = 200;
-const continueReadAll = makeFunctionReference<
-  "mutation",
-  { userId: string; source?: string; before: number }
->("mailbox:readAll");
+const readAllArgs = {
+  userId: v.string(),
+  source: v.optional(v.string()),
+  before: v.number(),
+  // Set on the scheduled batches: where the last batch stopped, and when the request began.
+  cursor: v.optional(v.string()),
+  startedAt: v.optional(v.number()),
+};
+const continueReadAll = makeFunctionReference<"mutation", ObjectType<typeof readAllArgs>>(
+  "mailbox:readAll",
+);
 
 // Marks read the user's unread messages received at or before `before`, from `source` alone when
-// given. Each transaction takes one page and schedules the next while more remain.
+// given. Each transaction takes one page and schedules the next from where it stopped, so a
+// message marked unread behind it is not taken again, and a message whose flag the owner changed
+// after the request began keeps that change.
 export const readAll = internalMutation({
   returns: v.object({ badge: v.number(), changed: v.number() }),
-  args: { userId: v.string(), source: v.optional(v.string()), before: v.number() },
-  handler: async (ctx, { userId, source, before }) => {
+  args: readAllArgs,
+  handler: async (ctx, { userId, source, before, cursor, startedAt = Date.now() }) => {
     const account = await accountFor(ctx, userId);
     if (!account?.active) await importPage(ctx, userId);
-    const messages = ctx.db.query("mailboxMessages");
-    const unread = await (
-      source !== undefined
-        ? messages.withIndex("by_recipient_source_read_received", (i) =>
-            i.eq("userId", userId).eq("source", source).eq("read", false).lte("receivedAt", before),
-          )
-        : messages.withIndex("by_recipient_read_received", (i) =>
-            i.eq("userId", userId).eq("read", false).lte("receivedAt", before),
-          )
-    ).take(readAllPage);
-    for (const m of unread) await ctx.db.patch(m._id, { read: true });
-    if (unread.length === readAllPage)
+    const page = await unreadUpTo(ctx, userId, source, before).paginate({
+      numItems: readAllPage,
+      cursor: cursor ?? null,
+    });
+    const marked = page.page.filter((m) => (m.readChangedAt ?? 0) <= startedAt);
+    for (const m of marked) await ctx.db.patch(m._id, { read: true });
+    if (!page.isDone)
       await ctx.scheduler.runAfter(0, continueReadAll, {
         userId,
         before,
+        startedAt,
+        cursor: page.continueCursor,
         ...(source !== undefined ? { source } : {}),
       });
-    const badge = unread.length
-      ? await changeUnread(ctx, userId, -unread.length)
+    const badge = marked.length
+      ? await changeUnread(ctx, userId, -marked.length)
       : ((await accountFor(ctx, userId))?.unread ?? 0);
-    return { badge, changed: unread.length };
+    return { badge, changed: marked.length };
   },
 });
 

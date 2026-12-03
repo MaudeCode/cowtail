@@ -12,7 +12,7 @@ struct MessagesView: View {
         CowtailScreen(title: "Inbox", subtitle: subtitle, identifier: "screen.inbox", isList: true) {
             EmptyView()
         } actions: {
-            if mailbox.messages.contains(where: \.unread) {
+            if mailbox.readAll != nil {
                 CowtailIconButton(title: "Mark all as read", systemImage: "envelope.open", style: .borderless) {
                     Task { await mailbox.markAllRead() }
                 }

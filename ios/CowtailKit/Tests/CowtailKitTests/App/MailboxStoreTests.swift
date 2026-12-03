@@ -204,11 +204,12 @@ final class MailboxStoreTests: XCTestCase {
         await api.waitUntilHeld()
         XCTAssertFalse(store.messages.contains(where: \.unread))
         XCTAssertEqual(store.unreadCount, 1)
+        XCTAssertNil(store.readAll)
         await api.releaseHeld(with: nil)
         await write.value
 
         let writes = await api.readAllWrites
-        XCTAssertEqual(writes, [ReadAllWrite(senderSlug: nil, before: MailboxMessageDetail.receivedAt)])
+        XCTAssertEqual(writes, [MailboxReadAll(before: MailboxMessageDetail.receivedAt)])
         XCTAssertEqual(store.unreadCount, 0)
     }
 
@@ -228,6 +229,7 @@ final class MailboxStoreTests: XCTestCase {
         XCTAssertEqual(store.messages.map(\.unread), [true, true])
         XCTAssertEqual(store.unreadCount, 2)
         XCTAssertEqual(store.readAllError, "Invalid before")
+        XCTAssertEqual(store.readAll, writes.first)
     }
 
     func testAMarkAllReadWithNoAnswerShowsTheListTheServerHolds() async {
@@ -537,11 +539,6 @@ private extension SenderPreference {
     }
 }
 
-private struct ReadAllWrite: Equatable {
-    let senderSlug: String?
-    let before: Date
-}
-
 private struct SenderWrite: Equatable {
     let slug: String
     let field: SenderPreference.Field
@@ -559,7 +556,7 @@ private actor FakeMailboxAPI: MailboxAPIClient {
     private var senders: [SenderPreference]
     private(set) var readWrites = 0
     /// Every Mark all as read sent, refused or not.
-    private(set) var readAllWrites: [ReadAllWrite] = []
+    private(set) var readAllWrites: [MailboxReadAll] = []
     private(set) var senderWrites: [SenderWrite] = []
     private(set) var sortsRead: [SenderPreference.Sort] = []
 
@@ -655,10 +652,14 @@ private actor FakeMailboxAPI: MailboxAPIClient {
         }
         let start = cursor.flatMap(Int.init) ?? 0
         let end = min(start + limit, matching.count)
+        let offer = matching.first.map { MailboxReadAll(before: $0.receivedAt, senderSlug: filter.senderSlug) }
         let page = MailboxPage(
             messages: Array(matching[start ..< end]),
             unreadCount: unreadCount,
-            nextCursor: end < matching.count ? String(end) : nil
+            nextCursor: end < matching.count ? String(end) : nil,
+            readAll: offer.flatMap { offer in
+                cursor == nil && messages.contains { $0.message.unread && offer.covers($0.message) } ? offer : nil
+            }
         )
         if holdsListReads {
             holdsListReads = false
@@ -692,14 +693,11 @@ private actor FakeMailboxAPI: MailboxAPIClient {
         return answer
     }
 
-    func markAllRead(senderSlug: String?, before: Date, sessionToken _: String) async throws -> Int {
-        readAllWrites.append(ReadAllWrite(senderSlug: senderSlug, before: before))
+    func markAllRead(_ request: MailboxReadAll, sessionToken _: String) async throws -> Int {
+        readAllWrites.append(request)
         try await admit()
-        for index in messages.indices {
-            let message = messages[index].message
-            if message.receivedAt <= before, senderSlug == nil || message.sender.slug == senderSlug {
-                messages[index].message.unread = false
-            }
+        for index in messages.indices where request.covers(messages[index].message) {
+            messages[index].message.unread = false
         }
         try reply()
         return unreadCount

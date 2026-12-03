@@ -37,6 +37,9 @@ final class MailboxStore {
     // MARK: Read state
 
     private(set) var readErrors: [String: String] = [:]
+    /// The Mark all as read request the server offered with the list. Nil while none is offered or
+    /// one is on its way.
+    private(set) var readAll: MailboxReadAll?
     /// Why the last Mark all as read was turned down or is still unconfirmed.
     private(set) var readAllError: String?
     /// The unread flag the owner last chose for each message with a write on its way. Every read
@@ -162,6 +165,7 @@ final class MailboxStore {
         details = [:]
         detailErrors = [:]
         readErrors = [:]
+        readAll = nil
         readAllError = nil
         pendingUnread = [:]
         confirmedUnread = [:]
@@ -260,6 +264,7 @@ final class MailboxStore {
             let unread = taken == readsSettled ? first.unreadCount : serverUnreadCount ?? first.unreadCount
             serverUnreadCount = unread
             historyPending = first.historyPending
+            readAll = first.readAll
             receivedAt = .now
             listError = nil
             await DeliveredNotifications.show(
@@ -494,24 +499,25 @@ final class MailboxStore {
         }
     }
 
-    /// Marks read every unread message from the sender the list is filtered to, or from anyone, up
-    /// to the newest one listed. One write: the server reaches the messages not loaded yet too.
+    /// Sends the request the server offered: every unread message from the filtered sender, or from
+    /// anyone, up to the newest one listed. One write: the server reaches the messages not loaded
+    /// yet too. The listed ones show read at once.
     func markAllRead() async {
-        let ids = messages.filter(\.unread).map(\.id)
-        guard !ids.isEmpty, let before = messages.map(\.receivedAt).max() else { return }
-        let senderSlug = filter.senderSlug
+        guard let request = readAll else { return }
+        let ids = messages.filter { $0.unread && request.covers($0) }.map(\.id)
+        readAll = nil
         readAllError = nil
         for id in ids {
             showWrite(true, messageID: id)
         }
         let session = session
         await inLine(ids.map { "read:\($0)" }) {
-            await self.sendReadAll(ids, senderSlug: senderSlug, before: before, session: session)
+            await self.sendReadAll(request, ids: ids, session: session)
             await self.reconcileTotal(session: session)
         }
     }
 
-    private func sendReadAll(_ ids: [String], senderSlug: String?, before: Date, session: Int) async {
+    private func sendReadAll(_ request: MailboxReadAll, ids: [String], session: Int) async {
         func settle(_ outcome: WriteOutcome<Bool>) {
             for id in ids {
                 settleRead(true, messageID: id, outcome)
@@ -520,13 +526,14 @@ final class MailboxStore {
         guard let token = await sessionToken() else {
             guard session == self.session else { return }
             settle(.refused)
+            readAll = readAll ?? request
             readAllError = Self.signInMessage
             return
         }
         guard session == self.session else { return }
 
         do {
-            let unread = try await api.markAllRead(senderSlug: senderSlug, before: before, sessionToken: token)
+            let unread = try await api.markAllRead(request, sessionToken: token)
             guard session == self.session else { return }
             serverUnreadCount = unread
             settle(.confirmed(false))
@@ -534,6 +541,7 @@ final class MailboxStore {
         } catch CowtailAPIError.refused(let message) {
             guard session == self.session else { return }
             settle(.refused)
+            readAll = readAll ?? request
             readAllError = message
         } catch {
             // The write may or may not have landed. The list as the server holds it says which.

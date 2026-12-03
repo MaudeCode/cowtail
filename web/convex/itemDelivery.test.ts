@@ -178,8 +178,9 @@ describe("item delivery", () => {
       title: "Unread",
       body: "Text",
     });
-    const [later, others] = await t.run(async (ctx) => {
-      for (let i = 0; i < 201; i++)
+    const [oldest, later, others] = await t.run(async (ctx) => {
+      const oldest = await ctx.db.insert("mailboxMessages", unread(OWNER, "cron", before - 200));
+      for (let i = 0; i < 200; i++)
         await ctx.db.insert("mailboxMessages", unread(OWNER, "cron", before - i));
       await ctx.db.insert("mailboxMessages", unread(OWNER, "hermes", before));
       const later = await ctx.db.insert("mailboxMessages", unread(OWNER, "cron", before + 1));
@@ -194,23 +195,34 @@ describe("item delivery", () => {
           active: true,
           historyComplete: true,
         });
-      return [later, others];
+      return [oldest, later, others];
     });
-    const readAll = async (body: Record<string, unknown>) => {
-      const res = await request(t, "/api/me/messages/read", { method: "PUT", bearer, body });
+    const send = async (method: string, path: string, body?: Record<string, unknown>) => {
+      const res = await request(t, path, { method, bearer, body });
       expect(res.status).toBe(200);
       return res.json;
     };
+    const readAll = (body: Record<string, unknown>) => send("PUT", "/api/me/messages/read", body);
     expect(await readAll({ source: "hermes", before })).toEqual({
       ok: true,
       badge: 202,
       changed: 1,
     });
+    expect(await readAll({ source: "hermes", before })).toEqual({
+      ok: true,
+      badge: 202,
+      changed: 0,
+    });
+    expect(await send("GET", "/api/me/messages?source=hermes")).not.toHaveProperty("readAll");
     expect(await readAll({ before })).toEqual({ ok: true, badge: 2, changed: 200 });
+    // Marked unread again while the rest is still to come: the next batch leaves it alone.
+    await send("PUT", `/api/me/messages/${oldest}/read`, { read: false });
     await advance(t, 1, { only: [] });
-    const page = await request(t, "/api/me/messages?unread=true", { bearer });
-    expect(page.json).toMatchObject({ badge: 1, messages: [{ id: later }] });
-    expect(await readAll({ before })).toEqual({ ok: true, badge: 1, changed: 0 });
+    expect(await send("GET", "/api/me/messages?unread=true")).toMatchObject({
+      badge: 2,
+      messages: [{ id: later }, { id: oldest }],
+      readAll: { before: before + 1 },
+    });
     expect(await t.run(async (ctx) => (await ctx.db.get(others))?.read)).toBe(false);
   });
 

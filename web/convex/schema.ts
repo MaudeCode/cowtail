@@ -361,6 +361,8 @@ export default defineSchema({
   mailboxMessages: defineTable({
     receivedAt: v.optional(v.number()),
     read: v.optional(v.boolean()),
+    // When the owner last changed `read` by hand. Mark all as read leaves a later change alone.
+    readChangedAt: v.optional(v.number()),
     itemId: v.optional(v.id("items")),
     hasTitle: v.optional(v.boolean()),
     links: v.optional(v.array(v.object({ label: v.string(), url: v.string() }))),

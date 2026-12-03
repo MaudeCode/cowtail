@@ -9,6 +9,7 @@ import {
   type ServiceNotificationPreference,
   type ServicePreferenceUpdate,
   type MailboxRow,
+  type MailboxReadAllRequest,
   type Workload,
 } from "@maudecode/cowtail-protocol";
 import {
@@ -46,6 +47,7 @@ export const mailPages = (filter: string, batch?: string) =>
           nextCursor: b.nextOffset?.toString(),
           badge: undefined,
           historyPending: false,
+          readAll: undefined,
         };
       }
       if (pageParam) params.set("cursor", pageParam);
@@ -108,9 +110,13 @@ function updateReadRows(
   );
 }
 
-// Everything shown from one sender, or from anyone, up to the newest message listed.
-type ReadAll = { source?: string; before: number };
+// The request a first page offers: everything from one sender, or from anyone, up to the newest
+// message listed.
+type ReadAll = MailboxReadAllRequest;
 const readAllKey = ["mailbox-read-all"];
+// Every read write waits for the one before it, so Mark all as read and a single message's
+// change reach the server in the order the owner made them.
+const readScope = { id: "mailbox-read" };
 const coveredBy =
   ({ source, before }: ReadAll) =>
   (message: Listed) =>
@@ -129,16 +135,16 @@ export function useMarkAllRead() {
   const client = useQueryClient();
   const mutation = useMutation({
     mutationKey: readAllKey,
-    scope: { id: "mailbox-read-all" },
+    scope: readScope,
     mutationFn: (body: ReadAll) =>
       api(MAIL + "/read", mailboxReadAllResponseSchema, { method: "PUT", body }),
     onSuccess: (data, body) =>
       updateReadRows(client, coveredBy(body), { unread: false }, data.badge),
     onError: async (error, body) => {
       if (refused(error)) return;
-      // The rows stay read until the list read below says what the server holds.
+      // The rows stay read, unconfirmed, until a list read says what the server holds.
       await client.cancelQueries({ queryKey: ["mailbox"] }, { revert: false });
-      updateReadRows(client, coveredBy(body), { unread: false });
+      updateReadRows(client, coveredBy(body), { unread: false, confirmationPending: true });
     },
     onSettled: () => client.invalidateQueries({ queryKey: ["mailbox"] }),
   });
@@ -156,7 +162,7 @@ export function useReadSwitch(id: string, message: (ReadState & Listed) | undefi
   });
   const mutation = useMutation({
     mutationKey: key,
-    scope: { id: "mailbox-read/" + id },
+    scope: readScope,
     mutationFn: (read: boolean) =>
       api(MAIL + "/" + encodeURIComponent(id) + "/read", mailboxReadResponseSchema, {
         method: "PUT",

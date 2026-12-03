@@ -120,8 +120,7 @@ export default function Mailbox() {
   const readingAll = useReadingAll();
   const covered = rows.filter((m) => m.unread && readingAll(m)).length;
   const badge = pages?.[0]?.badge;
-  // A batch lists only what one push announced, so marking everything read stays on the inbox.
-  const offersReadAll = !batchId && rows.some((m) => m.unread && !readingAll(m));
+  const offered = pages?.[0]?.readAll;
   const { hasNextPage, isFetchingNextPage, fetchNextPage } = messages;
   useEffect(() => {
     if (
@@ -203,16 +202,11 @@ export default function Mailbox() {
           {badge !== undefined && (
             <span className="text-xs text-gray-600">{Math.max(0, badge - covered)} unread</span>
           )}
-          {offersReadAll && (
+          {offered && !readAll.mutation.isPending && (
             <IconButton
               icon="check"
               label="Mark all as read"
-              onClick={() =>
-                readAll.mutation.mutate({
-                  before: Math.max(...rows.map((m) => m.receivedAt)),
-                  ...(filter.get("source") ? { source: filter.get("source")! } : {}),
-                })
-              }
+              onClick={() => readAll.mutation.mutate(offered)}
             />
           )}
         </div>
