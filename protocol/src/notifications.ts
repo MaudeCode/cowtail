@@ -19,12 +19,24 @@ export const muteOptionSchema = z
   .object({ duration: muteDurationSchema, until: timestampSchema.optional() })
   .meta({ id: "MuteOption" });
 
+export const serviceModeSchema = z.enum(["all", "urgent_only", "muted"]);
+
+// The window the Services list counts notifications over.
+export const SERVICE_COUNT_WINDOW_DAYS = 7;
+
 export const serviceNotificationPreferenceSchema = sourceInfoSchema
   .extend({
     revision: z.number().int().nonnegative().optional(),
     notificationsEnabled: z.boolean(),
     allowUrgentWhileMuted: z.boolean(),
-    mode: z.enum(["all", "urgent_only", "muted"]),
+    // Stop at the first push of an urgent item instead of re-sending it.
+    alertOnce: z.boolean(),
+    // Whether the Alert once switch applies: the service re-sent in the window, or it is on.
+    alertOnceOffered: z.boolean(),
+    mode: serviceModeSchema,
+    // Visible pushes that reached a device in the window, and how many of them were re-sends.
+    notificationCount: z.number().int().nonnegative(),
+    resendCount: z.number().int().nonnegative(),
     // When the current mute ends. Absent while notifications are on or the mute has no end;
     // a mute past its end reads as notifications on.
     mutedUntil: timestampSchema.optional(),
@@ -32,6 +44,14 @@ export const serviceNotificationPreferenceSchema = sourceInfoSchema
     muteOptions: z.array(muteOptionSchema),
   })
   .meta({ id: "ServiceNotificationPreference" });
+export const serviceSortSchema = z.enum(["name", "notifications"]);
+export const servicePreferencesQuerySchema = z.object({
+  cursor: nonEmptyStringSchema.optional(),
+  q: z.string().optional(),
+  mode: serviceModeSchema.optional(),
+  // `notifications` lists the most notifying first, in one page.
+  sort: serviceSortSchema.optional(),
+});
 export const servicePreferencesPageSchema = z.object({
   ok: z.literal(true),
   services: z.array(serviceNotificationPreferenceSchema),
@@ -45,7 +65,7 @@ export const servicePreferenceResponseSchema = z.object({
 // lasts until it is turned off. An Undo sends back the end it replaced as `mutedUntil`.
 export const servicePreferenceUpdateSchema = z
   .strictObject({
-    field: z.enum(["notificationsEnabled", "allowUrgentWhileMuted"]),
+    field: z.enum(["notificationsEnabled", "allowUrgentWhileMuted", "alertOnce"]),
     enabled: z.boolean(),
     expectedRevision: z.number().int().nonnegative().optional(),
     duration: muteDurationSchema.optional(),
@@ -166,6 +186,7 @@ export const roundupTestResultSchema = z.object({
 export type ServiceNotificationPreference = z.infer<typeof serviceNotificationPreferenceSchema>;
 export type MuteDuration = z.infer<typeof muteDurationSchema>;
 export type MuteOption = z.infer<typeof muteOptionSchema>;
+export type ServiceSort = z.infer<typeof serviceSortSchema>;
 export type ServicePreferenceUpdate = z.infer<typeof servicePreferenceUpdateSchema>;
 export type QuietHours = z.infer<typeof quietHoursSchema>;
 export type UrgencyOverrides = z.infer<typeof urgencyOverridesSchema>;

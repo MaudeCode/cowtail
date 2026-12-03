@@ -81,6 +81,9 @@ extension CowtailPreviewFixtures {
     /// One grouped push and the messages it announced.
     static let batches = ["batch-morning": ["message-deploy", "message-doorbell"]]
 
+    /// Notifications and re-sends each service sent over the counting window.
+    private static let senderCounts = ["alertmanager": (14, 6), "doorbell": (9, 0), "deployer": (5, 0), "backups": (2, 0)]
+
     /// The mute menu's choices as the server computes them: an hour from now, tomorrow at 08:00, or
     /// with no end.
     static var muteOptions: [MuteOption] {
@@ -100,12 +103,16 @@ extension CowtailPreviewFixtures {
     /// Backups is muted until tomorrow morning; every other service notifies.
     static let senderPreferences = [alertmanager, backups, doorbell, hermesSender, deployer].map { sender in
         let options = muteOptions
+        let (notifications, resends) = senderCounts[sender.slug] ?? (0, 0)
         return SenderPreference(
             sender: sender,
             revision: 1,
             notificationsEnabled: sender.slug != "backups",
             allowUrgentWhileMuted: true,
             mode: sender.slug == "backups" ? .urgentOnly : .all,
+            alertOnceOffered: resends > 0,
+            notificationCount: notifications,
+            resendCount: resends,
             mutedUntil: sender.slug == "backups" ? options[1].until : nil,
             muteOptions: options
         )

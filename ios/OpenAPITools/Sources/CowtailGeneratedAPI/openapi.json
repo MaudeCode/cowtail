@@ -844,6 +844,12 @@
           "allowUrgentWhileMuted": {
             "type": "boolean"
           },
+          "alertOnce": {
+            "type": "boolean"
+          },
+          "alertOnceOffered": {
+            "type": "boolean"
+          },
           "mode": {
             "type": "string",
             "enum": [
@@ -851,6 +857,14 @@
               "urgent_only",
               "muted"
             ]
+          },
+          "notificationCount": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "resendCount": {
+            "type": "integer",
+            "minimum": 0
           },
           "mutedUntil": {
             "type": "integer",
@@ -868,7 +882,11 @@
           "displayName",
           "notificationsEnabled",
           "allowUrgentWhileMuted",
+          "alertOnce",
+          "alertOnceOffered",
           "mode",
+          "notificationCount",
+          "resendCount",
           "muteOptions"
         ]
       },
@@ -920,7 +938,8 @@
             "type": "string",
             "enum": [
               "notificationsEnabled",
-              "allowUrgentWhileMuted"
+              "allowUrgentWhileMuted",
+              "alertOnce"
             ]
           },
           "enabled": {
@@ -4537,6 +4556,18 @@
             },
             "required": false,
             "name": "mode",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "name",
+                "notifications"
+              ]
+            },
+            "required": false,
+            "name": "sort",
             "in": "query"
           }
         ],

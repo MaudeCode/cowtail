@@ -108,6 +108,13 @@ struct SenderPreference: Identifiable, Hashable, Sendable {
     enum Field: String, Sendable {
         case notificationsEnabled
         case allowUrgentWhileMuted
+        case alertOnce
+    }
+
+    /// The order the server lists services in.
+    enum Sort: String, Sendable, CaseIterable {
+        case name
+        case notifications
     }
 
     let sender: MessageSender
@@ -116,6 +123,13 @@ struct SenderPreference: Identifiable, Hashable, Sendable {
     var notificationsEnabled: Bool
     var allowUrgentWhileMuted: Bool
     var mode: Mode
+    /// Stops at the first push of an urgent item instead of re-sending it.
+    var alertOnce = false
+    /// Whether the server offers Alert once: the service re-sent lately, or it is already on.
+    var alertOnceOffered = false
+    /// Pushes that reached a device over the server's counting window, and the re-sends among them.
+    var notificationCount = 0
+    var resendCount = 0
     /// When the current mute ends. Nil while notifications are on or the mute has no end.
     var mutedUntil: Date?
     /// The mute menu's choices, in the server's order.
@@ -136,6 +150,7 @@ struct SenderPreference: Identifiable, Hashable, Sendable {
             case .after(let duration): muteOptions.first { $0.duration == duration }?.until
             }
         case .allowUrgentWhileMuted: shown.allowUrgentWhileMuted = enabled
+        case .alertOnce: shown.alertOnce = enabled
         }
         shown.mode = shown.notificationsEnabled ? .all : shown.allowUrgentWhileMuted ? .urgentOnly : .muted
         return shown

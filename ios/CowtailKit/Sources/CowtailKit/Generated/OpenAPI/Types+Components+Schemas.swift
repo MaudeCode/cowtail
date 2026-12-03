@@ -1142,6 +1142,10 @@ extension Components {
             internal var notificationsEnabled: Swift.Bool
             /// - Remark: Generated from `#/components/schemas/ServiceNotificationPreference/allowUrgentWhileMuted`.
             internal var allowUrgentWhileMuted: Swift.Bool
+            /// - Remark: Generated from `#/components/schemas/ServiceNotificationPreference/alertOnce`.
+            internal var alertOnce: Swift.Bool
+            /// - Remark: Generated from `#/components/schemas/ServiceNotificationPreference/alertOnceOffered`.
+            internal var alertOnceOffered: Swift.Bool
             /// - Remark: Generated from `#/components/schemas/ServiceNotificationPreference/mode`.
             internal enum ModePayload: String, Codable, Hashable, Sendable, CaseIterable {
                 case all = "all"
@@ -1150,6 +1154,10 @@ extension Components {
             }
             /// - Remark: Generated from `#/components/schemas/ServiceNotificationPreference/mode`.
             internal var mode: Components.Schemas.ServiceNotificationPreference.ModePayload
+            /// - Remark: Generated from `#/components/schemas/ServiceNotificationPreference/notificationCount`.
+            internal var notificationCount: Swift.Int
+            /// - Remark: Generated from `#/components/schemas/ServiceNotificationPreference/resendCount`.
+            internal var resendCount: Swift.Int
             /// - Remark: Generated from `#/components/schemas/ServiceNotificationPreference/mutedUntil`.
             internal var mutedUntil: Swift.Int?
             /// - Remark: Generated from `#/components/schemas/ServiceNotificationPreference/muteOptions`.
@@ -1163,7 +1171,11 @@ extension Components {
             ///   - revision:
             ///   - notificationsEnabled:
             ///   - allowUrgentWhileMuted:
+            ///   - alertOnce:
+            ///   - alertOnceOffered:
             ///   - mode:
+            ///   - notificationCount:
+            ///   - resendCount:
             ///   - mutedUntil:
             ///   - muteOptions:
             internal init(
@@ -1173,7 +1185,11 @@ extension Components {
                 revision: Swift.Int? = nil,
                 notificationsEnabled: Swift.Bool,
                 allowUrgentWhileMuted: Swift.Bool,
+                alertOnce: Swift.Bool,
+                alertOnceOffered: Swift.Bool,
                 mode: Components.Schemas.ServiceNotificationPreference.ModePayload,
+                notificationCount: Swift.Int,
+                resendCount: Swift.Int,
                 mutedUntil: Swift.Int? = nil,
                 muteOptions: [Components.Schemas.MuteOption]
             ) {
@@ -1183,7 +1199,11 @@ extension Components {
                 self.revision = revision
                 self.notificationsEnabled = notificationsEnabled
                 self.allowUrgentWhileMuted = allowUrgentWhileMuted
+                self.alertOnce = alertOnce
+                self.alertOnceOffered = alertOnceOffered
                 self.mode = mode
+                self.notificationCount = notificationCount
+                self.resendCount = resendCount
                 self.mutedUntil = mutedUntil
                 self.muteOptions = muteOptions
             }
@@ -1194,7 +1214,11 @@ extension Components {
                 case revision
                 case notificationsEnabled
                 case allowUrgentWhileMuted
+                case alertOnce
+                case alertOnceOffered
                 case mode
+                case notificationCount
+                case resendCount
                 case mutedUntil
                 case muteOptions
             }
@@ -1257,6 +1281,7 @@ extension Components {
             internal enum FieldPayload: String, Codable, Hashable, Sendable, CaseIterable {
                 case notificationsEnabled = "notificationsEnabled"
                 case allowUrgentWhileMuted = "allowUrgentWhileMuted"
+                case alertOnce = "alertOnce"
             }
             /// - Remark: Generated from `#/components/schemas/ServicePreferenceUpdate/field`.
             internal var field: Components.Schemas.ServicePreferenceUpdate.FieldPayload

@@ -45,6 +45,7 @@ final class MailboxAPITests: XCTestCase {
         {"ok": true, "service": {
           "slug": "backups", "displayName": "Backups", "revision": 5,
           "notificationsEnabled": true, "allowUrgentWhileMuted": true, "mode": "all",
+          "alertOnce": false, "alertOnceOffered": false, "notificationCount": 0, "resendCount": 0,
           "muteOptions": []
         }}
         """)])
@@ -77,6 +78,7 @@ final class MailboxAPITests: XCTestCase {
         {"ok": true, "service": {
           "slug": "backups", "displayName": "Backups", "revision": 6,
           "notificationsEnabled": false, "allowUrgentWhileMuted": true, "mode": "urgent_only",
+          "alertOnce": false, "alertOnceOffered": false, "notificationCount": 0, "resendCount": 0,
           "mutedUntil": 1795561200000,
           "muteOptions": [{"duration": "morning", "until": 1795561200000}, {"duration": "indefinite"}]
         }}
@@ -106,6 +108,7 @@ final class MailboxAPITests: XCTestCase {
         {"ok": true, "service": {
           "slug": "backups", "displayName": "Backups", "revision": 7,
           "notificationsEnabled": false, "allowUrgentWhileMuted": true, "mode": "urgent_only",
+          "alertOnce": false, "alertOnceOffered": false, "notificationCount": 0, "resendCount": 0,
           "mutedUntil": 1795561200000, "muteOptions": []
         }}
         """)])
@@ -139,6 +142,64 @@ final class MailboxAPITests: XCTestCase {
         let detail = try await CowtailAPI(transport: transport).fetchMessage(id: "m1", sessionToken: "session")
 
         XCTAssertEqual(detail?.delivery, MailboxDelivery(outcome: .suppressed, reason: .sourceMuted))
+    }
+
+    func testTheServiceListAsksTheServerToSortAndKeepsItsCounts() async throws {
+        let transport = RecordingTransport(routes: ["GET /api/me/notification-preferences/services": .init(json: """
+        {"ok": true, "services": [{
+          "slug": "alertmanager", "displayName": "Alertmanager", "revision": 2,
+          "notificationsEnabled": true, "allowUrgentWhileMuted": true, "mode": "all",
+          "alertOnce": true, "alertOnceOffered": true, "notificationCount": 14, "resendCount": 6,
+          "muteOptions": []
+        }]}
+        """)])
+
+        let services = try await CowtailAPI(transport: transport).fetchSenderPreferences(
+            sort: .notifications,
+            sessionToken: "session"
+        )
+
+        XCTAssertEqual(transport.requests("GET /api/me/notification-preferences/services").map(\.request.path), [
+            "/api/me/notification-preferences/services?sort=notifications",
+        ])
+        XCTAssertEqual(services, [SenderPreference(
+            sender: MessageSender(slug: "alertmanager", name: "Alertmanager"),
+            revision: 2,
+            notificationsEnabled: true,
+            allowUrgentWhileMuted: true,
+            mode: .all,
+            alertOnce: true,
+            alertOnceOffered: true,
+            notificationCount: 14,
+            resendCount: 6
+        )])
+    }
+
+    func testAlertOnceIsSentAsItsOwnSwitch() async throws {
+        let transport = RecordingTransport(routes: ["PUT /api/me/notification-preferences/services/alertmanager": .init(json: """
+        {"ok": true, "service": {
+          "slug": "alertmanager", "displayName": "Alertmanager", "revision": 3,
+          "notificationsEnabled": true, "allowUrgentWhileMuted": true, "mode": "all",
+          "alertOnce": true, "alertOnceOffered": true, "notificationCount": 14, "resendCount": 6,
+          "muteOptions": []
+        }}
+        """)])
+
+        let saved = try await CowtailAPI(transport: transport).setSenderPreference(
+            slug: "alertmanager",
+            field: .alertOnce,
+            enabled: true,
+            end: nil,
+            expectedRevision: nil,
+            sessionToken: "session"
+        )
+
+        let sent = try XCTUnwrap(transport.requests("PUT /api/me/notification-preferences/services/alertmanager").first)
+        XCTAssertEqual(
+            try JSONSerialization.jsonObject(with: sent.body) as? [String: AnyHashable],
+            ["field": "alertOnce", "enabled": true]
+        )
+        XCTAssertTrue(saved.alertOnce)
     }
 
     /// A refusal rolls the switch back; anything else makes the store ask the server what it saved.

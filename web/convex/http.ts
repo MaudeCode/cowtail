@@ -74,6 +74,7 @@ import {
   itemStatsResponseSchema,
   notificationPreferencesResponseSchema,
   servicePreferencesPageSchema,
+  servicePreferencesQuerySchema,
   servicePreferenceResponseSchema,
   servicePreferenceUpdateSchema,
   notificationPreferencesUpdateRequestSchema,
@@ -2941,13 +2942,13 @@ app.put("/api/me/notification-preferences", async (c) => {
 app.get("/api/me/notification-preferences/services", async (c) => {
   const auth = await requireAppSession(c);
   if ("error" in auth) return auth.error;
-  const cursor = c.req.query("cursor");
+  const query = servicePreferencesQuerySchema.safeParse(c.req.query());
+  if (!query.success) return jsonError(formatIssues(query.error.issues));
+  const { cursor } = query.data;
   try {
     const page = await c.env.runQuery(internal.notificationPreferences.listServices, {
       userId: auth.userId,
-      cursor,
-      q: c.req.query("q"),
-      mode: c.req.query("mode"),
+      ...query.data,
     });
     return c.json(servicePreferencesPageSchema.parse({ ok: true, ...page }));
   } catch (error) {

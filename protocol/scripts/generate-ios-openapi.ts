@@ -55,6 +55,7 @@ import {
   mailboxBatchResponseSchema,
   servicePreferenceResponseSchema,
   servicePreferencesPageSchema,
+  servicePreferencesQuerySchema,
   servicePreferenceUpdateSchema,
   itemListQuerySchema,
   itemListResponseSchema,
@@ -389,11 +390,7 @@ registry.registerPath({
   summary: "List registered senders and their notification modes",
   security: [{ appSession: [] }],
   request: {
-    query: z.object({
-      cursor: nonEmptyStringSchema.optional(),
-      q: z.string().optional(),
-      mode: z.enum(["all", "urgent_only", "muted"]).optional(),
-    }),
+    query: servicePreferencesQuerySchema,
   },
   responses: {
     200: jsonResponse(
