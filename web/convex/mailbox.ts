@@ -344,15 +344,15 @@ export const setRead = internalMutation({
     if (!m) return null;
     const account = await accountFor(ctx, userId);
     if (!account?.active) await importPage(ctx, userId);
-    let badge;
-    if ((m.read ?? true) !== read) {
-      await ctx.db.patch(m._id, {
-        read,
-        readChangedAt: Date.now(),
-        receivedAt: m.receivedAt ?? Math.floor(m._creationTime),
-      });
-      badge = await changeUnread(ctx, userId, read ? -1 : 1);
-    } else badge = (await accountFor(ctx, userId))?.unread ?? 0;
+    // Even a write that changes nothing is the owner's latest choice, which Mark all as read keeps.
+    const changed = (m.read ?? true) !== read;
+    await ctx.db.patch(m._id, {
+      readChangedAt: Date.now(),
+      ...(changed ? { read, receivedAt: m.receivedAt ?? Math.floor(m._creationTime) } : {}),
+    });
+    const badge = changed
+      ? await changeUnread(ctx, userId, read ? -1 : 1)
+      : ((await accountFor(ctx, userId))?.unread ?? 0);
     return { message: await detail(ctx, { ...m, read }), badge };
   },
 });
@@ -372,8 +372,8 @@ const continueReadAll = makeFunctionReference<"mutation", ObjectType<typeof read
 
 // Marks read the user's unread messages received at or before `before`, from `source` alone when
 // given. Each transaction takes one page and schedules the next from where it stopped, so a
-// message marked unread behind it is not taken again, and a message whose flag the owner changed
-// after the request began keeps that change.
+// message marked unread behind it is not taken again, and a message whose flag the owner set
+// since the request began keeps that choice.
 export const readAll = internalMutation({
   returns: v.object({ badge: v.number(), changed: v.number() }),
   args: readAllArgs,
@@ -384,7 +384,7 @@ export const readAll = internalMutation({
       numItems: readAllPage,
       cursor: cursor ?? null,
     });
-    const marked = page.page.filter((m) => (m.readChangedAt ?? 0) <= startedAt);
+    const marked = page.page.filter((m) => (m.readChangedAt ?? 0) < startedAt);
     for (const m of marked) await ctx.db.patch(m._id, { read: true });
     if (!page.isDone)
       await ctx.scheduler.runAfter(0, continueReadAll, {

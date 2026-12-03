@@ -178,10 +178,11 @@ describe("item delivery", () => {
       title: "Unread",
       body: "Text",
     });
-    const [oldest, later, others] = await t.run(async (ctx) => {
+    const [oldest, newest, later, others] = await t.run(async (ctx) => {
       const oldest = await ctx.db.insert("mailboxMessages", unread(OWNER, "cron", before - 200));
-      for (let i = 0; i < 200; i++)
+      for (let i = 1; i < 200; i++)
         await ctx.db.insert("mailboxMessages", unread(OWNER, "cron", before - i));
+      const newest = await ctx.db.insert("mailboxMessages", unread(OWNER, "cron", before));
       await ctx.db.insert("mailboxMessages", unread(OWNER, "hermes", before));
       const later = await ctx.db.insert("mailboxMessages", unread(OWNER, "cron", before + 1));
       const others = await ctx.db.insert("mailboxMessages", unread("someone-else", "cron", 1));
@@ -195,7 +196,7 @@ describe("item delivery", () => {
           active: true,
           historyComplete: true,
         });
-      return [oldest, later, others];
+      return [oldest, newest, later, others];
     });
     const send = async (method: string, path: string, body?: Record<string, unknown>) => {
       const res = await request(t, path, { method, bearer, body });
@@ -215,12 +216,14 @@ describe("item delivery", () => {
     });
     expect(await send("GET", "/api/me/messages?source=hermes")).not.toHaveProperty("readAll");
     expect(await readAll({ before })).toEqual({ ok: true, badge: 2, changed: 200 });
-    // Marked unread again while the rest is still to come: the next batch leaves it alone.
+    // Marked unread while the rest is still to come, one already read and one the next batch
+    // would take: the next batch leaves both alone.
     await send("PUT", `/api/me/messages/${oldest}/read`, { read: false });
+    await send("PUT", `/api/me/messages/${newest}/read`, { read: false });
     await advance(t, 1, { only: [] });
     expect(await send("GET", "/api/me/messages?unread=true")).toMatchObject({
-      badge: 2,
-      messages: [{ id: later }, { id: oldest }],
+      badge: 3,
+      messages: [{ id: later }, { id: newest }, { id: oldest }],
       readAll: { before: before + 1 },
     });
     expect(await t.run(async (ctx) => (await ctx.db.get(others))?.read)).toBe(false);

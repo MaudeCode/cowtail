@@ -42,6 +42,8 @@ final class MailboxStore {
     private(set) var readAll: MailboxReadAll?
     /// Why the last Mark all as read was turned down or is still unconfirmed.
     private(set) var readAllError: String?
+    /// The Mark all as read on its way. A write to a message it reaches waits for it.
+    private var readAllOnItsWay: MailboxReadAll?
     /// The unread flag the owner last chose for each message with a write on its way. Every read
     /// from the server shows it still applied, so a poll cannot undo a change before the server
     /// answers it.
@@ -133,6 +135,8 @@ final class MailboxStore {
     private static let largestPage = 100
     /// ponytail: at most 10 requests per load; Load older continues past that.
     private static let mostRequests = 10
+    /// The line Mark all as read holds while it is on its way.
+    private static let readAllLine = "read:all"
 
     init(
         api: any MailboxAPIClient = CowtailAPI(),
@@ -167,6 +171,7 @@ final class MailboxStore {
         readErrors = [:]
         readAll = nil
         readAllError = nil
+        readAllOnItsWay = nil
         pendingUnread = [:]
         confirmedUnread = [:]
         readsOnTheirWay = [:]
@@ -399,7 +404,8 @@ final class MailboxStore {
     func setRead(_ read: Bool, messageID id: String) async {
         showWrite(read, messageID: id)
         let session = session
-        await inLine(["read:\(id)"]) {
+        let waitsForReadAll = message(id).map { readAllOnItsWay?.covers($0) == true } ?? false
+        await inLine(["read:\(id)"] + (waitsForReadAll ? [Self.readAllLine] : [])) {
             await self.sendRead(read, messageID: id, session: session)
             await self.reconcileTotal(session: session)
         }
@@ -507,12 +513,18 @@ final class MailboxStore {
         let ids = messages.filter { $0.unread && request.covers($0) }.map(\.id)
         readAll = nil
         readAllError = nil
+        readAllOnItsWay = request
         for id in ids {
             showWrite(true, messageID: id)
         }
         let session = session
-        await inLine(ids.map { "read:\($0)" }) {
+        // Every listed message it reaches, read or not: a later write to one goes after it.
+        let reached = messages.filter(request.covers).map { "read:\($0.id)" }
+        await inLine(reached + [Self.readAllLine]) {
             await self.sendReadAll(request, ids: ids, session: session)
+            if session == self.session, self.readAllOnItsWay == request {
+                self.readAllOnItsWay = nil
+            }
             await self.reconcileTotal(session: session)
         }
     }
