@@ -1,5 +1,6 @@
 import { internalMutation, internalQuery } from "./_generated/server";
 import { v } from "convex/values";
+import { patchInvestigationJob } from "./items";
 
 const deliveryTargetValidator = v.literal("hermes:cowtail-alert-job");
 const deliveryStatusValidator = v.union(
@@ -185,7 +186,7 @@ export const recoverUnclaimed = internalMutation({
         const error = exhausted
           ? "Hermes acknowledged delivery but no worker claimed the job; recovery limit reached"
           : "Hermes acknowledged delivery but no worker claimed the job; scheduling a fresh delivery";
-        await ctx.db.patch(job._id, {
+        await patchInvestigationJob(ctx, job._id, {
           ...(exhausted
             ? {
                 status: "deadletter" as const,

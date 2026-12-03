@@ -1810,6 +1810,14 @@
           },
           "workload": {
             "$ref": "#/components/schemas/Workload"
+          },
+          "itemStatus": {
+            "type": "string",
+            "enum": [
+              "needs_you",
+              "in_progress",
+              "handled"
+            ]
           }
         },
         "required": [
@@ -1913,6 +1921,14 @@
           },
           "workload": {
             "$ref": "#/components/schemas/Workload"
+          },
+          "itemStatus": {
+            "type": "string",
+            "enum": [
+              "needs_you",
+              "in_progress",
+              "handled"
+            ]
           },
           "body": {
             "type": "string"

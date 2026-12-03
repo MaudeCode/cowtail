@@ -9,6 +9,7 @@ import type {
   ItemRecord,
   ItemStanding,
   ItemState,
+  ItemStatus,
   ItemUrgency,
   MailboxDelivery,
   MaintenanceWindowRecord,
@@ -16,6 +17,7 @@ import type {
   RunbookRunStatus,
   SnoozePreset,
 } from "@maudecode/cowtail-protocol";
+import type { IconName } from "../components/ui/Icon";
 
 // The one table of item wording and tones on the web. The server decides every value; these
 // only name and colour them.
@@ -37,6 +39,13 @@ export const toneFill: Record<Tone, string> = {
   ok: "bg-ok",
   info: "bg-info",
   muted: "bg-gray-400",
+};
+
+// The one symbol a message shows for its item's status, named for screen readers.
+export const itemStatusMark: Record<ItemStatus, { icon: IconName; label: string; tone: Tone }> = {
+  needs_you: { icon: "alert", label: "Needs you", tone: "today" },
+  in_progress: { icon: "clock", label: "In progress", tone: "muted" },
+  handled: { icon: "check", label: "Handled", tone: "ok" },
 };
 
 export const urgencyTone: Record<ItemUrgency, Tone> = {

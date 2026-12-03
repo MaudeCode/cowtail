@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { itemLinkSchema } from "./items.ts";
+import { itemLinkSchema, itemStatusSchema } from "./items.ts";
 import { workloadSchema } from "./notifications.ts";
 import { sourceSlugSchema, sourceInfoSchema } from "./sources.ts";
 import { jsonObjectSchema, nonEmptyStringSchema, timestampSchema } from "./shared.ts";
@@ -59,6 +59,8 @@ export const mailboxRowSchema = z
     // The workload the message is about, when its producer named one; a client offers to
     // mute that workload alone.
     workload: workloadSchema.optional(),
+    // Present exactly when the message has an item.
+    itemStatus: itemStatusSchema.optional(),
   })
   .meta({ id: "MailboxRow" });
 // What became of a message's notification, as the server recorded it. A suppressed one says

@@ -98,7 +98,10 @@ describe("durable investigation job transitions", () => {
     };
     const ctx = {
       db: {
+        get: async () => job,
         patch: async (_id: string, patch: Record<string, unknown>) => Object.assign(job, patch),
+        // The job's alert has no item to follow.
+        query: () => ({ withIndex: () => ({ first: async () => null }) }),
       },
     };
 

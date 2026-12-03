@@ -384,6 +384,43 @@ describe("Mark all as read", () => {
   });
 });
 
+test("the mailbox marks each message with its item's status", async () => {
+  const row = (title: string, itemStatus?: string) => ({
+    id: title,
+    source: { slug: "hermes", displayName: "Hermes" },
+    title,
+    hasTitle: true,
+    bodyPreview: "",
+    receivedAt: NOW,
+    unread: false,
+    ...(itemStatus ? { itemId: `item-${title}`, itemStatus } : {}),
+  });
+  stubApi(
+    signedIn({
+      "GET /actions/api/me/messages": {
+        ok: true,
+        badge: 0,
+        historyPending: false,
+        messages: [
+          row("Restart ingress?", "needs_you"),
+          row("Disk filling", "in_progress"),
+          row("Backup finished", "handled"),
+          row("Hold ready"),
+        ],
+      },
+    }),
+  );
+  renderApp("/");
+  const item = async (title: string) =>
+    within((await screen.findByRole("link", { name: title })).closest("li")!);
+  expect((await item("Restart ingress?")).getByRole("img", { name: "Needs you" })).toBeVisible();
+  expect((await item("Disk filling")).getByRole("img", { name: "In progress" })).toBeVisible();
+  expect((await item("Backup finished")).getByRole("img", { name: "Handled" })).toBeVisible();
+  expect(
+    (await item("Hold ready")).queryByRole("img", { name: /Needs you|In progress|Handled/ }),
+  ).toBeNull();
+});
+
 const uncounted = {
   alertOnce: false,
   alertOnceOffered: false,
@@ -773,6 +810,18 @@ describe("the message page", () => {
       "GET /actions/api/me/messages/hold": { ok: true, message },
       "PUT /actions/api/me/messages/hold/read": { ok: true, message, badge: 0 },
     });
+
+  test("marks the status of its item", async () => {
+    stubApi({
+      ...routes(),
+      "GET /actions/api/me/messages/hold": {
+        ok: true,
+        message: { ...message, itemId: "item-1", itemStatus: "needs_you" },
+      },
+    });
+    renderApp("/messages/hold");
+    expect(await screen.findByRole("img", { name: "Needs you" })).toBeVisible();
+  });
 
   test("says how the message was delivered", async () => {
     stubApi(routes());

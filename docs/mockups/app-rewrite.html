@@ -29,6 +29,7 @@ figcaption{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:13px
   background:var(--bg);color:var(--tx);font:12px/1.4 system-ui,-apple-system,sans-serif;text-align:left}
 .m *{box-sizing:border-box}
 .m svg:not(.ch){width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+svg.stm:not(.ch){width:12px;height:12px;margin-right:4px;vertical-align:-1px}
 .mono,.lab,.chip,.m th{font-family:ui-monospace,"SF Mono",monospace}
 .lab{font-size:9.5px;letter-spacing:.13em;text-transform:uppercase;color:var(--mut);display:flex;gap:8px;align-items:center;padding:14px 0 5px;border-bottom:1px solid var(--ln2)}
 .lab>:last-child:not(:first-child){margin-left:auto}
@@ -358,6 +359,7 @@ figcaption{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:13px
 <symbol id="more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></symbol>
 <symbol id="mute" viewBox="0 0 24 24"><path d="M11 5 6 9H2v6h4l5 4z"/><path d="m22 9-6 6M16 9l6 6"/></symbol>
 <symbol id="up" viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></symbol>
+<symbol id="need" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5M12 16.5h.01"/></symbol>
 <symbol id="okc" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></symbol>
 <symbol id="updown" viewBox="0 0 24 24"><path d="m7 9 5-5 5 5M7 15l5 5 5-5"/></symbol>
 <symbol id="apple" viewBox="0 0 24 24"><path style="fill:currentColor;stroke:none" d="M12 7c-1.5-1-4.5-1.2-6 1.2-1.6 2.6-.8 7 1.4 9.6 1.1 1.3 2.2 1.6 3.2 1 .9-.5 1.9-.5 2.8 0 1 .6 2.1.3 3.2-1 1-1.2 1.7-2.6 2-3.8-2.6-1.2-2.8-5-.5-6.3C16.5 5.9 13.6 6 12 7zM12 6.5c0-2 1.2-3.3 3-3.5 0 1.9-1.3 3.3-3 3.5z"/></symbol>
@@ -371,28 +373,28 @@ figcaption{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:13px
 <p class="legend">Native iOS layout, following Apple's Human Interface Guidelines: see <a href="#rules-ios">iOS rules</a>. Light and dark follow the system appearance.</p>
 <div class="grid">
 
-<figure id="ios-inbox"><figcaption>Inbox <span class="k">COW-87</span><span class="k">COW-95</span><span class="k">COW-94</span></figcaption>
+<figure id="ios-inbox"><figcaption>Inbox <span class="k">COW-87</span><span class="k">COW-95</span><span class="k">COW-94</span><span class="k">COW-96</span></figcaption>
 <div class="m phone ios" data-tab="Inbox">
  <div class="nb"><span class="sp"></span><span class="tg"><button class="tb" title="Mark all as read"><svg><use href="#mail"/></svg></button><button class="tb" title="Filter"><svg><use href="#filter"/></svg></button></span></div>
  <div class="lt">Inbox</div>
  <div class="sub">3 unread</div>
  <div class="lst">
   <div class="grp">
-   <div class="cell tp ic"><span class="src un"><svg><use href="#spark"/></svg></span><div class="g"><div class="s" style="display:flex;justify-content:space-between"><b style="color:var(--tx)">Hermes</b><span class="tm">22:53</span></div><div class="t"><b>Restart ingress in edge?</b></div><div class="s">Hermes wants to restart the ingress deployment in edge.</div></div></div>
+   <div class="cell tp ic"><span class="src un"><svg><use href="#spark"/></svg></span><div class="g"><div class="s" style="display:flex;justify-content:space-between"><b style="color:var(--tx)">Hermes</b><span class="tm"><svg class="stm c-today"><title>Needs you</title><use href="#need"/></svg>22:53</span></div><div class="t"><b>Restart ingress in edge?</b></div><div class="s">Hermes wants to restart the ingress deployment in edge.</div></div></div>
    <div class="cell tp ic"><span class="src un"><svg><use href="#box"/></svg></span><div class="g"><div class="s" style="display:flex;justify-content:space-between"><b style="color:var(--tx)">Mac deployer</b><span class="tm">22:42</span></div><div class="t"><b>cowtail v0.23.1 installed</b></div><div class="s">Installed the CLI and verified cowtail --version.</div></div></div>
    <div class="cell tp ic"><span class="src un"><svg><use href="#box"/></svg></span><div class="g"><div class="s" style="display:flex;justify-content:space-between"><b style="color:var(--tx)">Doorbell</b><span class="tm">22:07</span></div><div class="t"><b>Someone is at the front door.</b></div></div></div>
-   <div class="cell tp ic"><span class="src"><svg><use href="#bell"/></svg></span><div class="g"><div class="s" style="display:flex;justify-content:space-between"><span>Alertmanager</span><span class="tm">21:19</span></div><div class="t">KubePodCrashLooping</div><div class="s">The pod restarted 6 times in 10 minutes.</div></div></div>
-   <div class="cell tp ic"><span class="src"><svg><use href="#box"/></svg></span><div class="g"><div class="s" style="display:flex;justify-content:space-between"><span>Backups</span><span class="tm">13:54</span></div><div class="t">Nightly backup finished</div><div class="s">42 GiB in 18 minutes. No errors.</div></div></div>
+   <div class="cell tp ic"><span class="src"><svg><use href="#bell"/></svg></span><div class="g"><div class="s" style="display:flex;justify-content:space-between"><span>Alertmanager</span><span class="tm"><svg class="stm" style="color:var(--mut)"><title>In progress</title><use href="#clock"/></svg>21:19</span></div><div class="t">KubePodCrashLooping</div><div class="s">The pod restarted 6 times in 10 minutes.</div></div></div>
+   <div class="cell tp ic"><span class="src"><svg><use href="#box"/></svg></span><div class="g"><div class="s" style="display:flex;justify-content:space-between"><span>Backups</span><span class="tm"><svg class="stm c-ok"><title>Handled</title><use href="#okc"/></svg>13:54</span></div><div class="t">Nightly backup finished</div><div class="s">42 GiB in 18 minutes. No errors.</div></div></div>
   </div>
  </div>
 </div>
-<p class="fn">Every message from every service, newest first, as plain rows on the canvas. The sender's icon leads each row and carries a red dot while the message is unread; an unread title is heavier. The unread count sits under the title. A message with no title leads with its body. The filter sheet holds the sender and Unread only; search is in the navigation bar; active filters show as removable chips above the list.</p></figure>
+<p class="fn">Every message from every service, newest first, as plain rows on the canvas. The sender's icon leads each row and carries a red dot while the message is unread; an unread title is heavier. The unread count sits under the title. A message with no title leads with its body. The filter sheet holds the sender and Unread only; search is in the navigation bar; active filters show as removable chips above the list. A message with an item shows one symbol before its time for where that item stands, with no line of its own: needs you, in progress, or handled. VoiceOver reads its name. A message whose item becomes handled is read for you; mark it unread and it stays unread.</p></figure>
 
-<figure id="ios-message"><figcaption>Message, after a quick mute <span class="k">COW-87</span><span class="k">COW-95</span><span class="k">COW-88</span></figcaption>
+<figure id="ios-message"><figcaption>Message, after a quick mute <span class="k">COW-87</span><span class="k">COW-95</span><span class="k">COW-88</span><span class="k">COW-96</span></figcaption>
 <div class="m phone ios rd" data-tab="Inbox">
  <div class="nb"><span class="bk"><svg><use href="#back"/></svg>Inbox</span><span class="sp"></span><span class="tg"><button class="tb" title="Mark as unread"><svg><use href="#mail"/></svg></button><button class="tb" title="Unmute Backups"><svg><use href="#bell"/></svg></button></span></div>
  <div class="lst">
-  <div class="hdr"><span class="src"><svg><use href="#box"/></svg></span><div class="g"><div class="t" style="font-weight:600">Backups</div><div class="s">2 Dec 2026, 13:54</div></div><span class="chip">Urgent only</span></div>
+  <div class="hdr"><span class="src"><svg><use href="#box"/></svg></span><div class="g"><div class="t" style="font-weight:600">Backups</div><div class="s">2 Dec 2026, 13:54</div></div><svg class="stm c-ok"><title>Handled</title><use href="#okc"/></svg><span class="chip">Urgent only</span></div>
   <div class="h1">Nightly backup finished</div>
   <div class="s" style="padding-top:6px">Saved quietly · Backups is muted</div>
   <p class="bd">42 GiB in 18 minutes. No errors.</p>
@@ -400,7 +402,7 @@ figcaption{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:13px
  </div>
  <div class="abar und"><span class="g" style="flex:1">Backups muted</span><button class="tb" title="Undo"><svg><use href="#undo"/></svg></button><button class="tb" title="Dismiss"><svg><use href="#x"/></svg></button></div>
 </div>
-<p class="fn">Opening a message marks it read on every device. A listed message opens at once from its row, sender, title and first lines, with no spinner in its place; the rest of its body and its item follow. The page reads top down: sender and time, the title, the body, then its links as chips. Under the title, one quiet line says what became of its notification, in words the app chooses for the server's outcome: Notified, Notification pending, Notification failed, or Saved quietly with the reason (Backups is muted, low urgency, maintenance window). The mute button mutes at once with no end; holding it opens the same duration menu as the message menu. A temporary mute's chip names its end (Until Thu 08:00) instead of its mode. The Undo capsule floats above the tab bar for a few seconds, or until the service changes again. A message that belongs to an item continues straight into that item: its standing, details, timeline and graph, with the item's actions floating at the bottom, as on <a href="#ios-item">Item detail</a>.</p></figure>
+<p class="fn">Opening a message marks it read on every device. A listed message opens at once from its row, sender, title and first lines, with no spinner in its place; the rest of its body and its item follow. The page reads top down: sender and time, the title, the body, then its links as chips. Under the title, one quiet line says what became of its notification, in words the app chooses for the server's outcome: Notified, Notification pending, Notification failed, or Saved quietly with the reason (Backups is muted, low urgency, maintenance window). The mute button mutes at once with no end; holding it opens the same duration menu as the message menu. A temporary mute's chip names its end (Until Thu 08:00) instead of its mode. The Undo capsule floats above the tab bar for a few seconds, or until the service changes again. A message that belongs to an item shows its status symbol in the header, as on its Inbox row, and continues straight into that item: its standing, details, timeline and graph, with the item's actions floating at the bottom, as on <a href="#ios-item">Item detail</a>.</p></figure>
 
 <figure id="ios-message-actions"><figcaption>Swipe and long press on a message <span class="k">COW-87</span><span class="k">COW-88</span><span class="k">COW-90</span></figcaption>
 <div class="m phone ios short" style="min-height:440px">
@@ -930,18 +932,21 @@ COWTAIL_OWNER_OIDC_SUBJECT</pre></div></div>
  </div>
 </div></div></figure>
 
-<figure id="web-home" class="w"><figcaption>All messages <span class="k">COW-94</span></figcaption><div class="dw"><div class="m desk">
+<figure id="web-home" class="w"><figcaption>All messages <span class="k">COW-94</span><span class="k">COW-96</span></figcaption><div class="dw"><div class="m desk">
  <div class="url">cowtail.example/</div><div class="top mailbox-nav" data-on="Inbox" data-h></div><div class="pg" style="max-width:768px;margin:auto">
  <div class="row"><h2 class="g">All messages</h2><button class="ib" title="Activity"><svg><use href="#layers"/></svg></button></div><div class="chips"><button class="ib" title="Filter"><svg><use href="#filter"/></svg></button><span class="g"></span><span class="s">2 unread</span><button class="ib" title="Mark all as read"><svg><use href="#check"/></svg></button></div>
  <div class="row"><span class="src"><svg><use href="#box"/></svg></span><div class="g"><div class="s">Library · 10:12</div><div class="t">Your hold is ready for pickup.</div></div><button class="ib" title="Message actions">⋯</button></div>
  <div class="row"><span class="src"><svg><use href="#bell"/></svg></span><div class="g"><div class="s">Front door · 09:57</div><div class="t">Front door</div><div class="s">Someone rang the front doorbell.</div></div><button class="ib" title="Message actions">⋯</button></div>
+ <div class="row"><span class="src"><svg><use href="#spark"/></svg></span><div class="g"><div class="s">Hermes · 09:31 <svg class="stm c-today"><title>Needs you</title><use href="#need"/></svg></div><div class="t">Restart ingress in edge?</div></div><button class="ib" title="Message actions">⋯</button></div>
+ <div class="row"><span class="src"><svg><use href="#bell"/></svg></span><div class="g"><div class="s">Alertmanager · 09:12 <svg class="stm" style="color:var(--mut)"><title>In progress</title><use href="#clock"/></svg></div><div class="t">KubePodCrashLooping</div></div><button class="ib" title="Message actions">⋯</button></div>
+ <div class="row"><span class="src"><svg><use href="#box"/></svg></span><div class="g"><div class="s">Backups · 08:02 <svg class="stm c-ok"><title>Handled</title><use href="#check"/></svg></div><div class="t">Nightly backup finished</div></div><button class="ib" title="Message actions">⋯</button></div>
  </div></div></div>
-<p class="fn">Mark all as read shows while the server offers it with the list: some unread message from the sender the filter names, or from anyone, is no newer than the newest one listed. It marks read every such message, pages not yet loaded included; search and Unread only do not narrow it. The rows show read at once and come back if the server refuses. A batch's page does not offer it.</p></figure>
-<figure id="web-message" class="w"><figcaption>Message of an item, choosing how long to mute <span class="k">COW-88</span><span class="k">COW-99</span><span class="k">COW-90</span></figcaption><div class="dw"><div class="m desk rd">
+<p class="fn">Mark all as read shows while the server offers it with the list: some unread message from the sender the filter names, or from anyone, is no newer than the newest one listed. It marks read every such message, pages not yet loaded included; search and Unread only do not narrow it. The rows show read at once and come back if the server refuses. A batch's page does not offer it. A message with an item shows one mark beside its time for where the item stands: needs you, in progress, or handled, each with an accessible name. A message whose item becomes handled is read for you.</p></figure>
+<figure id="web-message" class="w"><figcaption>Message of an item, choosing how long to mute <span class="k">COW-88</span><span class="k">COW-99</span><span class="k">COW-90</span><span class="k">COW-96</span></figcaption><div class="dw"><div class="m desk rd">
  <div class="url">cowtail.example/messages/osd</div><div class="top mailbox-nav" data-on="Inbox" data-h></div><div class="pg rdm">
  <div class="chips" style="position:relative"><button class="ib" title="Back to messages"><svg><use href="#reply"/></svg></button><span class="g"></span><button class="ib" title="Mute Alertmanager"><svg><use href="#bell"/></svg></button><button class="ib" title="Mark unread"><svg><use href="#inbox"/></svg></button>
   <div class="pop" style="right:0;top:100%;margin-top:6px"><label>Mute Alertmanager</label><div class="row"><span class="g">For 1 hour</span><span class="s tn">Today 11:12</span></div><div class="row"><span class="g">Until tomorrow morning</span><span class="s tn">Thu 08:00</span></div><div class="row"><span class="g">Until I turn it back on</span></div></div></div>
- <div class="row" style="border:0;margin-top:10px"><span class="src"><svg><use href="#bell"/></svg></span><span class="t">Alertmanager</span><span class="s tn">Dec 3, 10:12</span></div>
+ <div class="row" style="border:0;margin-top:10px"><span class="src"><svg><use href="#bell"/></svg></span><span class="t">Alertmanager</span><span class="s tn">Dec 3, 10:12</span><svg class="stm" style="color:var(--mut);margin-left:auto"><title>In progress</title><use href="#clock"/></svg></div>
  <h3 class="ti">CephOSDNearFull</h3><div class="s">Notified</div>
  <p style="font-size:14px;margin:12px 0">OSD 4 is 88% full. Rebalance or add a disk before it reaches 95%.</p>
  <div class="ans"><b><i class="dot i"></i>Hermes is investigating</b><div class="s">Checking which pools grew in the last day</div>
@@ -951,7 +956,7 @@ COWTAIL_OWNER_OIDC_SUBJECT</pre></div></div>
  <div class="lab"><span>Timeline</span></div>
  <ol class="tl"><li class="al"><time>10:12</time><div class="ty">Arrived</div>Created, open</li><li><time>10:12</time><div class="ty">Sent to Hermes</div>Investigation sent to Hermes</li><li><time>10:12</time><div class="ty">Notification</div>Push sent</li></ol>
  </div></div></div>
-<p class="fn">The line under the title says what became of the message's notification, as on <a href="#ios-message">iOS</a>. A message of an item shows the item's standing, chips and actions, then its links, details, timeline, graph and past occurrences, the same block as <a href="#web-item">the item page</a>, with no link away to it. A message without an item shows its own links as buttons under its body. Mute opens how long, each choice with the time the server computed; unmuting saves at once. An Alertmanager message whose labels name a workload, which this one's do not, adds a second bell beside Mute Alertmanager: Mute media/transcoder, which mutes that workload alone, with no end, and offers Undo beside it. Other messages show nothing new.</p></figure>
+<p class="fn">The line under the title says what became of the message's notification, as on <a href="#ios-message">iOS</a>. A message of an item shows the item's standing, chips and actions, then its links, details, timeline, graph and past occurrences, the same block as <a href="#web-item">the item page</a>, with no link away to it. A message without an item shows its own links as buttons under its body. Mute opens how long, each choice with the time the server computed; unmuting saves at once. An Alertmanager message whose labels name a workload, which this one's do not, adds a second bell beside Mute Alertmanager: Mute media/transcoder, which mutes that workload alone, with no end, and offers Undo beside it. Other messages show nothing new. A message of an item ends its sender line with the item's status mark, as on its row.</p></figure>
 
 <figure id="web-activity" class="w"><figcaption>Activity <span class="k">COW-13</span><span class="k">COW-14</span><span class="k">COW-72</span></figcaption>
 <div class="dw"><div class="m desk">

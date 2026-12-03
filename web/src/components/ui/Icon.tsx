@@ -125,6 +125,12 @@ const paths = {
     <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z" />
   ),
   stop: <rect x="6" y="6" width="12" height="12" rx="1" />,
+  alert: (
+    <>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 7.5v5M12 16.5h.01" />
+    </>
+  ),
   help: (
     <>
       <circle cx="12" cy="12" r="9" />
@@ -142,12 +148,15 @@ const paths = {
 
 export type IconName = keyof typeof paths;
 
+// Decorative unless it has a label, which names it for screen readers and on hover.
 export default function Icon({
   name,
   className = "size-3.5",
+  label,
 }: {
   name: IconName;
   className?: string;
+  label?: string;
 }) {
   return (
     <svg
@@ -158,8 +167,9 @@ export default function Icon({
       strokeWidth="2"
       strokeLinecap="round"
       strokeLinejoin="round"
-      aria-hidden="true"
+      {...(label ? { role: "img", "aria-label": label } : { "aria-hidden": true })}
     >
+      {label && <title>{label}</title>}
       {paths[name]}
     </svg>
   );

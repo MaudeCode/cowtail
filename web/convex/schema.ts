@@ -364,6 +364,9 @@ export default defineSchema({
     // When the owner last changed `read` by hand. Mark all as read leaves a later change alone.
     readChangedAt: v.optional(v.number()),
     itemId: v.optional(v.id("items")),
+    // Whether its item was handled when the message last followed it: only a change to
+    // handled reads the message, so the owner can mark it unread again.
+    itemHandled: v.optional(v.boolean()),
     hasTitle: v.optional(v.boolean()),
     links: v.optional(v.array(v.object({ label: v.string(), url: v.string() }))),
     userId: v.string(),
