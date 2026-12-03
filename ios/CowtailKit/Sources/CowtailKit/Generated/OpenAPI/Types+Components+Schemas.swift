@@ -3058,6 +3058,73 @@ extension Components {
                 ])
             }
         }
+        /// - Remark: Generated from `#/components/schemas/MailboxReadAllResponse`.
+        internal struct MailboxReadAllResponse: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/MailboxReadAllResponse/ok`.
+            internal var ok: Swift.Bool
+            /// - Remark: Generated from `#/components/schemas/MailboxReadAllResponse/badge`.
+            internal var badge: Swift.Int
+            /// - Remark: Generated from `#/components/schemas/MailboxReadAllResponse/changed`.
+            internal var changed: Swift.Int
+            /// Creates a new `MailboxReadAllResponse`.
+            ///
+            /// - Parameters:
+            ///   - ok:
+            ///   - badge:
+            ///   - changed:
+            internal init(
+                ok: Swift.Bool,
+                badge: Swift.Int,
+                changed: Swift.Int
+            ) {
+                self.ok = ok
+                self.badge = badge
+                self.changed = changed
+            }
+            internal enum CodingKeys: String, CodingKey {
+                case ok
+                case badge
+                case changed
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/MailboxReadAllRequest`.
+        internal struct MailboxReadAllRequest: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/MailboxReadAllRequest/source`.
+            internal var source: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/MailboxReadAllRequest/before`.
+            internal var before: Swift.Int
+            /// Creates a new `MailboxReadAllRequest`.
+            ///
+            /// - Parameters:
+            ///   - source:
+            ///   - before:
+            internal init(
+                source: Swift.String? = nil,
+                before: Swift.Int
+            ) {
+                self.source = source
+                self.before = before
+            }
+            internal enum CodingKeys: String, CodingKey {
+                case source
+                case before
+            }
+            internal init(from decoder: any Swift.Decoder) throws {
+                let container = try decoder.container(keyedBy: CodingKeys.self)
+                self.source = try container.decodeIfPresent(
+                    Swift.String.self,
+                    forKey: .source
+                )
+                self.before = try container.decode(
+                    Swift.Int.self,
+                    forKey: .before
+                )
+                try decoder.ensureNoAdditionalProperties(knownKeys: [
+                    "source",
+                    "before"
+                ])
+            }
+        }
         /// - Remark: Generated from `#/components/schemas/MailboxBatch`.
         internal struct MailboxBatch: Codable, Hashable, Sendable {
             /// - Remark: Generated from `#/components/schemas/MailboxBatch/ok`.

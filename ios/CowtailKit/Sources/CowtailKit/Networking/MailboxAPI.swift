@@ -15,6 +15,9 @@ protocol MailboxAPIClient: Sendable {
     func fetchMessage(id: String, sessionToken: String) async throws -> MailboxMessageDetail?
     /// Idempotent: sent twice, the second changes nothing.
     func setMessageRead(id: String, read: Bool, sessionToken: String) async throws -> MailboxReadReply
+    /// Marks read every unread message received at or before `before`, from `senderSlug` alone
+    /// when given, loaded or not. Idempotent. Returns the server's unread total.
+    func markAllRead(senderSlug: String?, before: Date, sessionToken: String) async throws -> Int
     /// Every registered service, in the order the server sorts them by.
     func fetchSenderPreferences(sort: SenderPreference.Sort, sessionToken: String) async throws -> [SenderPreference]
     /// Changes one switch of one service, or with `workload` (a key) that workload's
@@ -102,6 +105,20 @@ extension CowtailAPI: MailboxAPIClient {
             throw CowtailAPIError.refused(try response.body.json.error)
         case .undocumented(let statusCode, let payload):
             throw await Self.failure("Marking the message", statusCode, payload)
+        }
+    }
+
+    func markAllRead(senderSlug: String?, before: Date, sessionToken: String) async throws -> Int {
+        let output = try await sessionClient(sessionToken: sessionToken).markAllMailboxRead(
+            body: .json(.init(source: senderSlug, before: Self.milliseconds(before)))
+        )
+        switch output {
+        case .ok(let response):
+            return try response.body.json.badge
+        case .badRequest(let response):
+            throw CowtailAPIError.refused(try response.body.json.error)
+        case .undocumented(let statusCode, let payload):
+            throw await Self.failure("Marking every message read", statusCode, payload)
         }
     }
 

@@ -108,6 +108,20 @@ export const mailboxReadRequestSchema = z.strictObject({ read: z.boolean() });
 export const mailboxReadResponseSchema = mailboxMessageResponseSchema.extend({
   badge: z.number().int().nonnegative(),
 });
+// Marks read every unread message received at or before `before`, from `source` alone when
+// given. `before` is the newest message the client shows, so one that arrives meanwhile stays
+// unread. Search text and the unread filter are not parameters.
+export const mailboxReadAllRequestSchema = z
+  .strictObject({ source: nonEmptyStringSchema.optional(), before: timestampSchema })
+  .meta({ id: "MailboxReadAllRequest" });
+// `badge` is the unread count once the first batch is applied; `changed` counts that batch.
+export const mailboxReadAllResponseSchema = z
+  .object({
+    ok: z.literal(true),
+    badge: z.number().int().nonnegative(),
+    changed: z.number().int().nonnegative(),
+  })
+  .meta({ id: "MailboxReadAllResponse" });
 export const mailboxBatchQuerySchema = mailboxPageQuerySchema
   .omit({ cursor: true, limit: true })
   .extend({

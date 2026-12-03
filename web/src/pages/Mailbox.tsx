@@ -2,7 +2,14 @@ import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import type { MailboxRow } from "@maudecode/cowtail-protocol";
-import { mailDetail, mailPages, senderList, useReadSwitch } from "../lib/mailbox";
+import {
+  mailDetail,
+  mailPages,
+  senderList,
+  useMarkAllRead,
+  useReadingAll,
+  useReadSwitch,
+} from "../lib/mailbox";
 import { ActionError, Empty, Icon, IconButton, QueryError } from "../components/ui";
 import ListFilter from "../components/ui/ListFilter";
 import { SourceRow } from "../components/items/ItemRow";
@@ -109,6 +116,12 @@ export default function Mailbox() {
     );
   const pages = messages.data?.pages;
   const rows = pages?.flatMap((p) => p.messages) ?? [];
+  const readAll = useMarkAllRead();
+  const readingAll = useReadingAll();
+  const covered = rows.filter((m) => m.unread && readingAll(m)).length;
+  const badge = pages?.[0]?.badge;
+  // A batch lists only what one push announced, so marking everything read stays on the inbox.
+  const offersReadAll = !batchId && rows.some((m) => m.unread && !readingAll(m));
   const { hasNextPage, isFetchingNextPage, fetchNextPage } = messages;
   useEffect(() => {
     if (
@@ -186,10 +199,25 @@ export default function Mailbox() {
             Unread only
           </label>
         </ListFilter>
-        {pages?.[0]?.badge !== undefined && (
-          <span className="text-xs text-gray-600">{pages[0].badge} unread</span>
-        )}
+        <div className="flex items-center gap-2">
+          {badge !== undefined && (
+            <span className="text-xs text-gray-600">{Math.max(0, badge - covered)} unread</span>
+          )}
+          {offersReadAll && (
+            <IconButton
+              icon="check"
+              label="Mark all as read"
+              onClick={() =>
+                readAll.mutation.mutate({
+                  before: Math.max(...rows.map((m) => m.receivedAt)),
+                  ...(filter.get("source") ? { source: filter.get("source")! } : {}),
+                })
+              }
+            />
+          )}
+        </div>
       </div>
+      <ActionError error={readAll.error} />
       {messages.error && <QueryError error={messages.error} />}
       {messages.isLoading && <output>Loading messages…</output>}
       {pages?.[0]?.historyPending && <output>Importing earlier messages…</output>}

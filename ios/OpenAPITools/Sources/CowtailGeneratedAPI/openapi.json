@@ -1979,6 +1979,47 @@
         ],
         "additionalProperties": false
       },
+      "MailboxReadAllResponse": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          },
+          "badge": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "changed": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "ok",
+          "badge",
+          "changed"
+        ]
+      },
+      "MailboxReadAllRequest": {
+        "type": "object",
+        "properties": {
+          "source": {
+            "type": "string",
+            "minLength": 1
+          },
+          "before": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "before"
+        ],
+        "additionalProperties": false
+      },
       "MailboxBatch": {
         "type": "object",
         "properties": {
@@ -5008,6 +5049,52 @@
           },
           "404": {
             "description": "Unknown message.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/me/messages/read": {
+      "put": {
+        "operationId": "markAllMailboxRead",
+        "tags": [
+          "messages"
+        ],
+        "summary": "Mark every unread message received up to a time read, from one sender or all",
+        "security": [
+          {
+            "appSession": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MailboxReadAllRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The unread badge after the first batch.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MailboxReadAllResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request.",
             "content": {
               "application/json": {
                 "schema": {

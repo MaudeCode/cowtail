@@ -51,6 +51,8 @@ import {
   mailboxPageQuerySchema,
   mailboxReadRequestSchema,
   mailboxReadResponseSchema,
+  mailboxReadAllRequestSchema,
+  mailboxReadAllResponseSchema,
   mailboxBatchQuerySchema,
   mailboxBatchResponseSchema,
   servicePreferenceResponseSchema,
@@ -529,6 +531,21 @@ registry.registerPath({
       mailboxReadResponseSchema.meta({ id: "MailboxReadResponse" }),
     ),
     404: jsonResponse("Unknown message.", ErrorResponse),
+  },
+});
+registry.registerPath({
+  method: "put",
+  path: "/me/messages/read",
+  operationId: "markAllMailboxRead",
+  tags: ["messages"],
+  summary: "Mark every unread message received up to a time read, from one sender or all",
+  security: [{ appSession: [] }],
+  request: {
+    body: { required: true, content: jsonContent(mailboxReadAllRequestSchema) },
+  },
+  responses: {
+    200: jsonResponse("The unread badge after the first batch.", mailboxReadAllResponseSchema),
+    400: jsonResponse("Invalid request.", ErrorResponse),
   },
 });
 registry.registerPath({

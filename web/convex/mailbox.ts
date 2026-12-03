@@ -333,6 +333,44 @@ export const setRead = internalMutation({
   },
 });
 
+const readAllPage = 200;
+const continueReadAll = makeFunctionReference<
+  "mutation",
+  { userId: string; source?: string; before: number }
+>("mailbox:readAll");
+
+// Marks read the user's unread messages received at or before `before`, from `source` alone when
+// given. Each transaction takes one page and schedules the next while more remain.
+export const readAll = internalMutation({
+  returns: v.object({ badge: v.number(), changed: v.number() }),
+  args: { userId: v.string(), source: v.optional(v.string()), before: v.number() },
+  handler: async (ctx, { userId, source, before }) => {
+    const account = await accountFor(ctx, userId);
+    if (!account?.active) await importPage(ctx, userId);
+    const messages = ctx.db.query("mailboxMessages");
+    const unread = await (
+      source !== undefined
+        ? messages.withIndex("by_recipient_source_read_received", (i) =>
+            i.eq("userId", userId).eq("source", source).eq("read", false).lte("receivedAt", before),
+          )
+        : messages.withIndex("by_recipient_read_received", (i) =>
+            i.eq("userId", userId).eq("read", false).lte("receivedAt", before),
+          )
+    ).take(readAllPage);
+    for (const m of unread) await ctx.db.patch(m._id, { read: true });
+    if (unread.length === readAllPage)
+      await ctx.scheduler.runAfter(0, continueReadAll, {
+        userId,
+        before,
+        ...(source !== undefined ? { source } : {}),
+      });
+    const badge = unread.length
+      ? await changeUnread(ctx, userId, -unread.length)
+      : ((await accountFor(ctx, userId))?.unread ?? 0);
+    return { badge, changed: unread.length };
+  },
+});
+
 export const batch = internalQuery({
   returns: v.union(
     v.null(),

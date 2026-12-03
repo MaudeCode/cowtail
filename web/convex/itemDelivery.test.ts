@@ -164,6 +164,56 @@ describe("item delivery", () => {
     expect(unread.json).toMatchObject({ badge: 2, message: { id: mid, unread: true } });
   });
 
+  test("marking all read reaches every unread message shown, in batches, and only the owner's", async () => {
+    const t = await newBackendWithSources("cron");
+    const bearer = await ownerSession(t);
+    const before = NOW - MINUTE;
+    // More unread than one transaction takes, one from another sender, one that arrived after
+    // the owner's list was read, and another user's.
+    const unread = (userId: string, source: string, receivedAt: number) => ({
+      userId,
+      source,
+      receivedAt,
+      read: false,
+      title: "Unread",
+      body: "Text",
+    });
+    const [later, others] = await t.run(async (ctx) => {
+      for (let i = 0; i < 201; i++)
+        await ctx.db.insert("mailboxMessages", unread(OWNER, "cron", before - i));
+      await ctx.db.insert("mailboxMessages", unread(OWNER, "hermes", before));
+      const later = await ctx.db.insert("mailboxMessages", unread(OWNER, "cron", before + 1));
+      const others = await ctx.db.insert("mailboxMessages", unread("someone-else", "cron", 1));
+      for (const [userId, count] of [
+        [OWNER, 203],
+        ["someone-else", 1],
+      ] as const)
+        await ctx.db.insert("mailboxAccounts", {
+          userId,
+          unread: count,
+          active: true,
+          historyComplete: true,
+        });
+      return [later, others];
+    });
+    const readAll = async (body: Record<string, unknown>) => {
+      const res = await request(t, "/api/me/messages/read", { method: "PUT", bearer, body });
+      expect(res.status).toBe(200);
+      return res.json;
+    };
+    expect(await readAll({ source: "hermes", before })).toEqual({
+      ok: true,
+      badge: 202,
+      changed: 1,
+    });
+    expect(await readAll({ before })).toEqual({ ok: true, badge: 2, changed: 200 });
+    await advance(t, 1, { only: [] });
+    const page = await request(t, "/api/me/messages?unread=true", { bearer });
+    expect(page.json).toMatchObject({ badge: 1, messages: [{ id: later }] });
+    expect(await readAll({ before })).toEqual({ ok: true, badge: 1, changed: 0 });
+    expect(await t.run(async (ctx) => (await ctx.db.get(others))?.read)).toBe(false);
+  });
+
   test("legacy items and direct messages become dated read history without inflating the badge", async () => {
     const t = await newBackendWithSources("cron");
     const bearer = await ownerSession(t);

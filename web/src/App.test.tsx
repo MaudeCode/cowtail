@@ -290,6 +290,71 @@ test("the mailbox opens a body-only message and marks it read", async () => {
   expect(writes()).toEqual([{ read: true }, { read: false }]);
 });
 
+describe("Mark all as read", () => {
+  const row = (id: string, receivedAt: number) => ({
+    id,
+    source: { slug: "library", displayName: "Library" },
+    title: `Notice ${id}`,
+    hasTitle: true,
+    bodyPreview: "",
+    receivedAt,
+    unread: true,
+  });
+  const listed = [row("new", NOW), row("old", NOW - 60_000)];
+  const page = (unread: boolean) => ({
+    ok: true,
+    badge: unread ? 5 : 3,
+    historyPending: false,
+    messages: listed.map((m) => ({ ...m, unread })),
+  });
+  const dots = () => screen.queryAllByLabelText("Unread").length;
+
+  test("shows the listed messages read at once, and a refusal puts them back and says why", async () => {
+    let answer!: (reply: unknown) => void;
+    const { calls } = stubApi({
+      ...signedIn({ "GET /actions/api/me/messages": page(true) }),
+      "PUT /actions/api/me/messages/read": new Promise((resolve) => {
+        answer = resolve;
+      }),
+    });
+    renderApp("/");
+    await userEvent.click(await screen.findByRole("button", { name: "Mark all as read" }));
+
+    expect(calls.filter((c) => c.method === "PUT").map((c) => c.body)).toEqual([{ before: NOW }]);
+    expect(dots()).toBe(0);
+    expect(screen.getByText("3 unread")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Mark all as read" })).toBeNull();
+    answer({ status: 400, body: { ok: false, error: "Invalid before" } });
+    expect(await screen.findByRole("alert")).toHaveTextContent("Invalid before");
+    expect(dots()).toBe(2);
+    expect(screen.getByText("5 unread")).toBeInTheDocument();
+  });
+
+  test("names the chosen sender, and a lost answer is settled by the server's list", async () => {
+    let landed = false;
+    const { calls } = stubApi({
+      ...signedIn(),
+      get "GET /actions/api/me/messages?source=library"() {
+        return page(!landed);
+      },
+      get "PUT /actions/api/me/messages/read"() {
+        landed = true;
+        return { status: 502, body: "Bad gateway" };
+      },
+    });
+    const { queryClient } = renderApp("/?source=library");
+    await userEvent.click(await screen.findByRole("button", { name: "Mark all as read" }));
+
+    await waitFor(() => expect(queryClient.isMutating()).toBe(0));
+    expect(calls.filter((c) => c.method === "PUT").map((c) => c.body)).toEqual([
+      { before: NOW, source: "library" },
+    ]);
+    expect(await screen.findByText("3 unread")).toBeInTheDocument();
+    expect(dots()).toBe(0);
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+});
+
 const uncounted = {
   alertOnce: false,
   alertOnceOffered: false,
