@@ -200,47 +200,63 @@ struct SettingsView: View {
         }
     }
 
-    /// Whether this device gets pushes, with the step that finishes its setup when one is left.
-    private var pushStatus: some View {
-        HStack(spacing: 10) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text("Push notifications").cowtailFont(16)
-                if let summaryMessage {
-                    Text(summaryMessage)
-                        .cowtailFont(13)
-                        .foregroundStyle(palette.mutedInk)
-                        .accessibilityIdentifier("text.notifications.summary-message")
-                }
-            }
-            Spacer(minLength: 8)
-            CowtailStatusBadge(title: summaryTitle, tint: summaryTint, showsDot: true)
-                .accessibilityIdentifier("text.notifications.summary-title")
-            pushAction
-        }
-        .cowtailRow(padding: 8)
-    }
-
-    private var summaryTint: Color {
-        if notificationManager.isReadyForRemotePush {
-            return palette.success
-        }
-        return hasSetupError || notificationManager.authorizationStatus == .denied ? palette.accent : palette.warning
-    }
-
+    /// Whether this device gets pushes: a chip of one word, and beside it the step that finishes
+    /// setup as a bare icon. A failure says why under the row, as errors do.
     @ViewBuilder
-    private var pushAction: some View {
-        if notificationManager.authorizationStatus == .denied {
-            CowtailIconButton(title: "Open System Settings", systemImage: "gearshape", style: .borderless) {
-                guard let url = URL(string: UIApplication.openSettingsURLString) else { return }
-                UIApplication.shared.open(url)
+    private var pushStatus: some View {
+        HStack(spacing: 4) {
+            Text("Push notifications").cowtailFont(16).layoutPriority(1)
+            Spacer(minLength: 8)
+            CowtailStatusBadge(title: pushState.title, tint: pushState.tint, showsDot: true)
+                .accessibilityIdentifier("text.notifications.summary-title")
+            if notificationManager.authorizationStatus == .denied {
+                CowtailIconButton(title: "Open System Settings", systemImage: "gearshape", style: .borderless) {
+                    guard let url = URL(string: UIApplication.openSettingsURLString) else { return }
+                    UIApplication.shared.open(url)
+                }
+                .padding(.trailing, -10)
+                .accessibilityIdentifier("button.notifications.open-settings")
+            } else if showsSetupAction {
+                // A first-time permission prompt is not a retry.
+                let isFirstAsk = notificationManager.authorizationStatus == .notDetermined
+                CowtailIconButton(
+                    title: isFirstAsk ? "Allow notifications" : hasSetupError ? "Retry push setup" : "Finish push setup",
+                    systemImage: isFirstAsk ? "bell.badge" : "arrow.clockwise",
+                    style: .borderless
+                ) {
+                    notificationManager.completeSetup()
+                }
+                .padding(.trailing, -10)
+                .accessibilityIdentifier("button.notifications.primary-action")
             }
-            .accessibilityIdentifier("button.notifications.open-settings")
-        } else if showsSetupAction {
-            CowtailIconButton(title: primaryActionTitle, systemImage: "arrow.clockwise", style: .borderless) {
-                notificationManager.completeSetup()
-            }
-            .accessibilityIdentifier("button.notifications.primary-action")
         }
+        .cowtailRow(padding: notificationManager.isReadyForRemotePush ? 11 : 4)
+        if hasSetupError, notificationManager.authorizationStatus != .denied {
+            note(setupErrorText, tint: palette.accent)
+        }
+    }
+
+    /// One word, so the chip never crowds the icon beside it.
+    private var pushState: (title: String, tint: Color) {
+        if notificationManager.isReadyForRemotePush {
+            return ("Ready", palette.success)
+        }
+        if !isSignedIn {
+            return ("Signed out", palette.warning)
+        }
+        if requiresAppleConfirmationForPushSetup {
+            return ("Confirm sign-in", palette.warning)
+        }
+        if notificationManager.authorizationStatus == .denied {
+            return ("Off", palette.accent)
+        }
+        if hasSetupError {
+            return ("Error", palette.accent)
+        }
+        if isSyncing {
+            return ("Syncing", palette.warning)
+        }
+        return (notificationManager.authorizationStatus == .notDetermined ? "Off" : "Pending", palette.warning)
     }
 
     // MARK: Urgency overrides
@@ -544,56 +560,6 @@ struct SettingsView: View {
             && notificationManager.authorizationStatus != .denied
     }
 
-    private var summaryTitle: String {
-        if notificationManager.isReadyForRemotePush {
-            return "Ready"
-        }
-        if !isSignedIn {
-            return "Sign in for push alerts"
-        }
-        if requiresAppleConfirmationForPushSetup {
-            return "Confirm Apple sign-in"
-        }
-        if notificationManager.authorizationStatus == .denied {
-            return "Off"
-        }
-        if hasSetupError {
-            return "Push setup needs attention"
-        }
-        if isSyncing {
-            return "Syncing"
-        }
-        if notificationManager.authorizationStatus == .notDetermined {
-            return "Allow notifications"
-        }
-        return "Finish push setup"
-    }
-
-    private var summaryMessage: String? {
-        if notificationManager.isReadyForRemotePush {
-            return nil
-        }
-        if !isSignedIn {
-            return "Sign in once so Cowtail can bind alerts to this device."
-        }
-        if requiresAppleConfirmationForPushSetup {
-            return "Apple needs a fresh confirmation before Cowtail can verify this device."
-        }
-        if notificationManager.authorizationStatus == .denied {
-            return "Turn notifications back on in Settings."
-        }
-        if hasSetupError {
-            return setupErrorText
-        }
-        if isSyncing {
-            return "Apple and Cowtail are finishing device registration."
-        }
-        if notificationManager.authorizationStatus == .notDetermined {
-            return "Allow alerts, badges, and sounds to continue."
-        }
-        return "This device still needs one more setup step."
-    }
-
     private var setupErrorText: String {
         if notificationManager.registrationState == .failed {
             return notificationManager.registrationError ?? "Apple push registration failed."
@@ -602,19 +568,6 @@ struct SettingsView: View {
             return notificationManager.serverRegistrationMessage ?? "Cowtail could not save this device."
         }
         return notificationManager.friendlyStatusMessage
-    }
-
-    private var primaryActionTitle: String {
-        if notificationManager.authorizationStatus == .notDetermined {
-            return "Enable notifications"
-        }
-        if hasSetupError {
-            return "Retry setup"
-        }
-        if notificationManager.registrationState != .registered {
-            return "Finish device registration"
-        }
-        return "Finish sync"
     }
 }
 
