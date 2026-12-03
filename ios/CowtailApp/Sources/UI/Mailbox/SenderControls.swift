@@ -57,7 +57,8 @@ struct SenderUndoBar: View {
 }
 
 /// Settings' Services section: each registered service's notification switch, and under a muted
-/// one whether its urgent alerts still come through. Every change saves at once.
+/// one whether its urgent alerts still come through. Every change saves at once. The switch is
+/// the state, so no line repeats it.
 struct ServicePreferenceRows: View {
     @Environment(MailboxStore.self) private var mailbox
     @Environment(\.cowtailPalette) private var palette
@@ -78,19 +79,14 @@ struct ServicePreferenceRows: View {
                     // The name beside it already says which service this is.
                     ItemSourceIcon(iconURL: service.sender.iconURL, symbol: service.sender.symbol, name: service.sender.name)
                         .accessibilityHidden(true)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(service.sender.name).cowtailFont(16, weight: .medium)
-                        Text(service.mode.label)
-                            .cowtailFont(13)
-                            .foregroundStyle(service.notificationsEnabled ? palette.mutedInk : palette.warning)
-                    }
+                    Text(service.sender.name).cowtailFont(16, weight: .medium)
                 }
             }
             .cowtailRow(padding: 8)
             .accessibilityIdentifier("toggle.service.\(service.id)")
             if !service.notificationsEnabled {
                 Toggle(
-                    "Allow urgent alerts while muted",
+                    "Allow urgent alerts",
                     isOn: binding(.allowUrgentWhileMuted, service.allowUrgentWhileMuted, service)
                 )
                 .cowtailFont(15)

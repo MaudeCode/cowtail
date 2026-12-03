@@ -6,13 +6,22 @@ struct CowtailSectionHeader<Accessory: View>: View {
 
     let title: String
     var detail: String?
+    /// What the section is for, behind a question mark beside its title.
+    var help: String?
     /// A `List` section's header, which the list spaces itself.
     var isInList = false
     let accessory: Accessory
 
-    init(title: String, detail: String? = nil, isInList: Bool = false, @ViewBuilder accessory: () -> Accessory) {
+    init(
+        title: String,
+        detail: String? = nil,
+        help: String? = nil,
+        isInList: Bool = false,
+        @ViewBuilder accessory: () -> Accessory
+    ) {
         self.title = title
         self.detail = detail
+        self.help = help
         self.isInList = isInList
         self.accessory = accessory()
     }
@@ -24,6 +33,9 @@ struct CowtailSectionHeader<Accessory: View>: View {
                 .foregroundStyle(palette.ink)
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityIdentifier("section.\(title)")
+            if let help {
+                CowtailHelp(topic: title.lowercased(), text: help)
+            }
             Spacer()
             if let detail, !detail.isEmpty {
                 Text(detail)
@@ -194,6 +206,31 @@ struct CowtailIconButton: View {
             button
                 .buttonStyle(.borderless)
                 .tint(tint)
+        }
+    }
+}
+
+/// What a setting does, behind a question mark beside its name, so its row holds no sentence.
+struct CowtailHelp: View {
+    /// The setting, as the button's name says it: "About quiet hours".
+    let topic: String
+    let text: String
+
+    @State private var isShown = false
+
+    var body: some View {
+        CowtailIconButton(title: "About \(topic)", systemImage: "questionmark.circle", style: .borderless) {
+            isShown = true
+        }
+        .opacity(0.55)
+        .popover(isPresented: $isShown) {
+            Text(text)
+                .cowtailFont(15)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(width: 260, alignment: .leading)
+                .padding(16)
+                .presentationCompactAdaptation(.popover)
+                .accessibilityIdentifier("text.help")
         }
     }
 }

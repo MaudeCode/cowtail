@@ -318,6 +318,7 @@ figcaption{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:13px
 <symbol id="refresh" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></symbol>
 <symbol id="box" viewBox="0 0 24 24"><path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="m3 8 9 5 9-5M12 13v8"/></symbol>
 <symbol id="face" viewBox="0 0 24 24"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/><path d="M9 9v1.5M15 9v1.5M12 9v4h-1M9 15.5c1.8 1.3 4.2 1.3 6 0"/></symbol>
+<symbol id="help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.2 9.3a2.9 2.9 0 0 1 5.6 1c0 1.9-2.8 2.4-2.8 4.1M12 17.5h.01"/></symbol>
 <symbol id="more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></symbol>
 <symbol id="mute" viewBox="0 0 24 24"><path d="M11 5 6 9H2v6h4l5 4z"/><path d="m22 9-6 6M16 9l6 6"/></symbol>
 <symbol id="up" viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></symbol>
@@ -708,20 +709,20 @@ figcaption{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:13px
   </div>
   <div class="sh"><span>Services</span></div>
   <div class="grp">
-   <div class="cell ic"><span class="src"><svg><use href="#bell"/></svg></span><span class="g">Alertmanager<div class="s">Notifications on</div></span><span class="sw on"></span></div>
-   <div class="cell ic"><span class="src"><svg><use href="#box"/></svg></span><span class="g">Backups<div class="s c-today">Urgent only</div></span><span class="sw"></span></div>
-   <div class="cell" style="padding-left:44px"><span class="g">Allow urgent alerts while muted</span><span class="sw on"></span></div>
-   <div class="cell ic"><span class="src"><svg><use href="#box"/></svg></span><span class="g">Doorbell<div class="s">Notifications on</div></span><span class="sw on"></span></div>
+   <div class="cell ic"><span class="src"><svg><use href="#bell"/></svg></span><span class="g">Alertmanager</span><span class="sw on"></span></div>
+   <div class="cell ic"><span class="src"><svg><use href="#box"/></svg></span><span class="g">Backups</span><span class="sw"></span></div>
+   <div class="cell" style="padding-left:44px"><span class="g">Allow urgent alerts</span><span class="sw on"></span></div>
+   <div class="cell ic"><span class="src"><svg><use href="#box"/></svg></span><span class="g">Doorbell</span><span class="sw on"></span></div>
   </div>
   <div class="sh"><span>Notifications</span></div>
   <div class="grp">
    <div class="cell"><span class="g">Push notifications</span><span class="chip c-ok">Ready</span></div>
-   <div class="cell tp"><span class="g">Quiet hours<div class="s">Holds back Today notifications. Urgent ones still arrive.</div></span><span class="sw on"></span></div>
+   <div class="cell"><span>Quiet hours</span><button class="tb" title="About quiet hours" style="opacity:.55"><svg><use href="#help"/></svg></button><span class="g"></span><span class="sw on"></span></div>
    <div class="cell"><span class="g">Between</span><span class="pill">22:00</span><span class="s">and</span><span class="pill">07:30</span></div>
    <div class="cell"><span class="g">Require Face ID for approvals</span><span class="sw on"></span></div>
    <div class="cell"><span class="g">Daily roundup</span><span class="sw on"></span></div>
   </div>
-  <div class="sh"><span>Urgency overrides</span><button class="tb" title="Add override"><svg><use href="#plus"/></svg></button></div>
+  <div class="sh"><span>Urgency overrides</span><button class="tb" title="About urgency overrides" style="opacity:.55;margin-right:auto"><svg><use href="#help"/></svg></button><button class="tb" title="Add override"><svg><use href="#plus"/></svg></button></div>
   <div class="grp">
    <div class="cell"><span class="g mono">factory</span><span class="v">Whenever <svg><use href="#updown"/></svg></span></div>
    <div class="cell"><span class="g mono">hermes:failure</span><span class="v c-now">Urgent <svg><use href="#updown"/></svg></span></div>
@@ -744,7 +745,7 @@ figcaption{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:13px
   <div class="s" style="padding:18px 4px 0">Cowtail 0.23.1 (412)</div>
  </div>
 </div>
-<p class="fn">The same page as every other: the canvas, the leading title, section headings and plain rows split by hairlines, with the app's eight sections in this order. No grouped grey cells. The account is one row with Sign out as an icon. A muted service's mode is amber. Push notifications carry their state as a chip, and the step that finishes setup as an icon beside it. Quiet hours are one row, Between and its two times. Mode and Theme are segments, all in view. Links are chips. The version ends the page. Unfolded, the sections sit in two columns: Account, Services and Devices on the left, the rest on the right. Push diagnostics pushes the developer-mode switch, the diagnostics and their buttons.</p></figure>
+<p class="fn">The same page as every other: the canvas, the leading title, section headings and plain rows split by hairlines, with the app's eight sections in this order. No grouped grey cells. The account is one row with Sign out as an icon. A row is a name and its control: no line under a switch says what the switch already shows, and what a setting does sits behind a question mark beside its name, which opens a short popover. Push notifications carry their state as a chip, and the step that finishes setup as an icon beside it. Quiet hours are one row, Between and its two times. Mode and Theme are segments, all in view. Links are chips. The version ends the page. Unfolded, the sections sit in two columns: Account, Services and Devices on the left, the rest on the right. Push diagnostics pushes the developer-mode switch, the diagnostics and their buttons.</p></figure>
 
 <figure id="ios-signin"><figcaption>Signed out, then notifications <span class="k">COW-34</span><span class="k">COW-63</span></figcaption>
 <div class="pair">
@@ -1204,7 +1205,7 @@ $ du -sh /var/lib/* | sort -h | tail -3
 <li>Wording is plain language. A status reads as a sentence case phrase such as Healthy, Fixed or Investigation failed, never a raw value such as HEALTH_OK or hermes_update. Labels are sentence case, never uppercase.</li>
 <li>Three tabs: Inbox, Activity, Settings. Inbox is every message from every service. Activity is the work behind them: rows for Cluster, Hermes and History, each with its status, above Needs you, Hermes is on it and Upcoming. A notification opens the exact message it delivered, or exactly the messages a grouped one announced, and Back returns to the Inbox.</li>
 <li>Inbox and Activity use a <code>NavigationSplitView</code>. It places the list next to the selection at regular width and pushes the selection at compact width. The list never hides, so an empty second column is never the whole screen. Navigation-bar titles are large on a tab’s root.</li>
-<li>Content is a <code>List</code>, or a scrolling page of rows, with section headings. Either is plain: rows on the canvas, separated by hairlines, with a rounded neutral fill on the selected row. Only a sheet keeps a grouped <code>Form</code>. Settings is such a page with Account, Services, Notifications, Urgency overrides, Appearance, Devices, Developer and Links, in that order, and two columns of them when unfolded. Services lists every registered service with its notification switch and, under a muted one, Allow urgent alerts while muted; each change saves at once. A section's count sits in its header.</li>
+<li>Content is a <code>List</code>, or a scrolling page of rows, with section headings. Either is plain: rows on the canvas, separated by hairlines, with a rounded neutral fill on the selected row. Only a sheet keeps a grouped <code>Form</code>. Settings is such a page with Account, Services, Notifications, Urgency overrides, Appearance, Devices, Developer and Links, in that order, and two columns of them when unfolded. Services lists every registered service with its notification switch and, under a muted one, Allow urgent alerts; each change saves at once. A row holds a name and its control, and help sits behind a question mark. A section's count sits in its header.</li>
 <li>Page actions are toolbar items in the navigation bar: Mark all as read and the filter on Inbox, Mark as read or unread and Mute on a message, maintenance on Activity, the filter on History, Add, Request postmortem and Resolve on an incident.</li>
 <li>Per-row actions are swipe actions and a context menu. Rows carry no buttons, and a tap anywhere on a row opens it. A trailing full swipe acknowledges, and Snooze follows it; without Acknowledge there is no full swipe. A leading swipe approves or unsnoozes. A long press shows every action the server lists for the item, then its alert calls.</li>
 <li>The item page is answer first: sender, time, title and body, then one card with the item's standing in words, its root cause and action, and its facts as chips. Links follow as chips, then details, timeline, graph and past occurrences. A message that belongs to an item shows the same page under its own sender and title. The actions float over the bottom of the page as glass buttons, with no bar behind them, and never sit in the chip row.</li>

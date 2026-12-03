@@ -149,7 +149,7 @@ struct SettingsView: View {
         let preferences = notificationManager.preferences
         toggleRow(
             "Quiet hours",
-            detail: "Holds back Today notifications. Urgent ones still arrive.",
+            help: "Holds back Today notifications between these times. Urgent ones still arrive.",
             isOn: preferences.quietHours != nil,
             identifier: "toggle.settings.quiet-hours"
         ) { on in
@@ -248,7 +248,10 @@ struct SettingsView: View {
     @ViewBuilder
     private var urgencyOverrides: some View {
         let overrides = notificationManager.preferences.urgencyOverrides
-        CowtailSectionHeader(title: "Urgency overrides") {
+        CowtailSectionHeader(
+            title: "Urgency overrides",
+            help: "Gives a service, or one kind of its messages, its own urgency: factory, or hermes:failure."
+        ) {
             CowtailIconButton(title: "Add override", systemImage: "plus", style: .borderless) {
                 isAddingOverride = true
             }
@@ -257,7 +260,7 @@ struct SettingsView: View {
             .padding(.trailing, -10)
         }
         if overrides.isEmpty {
-            Text("None. Add one to give a service, or one kind of its messages, its own urgency.")
+            Text("None")
                 .cowtailFont(15)
                 .foregroundStyle(palette.mutedInk)
                 .cowtailRow()
@@ -425,26 +428,26 @@ struct SettingsView: View {
 
     // MARK: Rows
 
+    /// A switch with its name, and what it does behind a question mark when that needs saying.
     private func toggleRow(
         _ title: String,
-        detail: String? = nil,
+        help: String? = nil,
         isOn: Bool,
         identifier: String,
         set: @escaping @Sendable (Bool) -> Void
     ) -> some View {
-        Toggle(isOn: Binding(get: { isOn }, set: set)) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title).cowtailFont(16)
-                if let detail {
-                    Text(detail)
-                        .cowtailFont(13)
-                        .foregroundStyle(palette.mutedInk)
-                }
+        HStack(spacing: 0) {
+            Text(title).cowtailFont(16)
+            if let help {
+                CowtailHelp(topic: title.lowercased(), text: help)
             }
+            Spacer(minLength: 8)
+            Toggle(title, isOn: Binding(get: { isOn }, set: set))
+                .labelsHidden()
+                .disabled(preferencesLocked)
+                .accessibilityIdentifier(identifier)
         }
-        .disabled(preferencesLocked)
-        .cowtailRow()
-        .accessibilityIdentifier(identifier)
+        .cowtailRow(padding: help == nil ? 11 : 4)
     }
 
     private func clock(
