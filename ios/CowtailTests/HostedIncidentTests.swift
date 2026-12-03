@@ -54,12 +54,10 @@ final class HostedIncidentTests: XCTestCase {
 
     private func host(route: AppRoute? = nil) throws -> HostedScreen {
         let router = UniversalLinkRouter.shared
-        router.openInbox()
-        if let route {
-            router.inboxPath = [route]
-        }
+        router.openActivity(route)
         return try HostedScreen(ContentView()
             .environment(UITestScenario.fixtureStore(.inboxIncidents))
+            .environment(UITestScenario.fixtureMailbox(.inboxIncidents))
             .environmentObject(router))
     }
 }

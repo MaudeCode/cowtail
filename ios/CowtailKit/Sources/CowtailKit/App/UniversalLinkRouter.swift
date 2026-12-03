@@ -1,21 +1,35 @@
 import Foundation
 
+/// Inbox is every message. Activity is the work behind them: what needs the owner, what Hermes
+/// has, and the cluster, Hermes and history pages.
 enum AppTab: String, Hashable {
     case inbox
-    case cluster
-    case hermes
-    case history
-    /// Not a tab: Settings is pushed from Inbox. A launch that names it opens Settings there.
+    case activity
     case settings
 }
 
 /// A screen pushed onto a tab's stack. An alert link opens the alert's item.
 enum AppRoute: Hashable {
+    case message(String)
+    /// The messages one grouped push announced.
+    case batch(String)
     case item(String)
     case alert(String)
     case incident(String)
     case roundup(RoundupRoute)
-    case settings
+    case cluster
+    case hermes
+    case history
+
+    /// The pages of Activity a launch or a link can name.
+    init?(activityPage name: String) {
+        switch name {
+        case "cluster": self = .cluster
+        case "hermes": self = .hermes
+        case "history": self = .history
+        default: return nil
+        }
+    }
 }
 
 struct RoundupRoute: Hashable {
@@ -29,7 +43,7 @@ final class UniversalLinkRouter: ObservableObject {
 
     @Published var selectedTab: AppTab = .inbox
     @Published var inboxPath: [AppRoute] = []
-    @Published var historyPath: [AppRoute] = []
+    @Published var activityPath: [AppRoute] = []
     @Published var roundupRoute: RoundupRoute
 
     private init() {
@@ -51,20 +65,32 @@ final class UniversalLinkRouter: ObservableObject {
             return false
         }
 
-        let pathComponents = url.path
+        let parts = url.path
             .split(separator: "/")
-            .map(String.init)
+            .map { String($0).removingPercentEncoding ?? String($0) }
 
-        switch pathComponents {
-        case []:
+        switch (parts.first, parts.count) {
+        case (nil, _):
             openInbox()
-        case ["roundup"]:
+        case ("messages", 3) where parts[1] == "batches":
+            openBatch(parts[2])
+        case ("messages", 2):
+            openMessage(parts[1])
+        case ("activity", 1), ("fixes", 1):
+            openActivity()
+        case ("settings", 1):
+            selectedTab = .settings
+        case ("roundup", 1):
             openRoundup(resolveRoundupRoute(from: url))
-        case ["fixes"]:
-            openInbox()
-        case let components where components.count == 2 && components[0] == "alerts":
-            let alertID = components[1]
-            openAlert(alertID.removingPercentEncoding ?? alertID)
+        case ("items", 2):
+            openItem(parts[1])
+        case ("incidents", 2):
+            openActivity(.incident(parts[1]))
+        case ("alerts", 2):
+            openAlert(parts[1])
+        case (let name?, 1):
+            guard let page = AppRoute(activityPage: name) else { return false }
+            openActivity(page)
         default:
             return false
         }
@@ -81,6 +107,12 @@ final class UniversalLinkRouter: ObservableObject {
             return handle(url)
         }
 
+        // The message the push delivered, which shows its item's actions when it has one.
+        if let messageID = stringValue(for: ["mailboxMessageId"], in: userInfo) {
+            openMessage(messageID)
+            return true
+        }
+
         if let itemID = stringValue(for: ["itemId"], in: userInfo) {
             openItem(itemID)
             return true
@@ -91,9 +123,13 @@ final class UniversalLinkRouter: ObservableObject {
             return true
         }
 
-        // A summary of several items opens the inbox.
+        // A summary of several messages opens exactly those; one without a batch opens them all.
         if stringValue(for: ["type"], in: userInfo) == "item_batch" {
-            openInbox()
+            if let batchID = stringValue(for: ["batchId"], in: userInfo) {
+                openBatch(batchID)
+            } else {
+                openInbox()
+            }
             return true
         }
 
@@ -119,52 +155,62 @@ final class UniversalLinkRouter: ObservableObject {
         inboxPath.removeAll()
     }
 
+    func openMessage(_ messageID: String) {
+        selectedTab = .inbox
+        inboxPath = [.message(messageID)]
+    }
+
+    func openBatch(_ batchID: String) {
+        selectedTab = .inbox
+        inboxPath = [.batch(batchID)]
+    }
+
+    /// Activity, on the page named or on its list.
+    func openActivity(_ page: AppRoute? = nil) {
+        selectedTab = .activity
+        activityPath = page.map { [$0] } ?? []
+    }
+
     func openAlert(_ alertID: String) {
         let trimmedAlertID = alertID.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmedAlertID.isEmpty else {
             return
         }
 
-        selectedTab = .inbox
-        inboxPath = [.alert(trimmedAlertID)]
+        openActivity(.alert(trimmedAlertID))
     }
 
     func openItem(_ itemID: String) {
-        selectedTab = .inbox
-        inboxPath = [.item(itemID)]
+        openActivity(.item(itemID))
     }
 
     /// The roundup lives under History.
     func openRoundup(_ roundupRoute: RoundupRoute) {
         self.roundupRoute = roundupRoute
-        selectedTab = .history
-        historyPath = [.roundup(roundupRoute)]
+        selectedTab = .activity
+        activityPath = [.history, .roundup(roundupRoute)]
     }
 
-    /// Settings is pushed from Inbox's toolbar.
-    func openSettings() {
-        selectedTab = .inbox
-        inboxPath = [.settings]
-    }
-
-    func applyUITestStartupSelection(selectedTab: AppTab?, deepLinkURL: URL?) {
+    /// A launch names a tab or a page of Activity.
+    func applyUITestStartupSelection(startScreen: String?, deepLinkURL: URL?) {
         resetForUITesting()
 
         if let deepLinkURL, handle(deepLinkURL) {
             return
         }
 
-        if selectedTab == .settings {
-            openSettings()
-        } else if let selectedTab {
-            self.selectedTab = selectedTab
+        guard let startScreen else { return }
+        if let tab = AppTab(rawValue: startScreen) {
+            selectedTab = tab
+        } else if let page = AppRoute(activityPage: startScreen) {
+            openActivity(page)
         }
     }
 
     private func resetForUITesting() {
         selectedTab = .inbox
         inboxPath.removeAll()
-        historyPath.removeAll()
+        activityPath.removeAll()
         roundupRoute = Self.makeDefaultRoundupRoute()
     }
 

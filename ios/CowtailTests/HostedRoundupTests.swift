@@ -17,11 +17,10 @@ final class HostedRoundupTests: XCTestCase {
     }
 
     private func assertRoundup(_ scenario: UITestScenario.Name, contains identifiers: [String]) throws {
-        let router = UniversalLinkRouter.shared
-        defer { router.openInbox() }
+        let router = UniversalLinkRouter.makeForTesting()
         let url = try XCTUnwrap(AppConfig.resolvePublicURL(from: "/roundup"))
         XCTAssertTrue(router.handle(url))
-        XCTAssertEqual(router.selectedTab, .history)
+        XCTAssertEqual(router.selectedTab, .activity)
 
         let client = SeededCowtailAPI(seed: UITestScenario(named: scenario).seed.server)
         let screen = try HostedScreen(RoundupView(roundupRoute: router.roundupRoute)

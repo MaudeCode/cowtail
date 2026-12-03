@@ -65,7 +65,7 @@ describe(".github/ci-suites.json", () => {
       expect(selected("ios/CowtailKit/Sources/CowtailKit/App/CowtailStore.swift")).toContain(
         "ios-sim",
       );
-      expect(selected("ios/CowtailApp/Sources/UI/Items/InboxView.swift")).toContain("ios-sim");
+      expect(selected("ios/CowtailApp/Sources/UI/Items/ActivityView.swift")).toContain("ios-sim");
     });
 
     test("uncovered generated sources run ios without a simulator", () => {

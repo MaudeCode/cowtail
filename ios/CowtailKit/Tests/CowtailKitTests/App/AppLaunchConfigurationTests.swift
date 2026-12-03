@@ -12,7 +12,7 @@ final class AppLaunchConfigurationTests: XCTestCase {
                 mode: .normal,
                 resetPersistentState: false,
                 deepLinkURL: nil,
-                selectedTab: nil
+                startScreen: nil
             )
         )
     }
@@ -34,7 +34,7 @@ final class AppLaunchConfigurationTests: XCTestCase {
                 mode: .uiTesting(.inboxPopulated),
                 resetPersistentState: true,
                 deepLinkURL: try XCTUnwrap(URL(string: "https://example.com/roundup?from=2026-04-10&to=2026-04-11")),
-                selectedTab: .settings
+                startScreen: "settings"
             )
         )
     }

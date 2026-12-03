@@ -18,6 +18,11 @@ actor SeededCowtailAPI: CowtailAPIClient, AuthAPIClient, RoundupDataClient {
         var itemErrorMessage: String?
         /// The server's OIDC provider; nil offers only Sign in with Apple.
         var oidcProviderName: String?
+        /// Every message, newest first.
+        var messages = CowtailPreviewFixtures.messages
+        /// Each grouped push's message IDs.
+        var batches = CowtailPreviewFixtures.batches
+        var senders = CowtailPreviewFixtures.senderPreferences
     }
 
     private var seed: Seed
@@ -381,5 +386,77 @@ struct SeededApprovalAuthenticator: ApprovalAuthenticating {
 struct SeededWebAuthenticationPresenter: WebAuthenticationPresenting {
     func authenticate(url _: URL, callbackScheme: String) async throws -> URL {
         URL(string: "\(callbackScheme)://oidc?code=ui-test-code")!
+    }
+}
+
+/// All messages and the service switches, answered as the server does.
+extension SeededCowtailAPI: MailboxAPIClient {
+    private var unreadCount: Int {
+        seed.messages.count(where: \.message.unread)
+    }
+
+    func fetchMessages(
+        _ filter: MailboxFilter,
+        cursor: String?,
+        limit: Int,
+        sessionToken _: String
+    ) async throws -> MailboxPage {
+        try requireItems()
+        let matching = seed.messages.filter { detail in
+            let message = detail.message
+            let text = [message.title, detail.body, message.sender.name].joined(separator: " ")
+            return (filter.senderSlug == nil || message.sender.slug == filter.senderSlug)
+                && (!filter.unreadOnly || message.unread)
+                && (filter.trimmedSearch.map { text.localizedCaseInsensitiveContains($0) } ?? true)
+        }
+        let start = min(cursor.flatMap(Int.init) ?? 0, matching.count)
+        let end = min(start + limit, matching.count)
+        return MailboxPage(
+            messages: matching[start ..< end].map(\.message),
+            unreadCount: unreadCount,
+            nextCursor: end < matching.count ? String(end) : nil
+        )
+    }
+
+    func fetchBatch(id: String, offset _: Int, sessionToken _: String) async throws -> MailboxBatchPage? {
+        try requireItems()
+        guard let ids = seed.batches[id] else { return nil }
+        return MailboxBatchPage(messages: ids.compactMap { id in seed.messages.first { $0.message.id == id }?.message })
+    }
+
+    func fetchMessage(id: String, sessionToken _: String) async throws -> MailboxMessageDetail? {
+        try requireItems()
+        return seed.messages.first { $0.message.id == id }
+    }
+
+    func setMessageRead(id: String, read: Bool, sessionToken _: String) async throws -> MailboxReadReply {
+        guard let index = seed.messages.firstIndex(where: { $0.message.id == id }) else {
+            throw CowtailAPIError.refused("Message not found")
+        }
+        seed.messages[index].message.unread = !read
+        return MailboxReadReply(detail: seed.messages[index], unreadCount: unreadCount)
+    }
+
+    func fetchSenderPreferences(sessionToken _: String) async throws -> [SenderPreference] {
+        seed.senders
+    }
+
+    func setSenderPreference(
+        slug: String,
+        field: SenderPreference.Field,
+        enabled: Bool,
+        expectedRevision: Int?,
+        sessionToken _: String
+    ) async throws -> SenderPreference {
+        guard let index = seed.senders.firstIndex(where: { $0.id == slug }) else {
+            throw CowtailAPIError.refused("Service not found")
+        }
+        if let expectedRevision, seed.senders[index].revision != expectedRevision {
+            throw CowtailAPIError.refused("This service changed since then.")
+        }
+        var saved = seed.senders[index].showing(field, enabled)
+        saved.revision = (saved.revision ?? 0) + 1
+        seed.senders[index] = saved
+        return saved
     }
 }

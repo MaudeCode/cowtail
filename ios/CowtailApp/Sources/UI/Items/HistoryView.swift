@@ -55,56 +55,21 @@ struct HistoryView: View {
         .refreshable { await store.loadHistory(filter) }
     }
 
-    @ViewBuilder
     private var chips: some View {
-        let active = activeFilters
-        if !active.isEmpty {
-            FlowLayout(spacing: 6) {
-                ForEach(active, id: \.key) { chip in
-                    Button {
-                        chip.clear(&filter)
-                    } label: {
-                        HStack(spacing: 4) {
-                            Text(chip.title)
-                            Image(systemName: "xmark").font(.system(.caption2, weight: .bold))
-                        }
-                        .font(.cowtailMono(11, weight: .medium, relativeTo: .caption))
-                        .foregroundStyle(palette.ink)
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 4)
-                        .overlay(Capsule().stroke(palette.border, lineWidth: 1))
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("Remove filter \(chip.title)")
-                    .accessibilityIdentifier("chip.history.\(chip.key)")
-                }
-            }
-            .listRowBackground(Color.clear)
-            .listRowInsets(EdgeInsets(top: 0, leading: 4, bottom: 0, trailing: 4))
-        }
-    }
-
-    private struct FilterChip {
-        let key: String
-        let title: String
-        let clear: (inout HistoryFilter) -> Void
-    }
-
-    private var activeFilters: [FilterChip] {
         var chips: [FilterChip] = []
         if let source = filter.source {
-            chips.append(FilterChip(key: "source", title: source) { $0.source = nil })
+            chips.append(FilterChip(key: "source", title: source) { filter.source = nil })
         }
         if let kind = filter.kind {
-            chips.append(FilterChip(key: "kind", title: kind.rawValue) { $0.kind = nil })
+            chips.append(FilterChip(key: "kind", title: kind.rawValue) { filter.kind = nil })
         }
         if let outcome = filter.outcome {
-            chips.append(FilterChip(key: "outcome", title: outcome.label) { $0.outcome = nil })
+            chips.append(FilterChip(key: "outcome", title: outcome.label) { filter.outcome = nil })
         }
         if let range = filter.range {
-            chips.append(FilterChip(key: "range", title: range.label) { $0.range = nil })
+            chips.append(FilterChip(key: "range", title: range.label) { filter.range = nil })
         }
-        return chips
+        return FilterChips(list: "history", chips: chips)
     }
 
     @ViewBuilder

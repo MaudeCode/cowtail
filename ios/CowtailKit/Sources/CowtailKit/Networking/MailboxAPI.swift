@@ -1,0 +1,209 @@
+import Foundation
+import OpenAPIRuntime
+
+/// All messages and the per-service notification switches, as the owner's session reads and writes them.
+protocol MailboxAPIClient: Sendable {
+    func fetchMessages(
+        _ filter: MailboxFilter,
+        cursor: String?,
+        limit: Int,
+        sessionToken: String
+    ) async throws -> MailboxPage
+    /// The messages one grouped push announced. Nil when the server has no such batch.
+    func fetchBatch(id: String, offset: Int, sessionToken: String) async throws -> MailboxBatchPage?
+    /// Nil when the server has no such message.
+    func fetchMessage(id: String, sessionToken: String) async throws -> MailboxMessageDetail?
+    /// Idempotent: sent twice, the second changes nothing.
+    func setMessageRead(id: String, read: Bool, sessionToken: String) async throws -> MailboxReadReply
+    /// Every registered service, in the server's order.
+    func fetchSenderPreferences(sessionToken: String) async throws -> [SenderPreference]
+    /// Changes one switch of one service. With `expectedRevision`, the server refuses the change
+    /// unless the service still holds that revision.
+    func setSenderPreference(
+        slug: String,
+        field: SenderPreference.Field,
+        enabled: Bool,
+        expectedRevision: Int?,
+        sessionToken: String
+    ) async throws -> SenderPreference
+}
+
+extension CowtailAPI: MailboxAPIClient {
+    func fetchMessages(
+        _ filter: MailboxFilter,
+        cursor: String?,
+        limit: Int,
+        sessionToken: String
+    ) async throws -> MailboxPage {
+        let query = Operations.ListMailboxMessages.Input.Query(
+            source: filter.senderSlug,
+            unread: filter.unreadOnly ? ._true : nil,
+            q: filter.trimmedSearch,
+            cursor: cursor,
+            limit: limit
+        )
+        switch try await sessionClient(sessionToken: sessionToken).listMailboxMessages(query: query) {
+        case .ok(let response):
+            let page = try response.body.json
+            return MailboxPage(
+                messages: page.messages.map(Self.makeMessage),
+                unreadCount: page.badge,
+                historyPending: page.historyPending,
+                nextCursor: page.nextCursor
+            )
+        case .undocumented(let statusCode, let payload):
+            throw await Self.failure("Message list request", statusCode, payload)
+        }
+    }
+
+    func fetchBatch(id: String, offset: Int, sessionToken: String) async throws -> MailboxBatchPage? {
+        let output = try await sessionClient(sessionToken: sessionToken).getMailboxBatch(
+            path: .init(id: id),
+            query: .init(offset: offset)
+        )
+        switch output {
+        case .ok(let response):
+            let batch = try response.body.json
+            return MailboxBatchPage(messages: batch.messages.map(Self.makeMessage), nextOffset: batch.nextOffset)
+        case .notFound:
+            return nil
+        case .undocumented(let statusCode, let payload):
+            throw await Self.failure("Batch request", statusCode, payload)
+        }
+    }
+
+    func fetchMessage(id: String, sessionToken: String) async throws -> MailboxMessageDetail? {
+        switch try await sessionClient(sessionToken: sessionToken).getMailboxMessage(path: .init(id: id)) {
+        case .ok(let response):
+            return Self.makeDetail(try response.body.json.message)
+        case .notFound:
+            return nil
+        case .unauthorized(let response):
+            throw CowtailAPIError.requestFailed(try response.body.json.error)
+        case .undocumented(let statusCode, let payload):
+            throw await Self.failure("Message request", statusCode, payload)
+        }
+    }
+
+    func setMessageRead(id: String, read: Bool, sessionToken: String) async throws -> MailboxReadReply {
+        let output = try await sessionClient(sessionToken: sessionToken).setMailboxRead(
+            path: .init(id: id),
+            body: .json(.init(read: read))
+        )
+        switch output {
+        case .ok(let response):
+            let reply = try response.body.json
+            return MailboxReadReply(detail: Self.makeDetail(reply.message), unreadCount: reply.badge)
+        case .notFound(let response):
+            throw CowtailAPIError.refused(try response.body.json.error)
+        case .undocumented(let statusCode, let payload):
+            throw await Self.failure("Marking the message", statusCode, payload)
+        }
+    }
+
+    func fetchSenderPreferences(sessionToken: String) async throws -> [SenderPreference] {
+        let client = sessionClient(sessionToken: sessionToken)
+        var senders: [SenderPreference] = []
+        var cursor: String?
+        repeat {
+            switch try await client.getServiceNotificationPreferences(query: .init(cursor: cursor)) {
+            case .ok(let response):
+                let page = try response.body.json
+                senders += page.services.map(Self.makeSenderPreference)
+                cursor = page.nextCursor
+            case .undocumented(let statusCode, let payload):
+                throw await Self.failure("Service list request", statusCode, payload)
+            }
+        } while cursor != nil
+        return senders
+    }
+
+    func setSenderPreference(
+        slug: String,
+        field: SenderPreference.Field,
+        enabled: Bool,
+        expectedRevision: Int?,
+        sessionToken: String
+    ) async throws -> SenderPreference {
+        let update = Components.Schemas.ServicePreferenceUpdate(
+            field: field == .notificationsEnabled ? .notificationsEnabled : .allowUrgentWhileMuted,
+            enabled: enabled,
+            expectedRevision: expectedRevision
+        )
+        let output = try await sessionClient(sessionToken: sessionToken).setServiceNotificationPreference(
+            path: .init(source: slug),
+            body: .json(update)
+        )
+        switch output {
+        case .ok(let response):
+            return Self.makeSenderPreference(try response.body.json.service)
+        case .notFound(let response):
+            throw CowtailAPIError.refused(try response.body.json.error)
+        case .undocumented(let statusCode, let payload):
+            throw await Self.failure("Saving the setting", statusCode, payload)
+        }
+    }
+
+    /// A 4xx the contract does not list is still the server turning the request down, in its own
+    /// words when it gave any. Anything else leaves the outcome unknown.
+    private static func failure(_ what: String, _ statusCode: Int, _ payload: UndocumentedPayload) async -> CowtailAPIError {
+        guard (400 ..< 500).contains(statusCode) else {
+            return .requestFailed("\(what) failed with HTTP \(statusCode).")
+        }
+        let body = await responseBodyString(from: payload.body)
+        let detail = (try? JSONDecoder().decode(APIErrorEnvelope.self, from: Data(body.utf8)))?.error
+        return .refused(detail ?? "\(what) failed with HTTP \(statusCode).")
+    }
+
+    private static func makeSender(slug: String, name: String, iconURL: String?) -> MessageSender {
+        MessageSender(slug: slug, name: name, iconURL: iconURL.flatMap(URL.init(string:)))
+    }
+
+    private static func makeMessage(_ row: Components.Schemas.MailboxRow) -> MailboxMessage {
+        MailboxMessage(
+            id: row.id,
+            sender: makeSender(slug: row.source.slug, name: row.source.displayName, iconURL: row.source.iconUrl),
+            title: row.title,
+            hasTitle: row.hasTitle,
+            bodyPreview: row.bodyPreview,
+            receivedAt: date(row.receivedAt),
+            unread: row.unread,
+            itemID: row.itemId
+        )
+    }
+
+    private static func makeDetail(_ detail: Components.Schemas.MailboxDetail) -> MailboxMessageDetail {
+        MailboxMessageDetail(
+            message: MailboxMessage(
+                id: detail.id,
+                sender: makeSender(
+                    slug: detail.source.slug,
+                    name: detail.source.displayName,
+                    iconURL: detail.source.iconUrl
+                ),
+                title: detail.title,
+                hasTitle: detail.hasTitle,
+                bodyPreview: detail.bodyPreview,
+                receivedAt: date(detail.receivedAt),
+                unread: detail.unread,
+                itemID: detail.itemId
+            ),
+            body: detail.body,
+            links: detail.links.compactMap { link in
+                URL(string: link.url).map { ItemLink(label: link.label, url: $0) }
+            }
+        )
+    }
+
+    private static func makeSenderPreference(
+        _ service: Components.Schemas.ServiceNotificationPreference
+    ) -> SenderPreference {
+        SenderPreference(
+            sender: makeSender(slug: service.slug, name: service.displayName, iconURL: service.iconUrl),
+            revision: service.revision,
+            notificationsEnabled: service.notificationsEnabled,
+            allowUrgentWhileMuted: service.allowUrgentWhileMuted,
+            mode: SenderPreference.Mode(rawValue: service.mode.rawValue) ?? .all
+        )
+    }
+}

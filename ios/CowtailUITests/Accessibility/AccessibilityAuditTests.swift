@@ -7,13 +7,21 @@ final class AccessibilityAuditTests: XCTestCase {
     func testInboxPassesTheHitRegionAndDynamicTypeAudit() throws {
         let app = AppLaunching.configuredApp(scenario: "inbox_populated")
         app.launch()
+        XCTAssertTrue(app.element("row.message.message-doorbell").waitForExistence(timeout: 10))
+
+        try app.auditAccessibility()
+    }
+
+    func testActivityPassesTheHitRegionAndDynamicTypeAudit() throws {
+        let app = AppLaunching.configuredApp(scenario: "inbox_populated", startTab: "activity")
+        app.launch()
         XCTAssertTrue(app.element("row.item.alert-crashloop").waitForExistence(timeout: 10))
 
         try app.auditAccessibility()
     }
 
     func testItemPagePassesTheHitRegionAndDynamicTypeAudit() throws {
-        let app = AppLaunching.configuredApp(scenario: "inbox_populated")
+        let app = AppLaunching.configuredApp(scenario: "inbox_populated", startTab: "activity")
         app.launch()
         let row = app.element("row.item.alert-crashloop")
         XCTAssertTrue(row.waitForExistence(timeout: 10))
@@ -25,7 +33,7 @@ final class AccessibilityAuditTests: XCTestCase {
 
     /// The audit lets a 30 pt control through, so the item's icon actions hold Apple's 44 pt minimum here.
     func testItemIconActionsAreAtLeast44PointsSquare() {
-        let app = AppLaunching.configuredApp(scenario: "inbox_populated")
+        let app = AppLaunching.configuredApp(scenario: "inbox_populated", startTab: "activity")
         app.launch()
         let row = app.element("row.item.alert-crashloop")
         XCTAssertTrue(row.waitForExistence(timeout: 10))

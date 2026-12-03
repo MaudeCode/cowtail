@@ -24,13 +24,29 @@ extension ItemState {
     }
 }
 
+/// The symbol shown while a source has no uploaded icon, or while it loads.
+private func symbolName(forSource slug: String) -> String {
+    switch slug {
+    case "alertmanager": "bell.badge"
+    case "hermes": "sparkles"
+    default: "app.badge"
+    }
+}
+
 extension Item {
-    /// The symbol shown while the source has no uploaded icon, or while it loads.
-    var sourceSymbol: String {
-        switch source {
-        case "alertmanager": "bell.badge"
-        case "hermes": "sparkles"
-        default: "app.badge"
+    var sourceSymbol: String { symbolName(forSource: source) }
+}
+
+extension MessageSender {
+    var symbol: String { symbolName(forSource: slug) }
+}
+
+extension SenderPreference.Mode {
+    var label: String {
+        switch self {
+        case .all: "Notifications on"
+        case .urgentOnly: "Urgent only"
+        case .muted: "Muted"
         }
     }
 }

@@ -86,18 +86,21 @@ final class ItemNotificationsTests: XCTestCase {
     }
 
     @MainActor
-    func testOpeningAnItemPushOpensTheItemAndASummaryOpensTheInbox() {
-        let cases: [([String: String], [AppRoute])] = [
-            (["itemId": "item-1", "alertId": "alert-1"], [.item("item-1")]),
-            (["type": "item_batch"], []),
+    func testOpeningAPushOpensExactlyWhatItAnnounced() {
+        // Each push, then the tab it opens and that tab's path.
+        let cases: [([String: String], (AppTab, [AppRoute]))] = [
+            (["mailboxMessageId": "message-1", "itemId": "item-1"], (.inbox, [.message("message-1")])),
+            (["itemId": "item-1", "alertId": "alert-1"], (.activity, [.item("item-1")])),
+            (["type": "item_batch", "batchId": "batch-1"], (.inbox, [.batch("batch-1")])),
+            (["type": "item_batch"], (.inbox, [])),
         ]
-        for (userInfo, path) in cases {
+        for (userInfo, (tab, path)) in cases {
             let router = UniversalLinkRouter.makeForTesting()
             router.openRoundup(RoundupRoute(from: "2026-04-10", to: "2026-04-10"))
 
             XCTAssertTrue(router.handleNotification(userInfo: userInfo), "\(userInfo)")
-            XCTAssertEqual(router.selectedTab, .inbox, "\(userInfo)")
-            XCTAssertEqual(router.inboxPath, path, "\(userInfo)")
+            XCTAssertEqual(router.selectedTab, tab, "\(userInfo)")
+            XCTAssertEqual(tab == .inbox ? router.inboxPath : router.activityPath, path, "\(userInfo)")
         }
     }
 

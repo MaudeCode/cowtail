@@ -3,34 +3,34 @@ import XCTest
 @testable import Cowtail
 
 @MainActor
-final class HostedInboxTests: XCTestCase {
-    func testPopulatedInboxShowsItsSectionsInOrder() throws {
-        let screen = try hostInbox(.inboxPopulated)
+final class HostedActivityTests: XCTestCase {
+    func testPopulatedActivityShowsItsSectionsInOrder() throws {
+        let screen = try hostActivity(.inboxPopulated)
         defer { screen.close() }
         let sections = ["section.Needs you", "section.Hermes is on it", "section.Upcoming"]
-        screen.assertVisible(sections)
-        screen.assertVerticalOrder(sections)
+        screen.assertVisible(Array(sections.prefix(1)))
+        XCTAssertEqual(try screen.scrolledOrder(of: sections), sections)
     }
 
-    func testHermesStatusIsBesideClusterStatus() throws {
-        let screen = try hostInbox(.inboxPopulated)
+    func testClusterAndHermesRowsShowTheirStatusAboveTheItems() throws {
+        let screen = try hostActivity(.inboxPopulated)
         defer { screen.close() }
-        screen.assertVisible(["chip.inbox.cluster", "chip.inbox.hermes"])
-        let cluster = try XCTUnwrap(screen.element("chip.inbox.cluster"))
-        let hermes = try XCTUnwrap(screen.element("chip.inbox.hermes"))
-        XCTAssertEqual(hermes.accessibilityLabel, "Hermes green")
-        XCTAssertGreaterThan(hermes.accessibilityFrame.minX, cluster.accessibilityFrame.maxX)
+        let order = ["row.activity.cluster", "row.activity.hermes", "row.activity.history", "section.Needs you"]
+        screen.assertVisible(order)
+        screen.assertVerticalOrder(order)
+        screen.assertLabel("Cluster, HEALTH_OK", for: "row.activity.cluster")
+        screen.assertLabel("Hermes, green", for: "row.activity.hermes")
     }
 
-    func testEmptyInboxShowsAllClear() throws {
-        let screen = try hostInbox(.inboxEmpty)
+    func testEmptyActivityShowsAllClear() throws {
+        let screen = try hostActivity(.inboxEmpty)
         defer { screen.close() }
-        screen.assertVisible(["empty.inbox.all-clear"])
+        screen.assertVisible(["empty.activity.all-clear"])
         XCTAssertNil(screen.element("section.Needs you"))
     }
 
-    func testFailedInboxLoadShowsError() throws {
-        let screen = try hostInbox(.inboxError)
+    func testFailedActivityLoadShowsError() throws {
+        let screen = try hostActivity(.inboxError)
         defer { screen.close() }
         screen.assertVisible(["text.inbox.error"])
     }
@@ -56,7 +56,7 @@ final class HostedInboxTests: XCTestCase {
         let store = UITestScenario.fixtureStore(.inboxPopulated)
         await store.refresh()
         let item = try XCTUnwrap(store.inbox?[keyPath: source].first { $0.id == itemID })
-        let screen = try hostInbox(store)
+        let screen = try hostActivity(store)
         defer { screen.close() }
 
         await store.perform(action, on: item)
@@ -66,12 +66,12 @@ final class HostedInboxTests: XCTestCase {
         let order = destination == "Needs you"
             ? [section, row, "section.Hermes is on it"]
             : [section, row, "section.Upcoming"]
-        screen.assertVisible(order)
-        screen.assertVerticalOrder(order)
+        screen.assertVisible([section, row])
+        XCTAssertEqual(try screen.scrolledOrder(of: order), order)
     }
 
     func testEndingMaintenanceRemovesBanner() throws {
-        let screen = try hostInbox(.inboxMaintenance)
+        let screen = try hostActivity(.inboxMaintenance)
         defer { screen.close() }
         let banner = "text.maintenance.window-upgrade"
         screen.assertVisible([banner, "section.Needs you"])
@@ -84,7 +84,7 @@ final class HostedInboxTests: XCTestCase {
     }
 
     func testRowsStartWithTheirSourceName() throws {
-        let screen = try hostInbox(.inboxPopulated)
+        let screen = try hostActivity(.inboxPopulated)
         defer { screen.close() }
         let sources = ["approval-ingress": "Hermes", "alert-crashloop": "Alertmanager", "factory-merge": "Factory"]
         screen.assertVisible(sources.keys.map { "row.item.\($0)" })
@@ -95,9 +95,9 @@ final class HostedInboxTests: XCTestCase {
     }
 
     func testMaintenanceSheetStartsSelectedWindow() throws {
-        let screen = try hostInbox(.inboxPopulated)
+        let screen = try hostActivity(.inboxPopulated)
         defer { screen.close() }
-        let wrench = "button.inbox.maintenance"
+        let wrench = "button.activity.maintenance"
         screen.assertVisible([wrench])
         XCTAssertEqual(screen.element(wrench)?.accessibilityLabel, "Start a maintenance window")
         try screen.activate(wrench)
@@ -117,12 +117,12 @@ final class HostedInboxTests: XCTestCase {
         XCTAssertTrue(screen.element(banner)?.accessibilityLabel?.contains("Disk swap") == true)
     }
 
-    private func hostInbox(_ scenario: UITestScenario.Name) throws -> HostedScreen {
-        try hostInbox(UITestScenario.fixtureStore(scenario))
+    private func hostActivity(_ scenario: UITestScenario.Name) throws -> HostedScreen {
+        try hostActivity(UITestScenario.fixtureStore(scenario))
     }
 
-    private func hostInbox(_ store: CowtailStore) throws -> HostedScreen {
-        try HostedScreen(NavigationStack { InboxView() }
+    private func hostActivity(_ store: CowtailStore) throws -> HostedScreen {
+        try HostedScreen(NavigationStack { ActivityView() }
             .environment(store)
             .environmentObject(UniversalLinkRouter.shared))
     }

@@ -12,18 +12,27 @@ extension UITestScenario {
             notificationCenter: FakeNotificationCenter()
         )
     }
+
+    static func fixtureMailbox(_ scenario: Name) -> MailboxStore {
+        MailboxStore(
+            api: SeededCowtailAPI(seed: UITestScenario(named: scenario).seed.server),
+            sessionToken: { "fixture-session" },
+            notificationCenter: FakeNotificationCenter()
+        )
+    }
 }
 
 extension HostedScreen {
     static func root(_ scenario: UITestScenario.Name, settings: Bool = false) throws -> HostedScreen {
         let runtime = AppRuntime.make(configuration: AppLaunchConfiguration(
             mode: .uiTesting(scenario), resetPersistentState: true,
-            deepLinkURL: nil, selectedTab: settings ? .settings : .inbox
+            deepLinkURL: nil, startScreen: settings ? "settings" : nil
         ))
         return try HostedScreen(RootView()
             .environmentObject(runtime.appleAccountManager)
             .environmentObject(runtime.appSessionManager)
             .environment(runtime.cowtailStore)
+            .environment(runtime.mailboxStore)
             .environmentObject(runtime.oidcSignIn)
             .environmentObject(runtime.notificationManager)
             .environmentObject(runtime.themeSettings)

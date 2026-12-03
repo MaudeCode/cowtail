@@ -1,9 +1,9 @@
 import XCTest
 
 @MainActor
-final class InboxFlowTests: XCTestCase {
+final class ActivityFlowTests: XCTestCase {
     func testALongPressShowsTheItemsActionsThenItsAlertCalls() {
-        let app = AppLaunching.configuredApp(scenario: "inbox_populated")
+        let app = AppLaunching.configuredApp(scenario: "inbox_populated", startTab: "activity")
         app.launch()
 
         let row = app.element("row.item.alert-crashloop")
@@ -22,7 +22,7 @@ final class InboxFlowTests: XCTestCase {
     }
 
     func testAFullTrailingSwipeAcknowledgesTheItem() {
-        let app = AppLaunching.configuredApp(scenario: "inbox_populated")
+        let app = AppLaunching.configuredApp(scenario: "inbox_populated", startTab: "activity")
         app.launch()
 
         let row = app.element("row.item.alert-crashloop")
@@ -37,7 +37,7 @@ final class InboxFlowTests: XCTestCase {
     }
 
     func testAFullTrailingSwipeOnAnApprovalTakesNoAction() {
-        let app = AppLaunching.configuredApp(scenario: "inbox_populated")
+        let app = AppLaunching.configuredApp(scenario: "inbox_populated", startTab: "activity")
         app.launch()
 
         let row = app.element("row.item.approval-ingress")
@@ -51,7 +51,7 @@ final class InboxFlowTests: XCTestCase {
     }
 
     func testALeadingSwipeApprovesAndMovesTheItemOutOfNeedsYou() {
-        let app = AppLaunching.configuredApp(scenario: "inbox_populated")
+        let app = AppLaunching.configuredApp(scenario: "inbox_populated", startTab: "activity")
         app.launch()
 
         let row = app.element("row.item.approval-ingress")
@@ -69,7 +69,7 @@ final class InboxFlowTests: XCTestCase {
     }
 
     func testAPickedSnoozeMovesTheItemIntoUpcoming() {
-        let app = AppLaunching.configuredApp(scenario: "inbox_populated")
+        let app = AppLaunching.configuredApp(scenario: "inbox_populated", startTab: "activity")
         app.launch()
 
         let row = app.element("row.item.alert-crashloop")
@@ -82,7 +82,8 @@ final class InboxFlowTests: XCTestCase {
         XCTAssertTrue(fourHours.waitForExistence(timeout: 10))
         fourHours.tap()
 
-        let upcoming = app.element("section.Upcoming")
+        // Upcoming starts below the first screen of the list.
+        let upcoming = app.scrolledTo("section.Upcoming")
         let inUpcoming = NSPredicate { _, _ in
             row.exists && upcoming.exists && row.frame.minY > upcoming.frame.minY
         }
@@ -91,7 +92,7 @@ final class InboxFlowTests: XCTestCase {
     }
 
     func testALeadingSwipeUnsnoozesTheItemBackToTheInbox() {
-        let app = AppLaunching.configuredApp(scenario: "inbox_populated")
+        let app = AppLaunching.configuredApp(scenario: "inbox_populated", startTab: "activity")
         app.launch()
 
         XCTAssertTrue(app.element("section.Needs you").waitForExistence(timeout: 10))
@@ -111,13 +112,13 @@ final class InboxFlowTests: XCTestCase {
     }
 
     func testColdOfflineLaunchShowsCachedInboxAndRetry() {
-        let app = AppLaunching.configuredApp(scenario: "inbox_cached_offline")
+        let app = AppLaunching.configuredApp(scenario: "inbox_cached_offline", startTab: "activity")
         app.launch()
 
         XCTAssertTrue(app.element("text.stale.as-of").waitForExistence(timeout: 10))
         XCTAssertTrue(app.element("row.item.approval-ingress").exists)
         XCTAssertTrue(app.buttons["button.stale.retry"].exists)
-        XCTAssertFalse(app.element("empty.inbox.all-clear").exists)
+        XCTAssertFalse(app.element("empty.activity.all-clear").exists)
 
         let screenshot = XCTAttachment(screenshot: app.screenshot())
         screenshot.name = "Inbox restored offline"

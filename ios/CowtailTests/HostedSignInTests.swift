@@ -10,7 +10,7 @@ final class HostedSignInTests: XCTestCase {
         try screen.activate("button.sign-in.oidc")
         screen.assertVisible(["button.notification-step.not-now", "button.notification-step.turn-on"])
         try screen.activate("button.notification-step.not-now")
-        screen.assertVisible(["button.inbox.settings"])
+        screen.assertVisible(["button.inbox.filter"])
     }
 
     func testSigningOutFromSettingsReturnsToSignIn() throws {

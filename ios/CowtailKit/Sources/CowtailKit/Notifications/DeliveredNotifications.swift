@@ -1,20 +1,27 @@
 import Foundation
 import UserNotifications
 
-/// A delivered notification and the items it announces: one for an item push, every item of a
-/// `today` batch that lists them, none for anything else (the roundup, a test notification).
+/// A delivered notification and what it announces: the message a push carried, and its item for
+/// an item push or every item of a `today` batch that lists them. Anything else (the roundup, a
+/// test notification) announces neither.
 struct DeliveredItemNotification: Equatable, Sendable {
     let identifier: String
     let itemIDs: [String]
+    var messageID: String?
 
-    init(identifier: String, itemIDs: [String]) {
+    init(identifier: String, itemIDs: [String], messageID: String? = nil) {
         self.identifier = identifier
         self.itemIDs = itemIDs
+        self.messageID = messageID
     }
 
     init(identifier: String, userInfo: [AnyHashable: Any]) {
         let itemIDs = (userInfo["itemId"] as? String).map { [$0] } ?? userInfo["itemIds"] as? [String]
-        self.init(identifier: identifier, itemIDs: itemIDs ?? [])
+        self.init(
+            identifier: identifier,
+            itemIDs: itemIDs ?? [],
+            messageID: userInfo["mailboxMessageId"] as? String
+        )
     }
 }
 
@@ -74,6 +81,19 @@ enum DeliveredNotifications {
     /// Applied on every inbox load, which every return to the foreground runs: the guarantee.
     static func show(badge: Int, liveItemIDs: Set<String>, in center: any DeliveredNotificationCenter) async {
         await update(badge: badge, in: center) { !liveItemIDs.contains($0) }
+    }
+
+    /// Applied on every read of All messages and every read-state write: the badge is the
+    /// server's unread count, and a notification goes once the message it carried is read.
+    static func show(unreadCount: Int, readMessageIDs: Set<String>, in center: any DeliveredNotificationCenter) async {
+        await center.setBadgeCount(unreadCount)
+        guard !readMessageIDs.isEmpty else { return }
+        let read = await center.deliveredItemNotifications()
+            .filter { $0.messageID.map(readMessageIDs.contains) ?? false }
+            .map(\.identifier)
+        if !read.isEmpty {
+            await center.removeDeliveredNotifications(withIdentifiers: read)
+        }
     }
 
     fileprivate static func update(

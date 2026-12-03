@@ -55,9 +55,10 @@ final class HostedItemsTests: XCTestCase {
     func testActionsArePinnedAboveTabBar() throws {
         let router = UniversalLinkRouter.shared
         router.openItem("alert-crashloop")
-        defer { router.openInbox() }
+        defer { router.openActivity() }
         let screen = try HostedScreen(ContentView()
             .environment(UITestScenario.fixtureStore(.inboxPopulated))
+            .environment(UITestScenario.fixtureMailbox(.inboxPopulated))
             .environmentObject(router))
         defer { screen.close() }
         let actions = ["ack", "snooze", "retry", "mark-noise", "escalate"]
@@ -92,10 +93,9 @@ final class HostedItemsTests: XCTestCase {
     }
 
     private func alertLink(_ path: String, scenario: UITestScenario.Name) throws -> HostedScreen {
-        let router = UniversalLinkRouter.shared
-        defer { router.openInbox() }
+        let router = UniversalLinkRouter.makeForTesting()
         XCTAssertTrue(router.handle(try XCTUnwrap(AppConfig.resolvePublicURL(from: path))))
-        let route = try XCTUnwrap(router.inboxPath.last)
+        let route = try XCTUnwrap(router.activityPath.last)
         return try host(route, scenario: scenario)
     }
 }
