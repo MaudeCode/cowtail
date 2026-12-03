@@ -1,82 +1,68 @@
-@import url("https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=DM+Mono:wght@300;400;500&display=swap");
 @import "tailwindcss";
 
+/* The one token set for the web, the iOS app's cowtail palette (ThemeSystem.swift, and the .ios
+   variables in docs/mockups/app-rewrite.html). Dark here, light below; the system appearance
+   picks. Text is the system font stack; monospace is only for commands, output and identifiers. */
 @theme {
-  --font-sans: "Space Grotesk", sans-serif;
-  --font-mono: "DM Mono", monospace;
+  --color-*: initial;
+  --color-white: #fff;
 
-  /* Override Tailwind's default grays with our dark theme grays */
-  --color-gray-100: #2a2a2e;
-  --color-gray-200: #3a3a3f;
-  --color-gray-400: #6e6e76;
-  --color-gray-600: #9a9aa2;
+  /* Lists on the canvas, the page being read on the surface, the selected row, sender icons
+     and chips raised. */
+  --color-bg: #0b0b0d;
+  --color-surface: #151518;
+  --color-surface-2: #232327;
+  --color-fill: #ffffff14;
+  --color-txt: #f2f2f5;
+  --color-gray-600: #9999a3;
+  --color-gray-400: #ffffff40;
+  --color-gray-200: #ffffff26;
+  --color-line: #ffffff17;
 
-  /* Custom theme colors */
-  --color-bg: #0e0e10;
-  --color-surface: #161618;
-  --color-surface-2: #1c1c1f;
-  --color-txt: #e8e8ea;
-  --color-accent: #b8242c;
-  --color-accent-dim: rgba(184, 36, 44, 0.6);
-  --color-outcome-fixed: #2d9b52;
-  --color-self-resolved: #3a7bd5;
-  --color-noise: #5a5a64;
-  --color-escalated: #d4880a;
-  --color-glow: rgba(184, 36, 44, 0.08);
-  --color-grid-line: rgba(255, 255, 255, 0.025);
+  /* Colour only carries a state: red unread or failed, green handled, amber waiting on the
+     owner, blue Hermes at work. */
+  --color-accent: #e6474d;
+  --color-ok: #45bf73;
+  --color-warn: #f5ad33;
+  --color-info: #5c99f5;
 
-  /* Item rewrite palette (docs/mockups/app-rewrite.html) */
-  --color-line: #26262a;
-  --color-accent-text: #ec6168;
-  --color-ok: #3fb868;
-  --color-info: #5b96e8;
-  --color-warn: #e0a030;
+  --shadow-pop: 0 12px 30px #0000004d;
+}
+
+@media (prefers-color-scheme: light) {
+  :root {
+    --color-bg: #f2f2f4;
+    --color-surface: #fff;
+    --color-surface-2: #e5e5ea;
+    --color-fill: #0000000d;
+    --color-txt: #121217;
+    --color-gray-600: #6b6b75;
+    --color-gray-400: #00000038;
+    --color-gray-200: #00000026;
+    --color-line: #00000017;
+    --color-accent: #cc2933;
+    --color-ok: #218c4a;
+    --color-warn: #b87300;
+    --color-info: #266bd1;
+    --shadow-pop: 0 12px 30px #00000026;
+  }
+}
+
+:root {
+  color-scheme: light dark;
 }
 
 html,
 body {
-  background: #0e0e10;
-  color: #e8e8ea;
-  font-family: "Space Grotesk", sans-serif;
+  background: var(--color-bg);
+  color: var(--color-txt);
+  font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   overscroll-behavior: none;
 }
 
-:root {
-  color-scheme: dark;
-}
-
-/* ===== Custom utilities Tailwind can't express ===== */
-
-.grid-bg {
-  background-image:
-    repeating-linear-gradient(
-      90deg,
-      var(--color-grid-line) 0,
-      var(--color-grid-line) 1px,
-      transparent 1px,
-      transparent
-    ),
-    repeating-linear-gradient(
-      0deg,
-      var(--color-grid-line) 0,
-      var(--color-grid-line) 1px,
-      transparent 1px,
-      transparent
-    );
-  background-size: 60px 60px;
-}
-
-.title-glow {
-  text-shadow: 0 0 30px var(--color-accent-dim);
-}
-
-.severity-glow-critical {
-  text-shadow: 0 0 12px var(--color-accent-dim);
-}
-
-/* A table of rows split by hairlines, under a mono uppercase header. */
+/* A table of rows split by hairlines, under sentence case column heads. */
 .data-table {
   width: 100%;
   border-collapse: collapse;
@@ -84,15 +70,12 @@ body {
 }
 
 .data-table th {
-  font-family: var(--font-mono);
-  font-size: 0.65rem;
-  font-weight: 400;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
+  font-size: 0.75rem;
+  font-weight: 500;
   color: var(--color-gray-600);
   text-align: left;
   padding: 10px 10px 5px 0;
-  border-bottom: 1px solid var(--color-gray-200);
+  border-bottom: 1px solid var(--color-line);
   white-space: nowrap;
 }
 
@@ -112,8 +95,8 @@ body {
   width: 100%;
   min-width: 0;
   padding: 0.45rem 0.6rem;
-  border: 1px solid var(--color-line);
-  border-radius: 0.4rem;
-  background: var(--color-bg);
+  border: 0;
+  border-radius: 0.5rem;
+  background: var(--color-fill);
   color: var(--color-txt);
 }

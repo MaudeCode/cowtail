@@ -3,10 +3,11 @@ import { useState, type FormEvent } from "react";
 
 import { useRunbookRun } from "../../lib/queries";
 import { ActionError, Icon, IconButton } from "../ui";
+import { buttonTone } from "../ui/IconButton";
 
 const textButtonShape =
-  "h-[26px] cursor-pointer rounded-[7px] border px-2 text-[0.7rem] disabled:cursor-default disabled:opacity-50";
-export const textButton = `${textButtonShape} border-gray-200 bg-surface-2 text-txt`;
+  "h-[26px] cursor-pointer rounded-[7px] px-2 text-[0.7rem] disabled:cursor-default disabled:opacity-50";
+export const textButton = `${textButtonShape} ${buttonTone.plain}`;
 
 type Script = { id: string; name: string; confirmText?: string; needsAuth?: boolean };
 
@@ -82,7 +83,7 @@ export default function RunScriptButton({
           open
           aria-label={`Run ${script.name}`}
           onKeyDown={(event) => event.key === "Escape" && setConfirming(false)}
-          className="absolute top-full right-0 left-auto z-10 m-0 mt-1.5 w-[280px] max-w-[calc(100vw-32px)] rounded-[10px] border border-gray-200 bg-surface-2 px-3 py-2 text-left text-txt shadow-[0_14px_34px_#000c]"
+          className="absolute top-full right-0 left-auto z-10 m-0 mt-1.5 w-[280px] max-w-[calc(100vw-32px)] rounded-[10px] border border-gray-200 bg-surface-2 px-3 py-2 text-left text-txt shadow-pop"
         >
           <p className="text-[0.8rem] whitespace-pre-wrap [overflow-wrap:anywhere]">
             {script.confirmText}
@@ -91,7 +92,7 @@ export default function RunScriptButton({
             <IconButton icon="x" label="Cancel" onClick={() => setConfirming(false)} />
             <button
               type="submit"
-              className={`${textButtonShape} border-[#b8242c99] bg-[#b8242c1f] text-accent-text`}
+              className={`${textButtonShape} ${buttonTone.no}`}
               disabled={run.isPending}
               aria-busy={run.isPending}
             >

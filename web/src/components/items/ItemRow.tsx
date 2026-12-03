@@ -108,7 +108,7 @@ export default function ItemRow({
         ) : variant === "needsYou" ? (
           <ItemActions item={item} />
         ) : (
-          <span className="shrink-0 font-mono text-[0.7rem] text-gray-600">
+          <span className="shrink-0 text-[0.7rem] text-gray-600 tabular-nums">
             {formatAge(item.latestUpdate?.at ?? item.updatedAt, now)}
           </span>
         )

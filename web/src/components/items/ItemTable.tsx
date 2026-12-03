@@ -12,7 +12,7 @@ function IncidentRow({ item }: { item: ItemRecord }) {
   const incident = item.incident!;
   return (
     <tr>
-      <td className="font-mono text-[0.7rem] whitespace-nowrap text-gray-600">
+      <td className="text-[0.7rem] whitespace-nowrap text-gray-600 tabular-nums">
         {formatClock(incident.startedAt)}
       </td>
       <td className="max-[599px]:hidden">Incident</td>
@@ -27,10 +27,10 @@ function IncidentRow({ item }: { item: ItemRecord }) {
       <td>
         <Badge tone={incidentStateTone[incident.state]}>{incident.state}</Badge>
       </td>
-      <td className="font-mono text-[0.7rem] whitespace-nowrap text-gray-600">
+      <td className="text-[0.7rem] whitespace-nowrap text-gray-600 tabular-nums">
         {formatDuration(incident.durationMs)}
       </td>
-      <td className="font-mono text-[0.7rem] text-gray-600">–</td>
+      <td className="text-[0.7rem] text-gray-600">–</td>
     </tr>
   );
 }
@@ -40,7 +40,7 @@ function Row({ item }: { item: ItemRecord }) {
   const result = itemResult(item);
   return (
     <tr>
-      <td className="font-mono text-[0.7rem] whitespace-nowrap text-gray-600">
+      <td className="text-[0.7rem] whitespace-nowrap text-gray-600 tabular-nums">
         {formatClock(item.createdAt)}
       </td>
       <td className="max-[599px]:hidden">{item.sourceInfo.displayName}</td>
@@ -62,10 +62,10 @@ function Row({ item }: { item: ItemRecord }) {
       <td>
         <Badge tone={result.tone}>{result.label}</Badge>
       </td>
-      <td className="font-mono text-[0.7rem] whitespace-nowrap text-gray-600">
+      <td className="text-[0.7rem] whitespace-nowrap text-gray-600 tabular-nums">
         {item.resolvedAfterMs === undefined ? "–" : formatDuration(item.resolvedAfterMs)}
       </td>
-      <td className="font-mono text-[0.7rem] text-gray-600" title={item.fix?.description}>
+      <td className="text-[0.7rem] text-gray-600" title={item.fix?.description}>
         {item.fix ? (item.fix.commit?.slice(0, 7) ?? item.fix.scope) : "–"}
       </td>
     </tr>
@@ -106,11 +106,7 @@ export default function ItemTable({
             <Fragment key={item.id}>
               {startsDay && (
                 <tr>
-                  <th
-                    colSpan={columns.length}
-                    scope="colgroup"
-                    className="!pt-3.5 !tracking-[0.13em]"
-                  >
+                  <th colSpan={columns.length} scope="colgroup" className="!pt-3.5">
                     {formatDay(day)}
                     <span className="float-right">{dayCount.get(day)}</span>
                   </th>

@@ -233,7 +233,7 @@ test.each(["/activity", "/cluster"])(
 
     renderApp(route);
 
-    expect(await screen.findByText("pipeline ok")).toBeInTheDocument();
+    expect(await screen.findByText("Pipeline ok")).toBeInTheDocument();
     expect(screen.getByText(/2m ago/)).toBeInTheDocument();
   },
 );
@@ -1501,7 +1501,7 @@ describe("item detail", () => {
       within(section)
         .getAllByRole("cell")
         .map((cell) => cell.textContent),
-    ).toEqual(["12 Nov", "fixed", "OOMKilled at 256Mi", "7be01d4"]);
+    ).toEqual(["12 Nov", "Fixed", "OOMKilled at 256Mi", "7be01d4"]);
   });
 });
 
@@ -1533,7 +1533,7 @@ describe("Hermes", () => {
         .getAllByRole("link")
         .map((link) => link.textContent),
     ).toEqual(["Inbox", "Cluster", "History", "Hermes", "Settings"]);
-    const chip = screen.getByText("hermes").parentElement!;
+    const chip = screen.getAllByText("Hermes").find((label) => !label.closest("a"))!.parentElement!;
     await waitFor(() => expect(chip.querySelector("i")).toHaveClass("bg-warn"));
   });
 
@@ -1586,10 +1586,10 @@ describe("Hermes", () => {
     expect(restart.closest("div.border-b")).toHaveTextContent(
       "Restart Hermes gatewayAsks to confirm",
     );
-    expect(restart).toHaveClass("text-accent-text");
+    expect(restart).toHaveClass("text-accent");
     const runner = screen.getByRole("button", { name: "Run Restart script runner" });
     expect(runner.closest("div.border-b")).not.toHaveTextContent("Asks to confirm");
-    expect(runner).not.toHaveClass("text-accent-text");
+    expect(runner).not.toHaveClass("text-accent");
     expect(screen.getByRole("button", { name: "Run Disk usage" })).toBeDisabled();
   });
 
@@ -1750,7 +1750,7 @@ describe("incidents", () => {
 
     expect(await screen.findByRole("heading", { level: 1 })).toHaveTextContent("Storage outage");
     expect(sectionLabels()).toEqual(["Timeline", "Postmortem", "Members"]);
-    expect(screen.getByText("item_added · CephHealthErr")).toBeInTheDocument();
+    expect(screen.getByText("Added to incident · CephHealthErr")).toBeInTheDocument();
     expect(screen.getByText("Same Alertmanager group")).toBeInTheDocument();
     expect(screen.getByRole("heading", { level: 4, name: "Summary" })).toBeInTheDocument();
     expect(screen.getByText("47 minutes").tagName).toBe("STRONG");

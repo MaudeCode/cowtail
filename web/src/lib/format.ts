@@ -105,3 +105,8 @@ export function formatWhen(at: number, now = Date.now()) {
 export function formatPercent(share: number) {
   return `${Math.round(share * 1000) / 10}%`;
 }
+
+// A word the server sends, such as a state or a severity, as the start of a phrase.
+export function sentenceCase(word: string) {
+  return word.charAt(0).toUpperCase() + word.slice(1);
+}

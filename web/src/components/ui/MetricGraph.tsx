@@ -43,7 +43,7 @@ export default function MetricGraph({ graph }: { graph: ItemGraphResponse }) {
       width="100%"
       role="img"
       aria-label={label}
-      className="my-2 block font-mono text-[9px]"
+      className="my-2 block text-[9px] tabular-nums"
     >
       {band && band.end > band.start && (
         <rect
@@ -62,9 +62,9 @@ export default function MetricGraph({ graph }: { graph: ItemGraphResponse }) {
             y1={y(threshold.value)}
             y2={y(threshold.value)}
             strokeDasharray="4 4"
-            className="stroke-accent-text"
+            className="stroke-accent"
           />
-          <text x={4} y={y(threshold.value) - 5} className="fill-accent-text">
+          <text x={4} y={y(threshold.value) - 5} className="fill-accent">
             {thresholdText}
           </text>
         </>

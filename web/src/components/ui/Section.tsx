@@ -2,12 +2,16 @@ import type { ReactNode } from "react";
 
 import { errorMessage } from "../../lib/api";
 
-// A section is a small uppercase mono label over rows or a table split by hairlines.
+// A section is a sentence case heading in the text face over rows or a table split by hairlines.
 export function SectionLabel({ label, detail }: { label: ReactNode; detail?: ReactNode }) {
   return (
-    <h2 className="flex items-center gap-2 border-b border-gray-200 pt-3.5 pb-1.5 font-mono text-[0.65rem] font-normal uppercase tracking-[0.13em] text-gray-600">
+    <h2 className="flex items-center gap-2 border-b border-line pt-[18px] pb-1.5 text-[0.8125rem] font-semibold text-txt">
       <span>{label}</span>
-      {detail !== undefined && <span className="ml-auto flex items-center gap-2">{detail}</span>}
+      {detail !== undefined && (
+        <span className="ml-auto flex items-center gap-2 font-normal text-gray-600 tabular-nums">
+          {detail}
+        </span>
+      )}
     </h2>
   );
 }
@@ -43,7 +47,7 @@ export function KeyValue({ label, children }: { label: ReactNode; children?: Rea
 
 // Command output: a monospace block that wraps instead of scrolling sideways.
 export const outputBlock =
-  "border-l-2 border-gray-200 bg-surface px-2 py-1.5 font-mono text-[0.68rem] leading-[1.45] whitespace-pre-wrap text-[#c9c9cf] [overflow-wrap:anywhere]";
+  "rounded-lg bg-fill px-2.5 py-2 font-mono text-[0.7rem] leading-[1.45] whitespace-pre-wrap text-txt [overflow-wrap:anywhere]";
 
 export function Empty({ children }: { children: ReactNode }) {
   return <p className="border-b border-line py-2 text-[0.8rem] text-gray-600">{children}</p>;
@@ -53,7 +57,7 @@ export function Empty({ children }: { children: ReactNode }) {
 export function ActionError({ error }: { error: unknown }) {
   if (!error) return null;
   return (
-    <p role="alert" className="text-[0.7rem] text-accent-text">
+    <p role="alert" className="text-[0.7rem] text-accent">
       {errorMessage(error)}
     </p>
   );
@@ -61,7 +65,7 @@ export function ActionError({ error }: { error: unknown }) {
 
 export function QueryError({ error }: { error: unknown }) {
   return (
-    <p role="alert" className="py-2 text-[0.8rem] text-accent-text">
+    <p role="alert" className="py-2 text-[0.8rem] text-accent">
       {errorMessage(error)}
     </p>
   );

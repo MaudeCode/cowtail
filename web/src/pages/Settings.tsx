@@ -177,7 +177,7 @@ export default function Settings() {
                 Quiet hours
                 <div className="text-[0.7rem] text-gray-600">
                   Holds back <span className="text-warn">today</span> pushes.{" "}
-                  <span className="text-accent-text">now</span> always pushes.
+                  <span className="text-accent">now</span> always pushes.
                 </div>
               </>
             }

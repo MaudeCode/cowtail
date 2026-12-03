@@ -4,7 +4,6 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Cowtail rewrite mockups</title>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=DM+Mono:wght@400;500&display=swap">
 <style>
 :root{color-scheme:dark light}
 body{margin:0;font-family:var(--font-sans,system-ui,sans-serif);color:var(--foreground,CanvasText);font-size:14px}
@@ -27,10 +26,10 @@ figcaption{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:13px
 
 /* ---- mock surface: Cowtail's own palette ---- */
 .m{--bg:#0e0e10;--sf:#161618;--sf2:#1c1c1f;--ln:#26262a;--ln2:#3a3a3f;--mut:#9a9aa2;--dim:#6e6e76;--tx:#e8e8ea;--acc:#b8242c;--acct:#ec6168;--ok:#3fb868;--info:#5b96e8;--warn:#e0a030;
-  background:var(--bg);color:var(--tx);font:12px/1.4 "Space Grotesk",system-ui,sans-serif;text-align:left}
+  background:var(--bg);color:var(--tx);font:12px/1.4 system-ui,-apple-system,sans-serif;text-align:left}
 .m *{box-sizing:border-box}
 .m svg:not(.ch){width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
-.mono,.lab,.chip,.m th{font-family:"DM Mono",ui-monospace,monospace}
+.mono,.lab,.chip,.m th{font-family:ui-monospace,"SF Mono",monospace}
 .lab{font-size:9.5px;letter-spacing:.13em;text-transform:uppercase;color:var(--mut);display:flex;gap:8px;align-items:center;padding:14px 0 5px;border-bottom:1px solid var(--ln2)}
 .lab>:last-child:not(:first-child){margin-left:auto}
 .row{display:flex;gap:9px;align-items:flex-start;padding:8px 0;border-bottom:1px solid var(--ln)}
@@ -61,23 +60,23 @@ figcaption{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:13px
 .kv{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px solid var(--ln);align-items:center}
 .kv>:first-child{min-width:0}
 .kv>:last-child{color:var(--mut);text-align:right;white-space:nowrap;flex:none}
-.num{font:500 18px "DM Mono",monospace}
+.num{font:500 18px ui-monospace,monospace}
 .cnt{display:flex;gap:14px;padding:8px 0 0;color:var(--mut);font-size:11px}
-.cnt b{color:var(--tx);font:500 15px "DM Mono",monospace;margin-right:4px}
+.cnt b{color:var(--tx);font:500 15px ui-monospace,monospace;margin-right:4px}
 .tl{list-style:none;margin:8px 0 0;padding:0}
 .tl li{position:relative;padding:0 0 12px 16px;border-left:1px solid var(--ln2);margin-left:4px}
 .tl li::before{content:"";position:absolute;left:-4px;top:4px;width:7px;height:7px;border-radius:50%;background:var(--dim)}
 .tl li:last-child{border-color:transparent;padding-bottom:0}
 .tl .h::before{background:var(--info)}.tl .u::before{background:var(--warn)}.tl .o::before{background:var(--ok)}.tl .al::before{background:var(--acc)}
-.tl time{float:right;font:10px "DM Mono",monospace;color:var(--mut)}
-.tl .ty{font:9.5px "DM Mono",monospace;color:var(--mut);text-transform:uppercase;letter-spacing:.08em}
+.tl time{float:right;font:10px ui-monospace,monospace;color:var(--mut)}
+.tl .ty{font:9.5px ui-monospace,monospace;color:var(--mut);text-transform:uppercase;letter-spacing:.08em}
 .vol{display:flex;gap:6px;align-items:flex-end;padding-top:10px}
-.vol div{flex:1;display:flex;flex-direction:column;align-items:stretch;gap:1px;font:9.5px "DM Mono",monospace;color:var(--mut);text-align:center}
+.vol div{flex:1;display:flex;flex-direction:column;align-items:stretch;gap:1px;font:9.5px ui-monospace,monospace;color:var(--mut);text-align:center}
 .vol i{display:block;background:var(--acc)}.vol i.h{background:var(--info)}.vol i.x{background:var(--dim)}
-.leg{display:flex;gap:12px;font:9.5px "DM Mono",monospace;color:var(--mut);padding:6px 0}
+.leg{display:flex;gap:12px;font:9.5px ui-monospace,monospace;color:var(--mut);padding:6px 0}
 .leg i{display:inline-block;width:7px;height:7px;margin-right:4px}
 .mix{display:flex;height:8px;margin:10px 0 5px;gap:1px}
-.mixl{display:flex;flex-wrap:wrap;gap:3px 12px;font:9.5px "DM Mono",monospace;color:var(--mut)}
+.mixl{display:flex;flex-wrap:wrap;gap:3px 12px;font:9.5px ui-monospace,monospace;color:var(--mut)}
 .mixl i{display:inline-block;width:7px;height:7px;margin-right:4px}
 .fld{display:flex;gap:6px;align-items:center;background:var(--sf2);border:1px solid var(--ln2);border-radius:8px;padding:5px 8px;color:var(--mut);min-height:26px}
 .sw{width:30px;height:18px;border-radius:9px;background:var(--ln2);position:relative;flex:none}
@@ -91,7 +90,7 @@ figcaption{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:13px
 .m td{padding:7px 10px 7px 0;border-bottom:1px solid var(--ln);vertical-align:top}
 .m details{margin-top:5px}
 .m summary{cursor:pointer;color:var(--mut);font-size:11px}
-.m pre{margin:4px 0 0;padding:7px 9px;background:var(--sf);border-left:2px solid var(--ln2);font:10.5px/1.45 "DM Mono",monospace;white-space:pre-wrap;color:#c9c9cf}
+.m pre{margin:4px 0 0;padding:7px 9px;background:var(--sf);border-left:2px solid var(--ln2);font:10.5px/1.45 ui-monospace,monospace;white-space:pre-wrap;color:#c9c9cf}
 .md h4{margin:10px 0 2px;font-size:11px;color:var(--mut);font-weight:600}
 .md p{margin:0}
 
@@ -119,14 +118,14 @@ figcaption{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:13px
 .av b{position:absolute;right:-4px;bottom:-4px;width:14px;height:14px;border-radius:4px;background:var(--acc);font-size:9px;display:grid;place-items:center;border:1px solid #0e0e10}
 .nh{display:flex;justify-content:space-between;font-weight:600}
 .nh span{font-weight:400;color:#fff9;font-size:11px}
-.ts{font:9px "DM Mono",monospace;letter-spacing:.1em;color:#fffb}
+.ts{font:9px ui-monospace,monospace;letter-spacing:.1em;color:#fffb}
 .na{margin:2px 0 0 0;border-radius:14px;background:#ffffff14;overflow:hidden}
 .na div{padding:9px 12px;border-bottom:1px solid #ffffff1a;display:flex;justify-content:space-between;align-items:center}
 .na div:last-child{border:0}
 
 /* desktop browser */
 .desk{width:960px;border:1px solid var(--ln2);border-radius:10px;overflow:hidden;position:relative}
-.url{padding:6px 12px;background:var(--sf);border-bottom:1px solid var(--ln);font:11px "DM Mono",monospace;color:var(--mut)}
+.url{padding:6px 12px;background:var(--sf);border-bottom:1px solid var(--ln);font:11px ui-monospace,monospace;color:var(--mut)}
 .top{display:flex;align-items:center;gap:22px;padding:12px 22px;border-bottom:1px solid var(--ln)}
 .brand{font-weight:700;letter-spacing:.22em;color:var(--acct)}
 .top a{color:var(--mut);display:flex;gap:6px;align-items:center}
@@ -136,8 +135,8 @@ figcaption{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:13px
 .pg{padding:2px 22px 22px}
 .cols{display:grid;gap:0 30px}
 .pop{position:absolute;z-index:2;background:var(--sf2);border:1px solid var(--ln2);border-radius:10px;padding:12px;box-shadow:0 14px 34px #000c;width:270px;display:grid;gap:8px}
-.pop label{display:grid;gap:3px;font:9.5px "DM Mono",monospace;color:var(--mut);text-transform:uppercase;letter-spacing:.1em}
-.pop .fld{background:var(--bg);font:12px "Space Grotesk",sans-serif;text-transform:none;letter-spacing:0;justify-content:space-between}
+.pop label{display:grid;gap:3px;font:9.5px ui-monospace,monospace;color:var(--mut);text-transform:uppercase;letter-spacing:.1em}
+.pop .fld{background:var(--bg);font:12px system-ui,sans-serif;text-transform:none;letter-spacing:0;justify-content:space-between}
 .login{display:grid;grid-template-columns:1fr 1fr}
 .login>div{padding:54px 40px;display:grid;justify-items:center;gap:14px;text-align:center}
 .login>div+div{border-left:1px solid var(--ln)}
@@ -175,7 +174,7 @@ figcaption{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:13px
 .chv{color:var(--mut);opacity:.7;width:11px!important;height:11px!important;flex:none}
 .cell.btn{color:var(--acct);justify-content:center}
 .cell.des{color:var(--acct)}
-.pill{background:var(--fill);border-radius:7px;padding:3px 8px;font:12px "DM Mono",monospace;color:var(--tx)}
+.pill{background:var(--fill);border-radius:7px;padding:3px 8px;font:12px ui-monospace,monospace;color:var(--tx)}
 .ios .sw{width:34px;height:20px;border-radius:10px;background:var(--fill)}
 .ios .sw::after{width:16px;height:16px;box-shadow:0 1px 2px #0004}
 .ios .sw.on{background:var(--ok)}.ios .sw.on::after{left:16px}
@@ -192,7 +191,7 @@ figcaption{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:13px
 /* pinned action area, above the tab bar */
 .abar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:8px 14px;border-top:1px solid var(--sep);background:var(--bg)}
 .abar .bt{white-space:nowrap}
-.abar .lbl{font:9.5px "DM Mono",monospace;color:var(--mut);text-transform:uppercase;letter-spacing:.08em;width:100%;flex:none}
+.abar .lbl{font:9.5px ui-monospace,monospace;color:var(--mut);text-transform:uppercase;letter-spacing:.08em;width:100%;flex:none}
 /* ContentUnavailableView */
 .cuv{display:grid;justify-items:center;gap:4px;text-align:center;padding:34px 20px 22px}
 .ios .cuv svg:not(.ch){width:38px;height:38px;color:var(--mut);stroke-width:1.6;margin-bottom:6px}
@@ -285,6 +284,36 @@ figcaption{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:13px
 .pair{display:flex;gap:16px;flex-wrap:wrap}
 .fn{font-size:12px;opacity:.75;max-width:320px;margin:8px 0 0;line-height:1.45}
 .rh{font-size:14px;margin:22px 0 0;font-weight:600}
+/* ---- Web look (COW-98): the iOS palette, light and dark, and system type. A section is a sentence case heading; colour only carries a state; controls are ink. ---- */
+.desk{--bg:#0b0b0d;--sf:#151518;--sf2:#232327;--fill:#ffffff14;--ln:#ffffff17;--ln2:#ffffff26;--mut:#9999a3;--dim:#ffffff40;--tx:#f2f2f5;--acc:#e6474d;--acct:#e6474d;--ok:#45bf73;--warn:#f5ad33;--info:#5c99f5;font:12px/1.4 system-ui,-apple-system,sans-serif}
+@media (prefers-color-scheme:light){.desk{--bg:#f2f2f4;--sf:#fff;--sf2:#e5e5ea;--fill:#0000000d;--ln:#00000017;--ln2:#00000026;--mut:#6b6b75;--dim:#00000038;--tx:#121217;--acc:#cc2933;--acct:#cc2933;--ok:#218c4a;--warn:#b87300;--info:#266bd1}}
+.desk .lab,.desk th,.desk .chip,.desk .tl .ty,.desk .tl time,.desk .leg,.desk .mixl,.desk .vol div,.desk .num,.desk .pop label,.desk .url{font-family:inherit}
+.desk .tn,.desk .tl time,.desk .num,.desk .chip{font-variant-numeric:tabular-nums}
+.desk .lab{text-transform:none;letter-spacing:0;font-size:12.5px;font-weight:600;color:var(--tx);padding:18px 0 5px;border-bottom-color:var(--ln)}
+.desk .lab>:last-child:not(:first-child){font-weight:400}.desk .lab>:last-child:not(:first-child):not([class*="c-"]){color:var(--mut)}
+.desk th{text-transform:none;letter-spacing:0;font-size:11px;font-weight:500;border-bottom-color:var(--ln)}
+.desk .chip{border:0;background:var(--sf2);font-size:10.5px;line-height:18px;padding:0 7px}
+.desk .chip.c-now{background:color-mix(in srgb,var(--acc) 15%,transparent)}.desk .chip.c-today{background:color-mix(in srgb,var(--warn) 15%,transparent)}.desk .chip.c-ok{background:color-mix(in srgb,var(--ok) 15%,transparent)}
+.desk .ib,.desk .ob{border:0;background:var(--fill)}
+.desk .ib.yes{background:color-mix(in srgb,var(--ok) 15%,transparent)}.desk .ib.no{background:color-mix(in srgb,var(--acc) 15%,transparent);color:var(--acc)}
+.desk .ib.on,.desk .ob.ink,.desk .ob.pri{background:var(--tx);color:var(--bg)}
+.desk .ob.ink{border-radius:99px}
+.desk .src{border:0;background:var(--sf2);color:var(--tx)}
+.desk .brand{letter-spacing:0;color:var(--tx)}
+.desk .tl li{border-left-color:var(--ln)}
+.desk .tl .ty{text-transform:none;letter-spacing:0;font-size:11px;font-weight:600;color:var(--tx)}
+.desk pre{background:var(--fill);border-left:0;border-radius:8px;color:var(--tx)}
+.desk .fld{border:0;background:var(--fill)}
+.desk .pop{border:0;background:var(--sf2);box-shadow:0 12px 30px #0000004d}
+.desk .pop label{text-transform:none;letter-spacing:0;font-size:11px}
+.desk .pop .fld{font:inherit;background:var(--fill)}
+.desk .seg{border:0;background:var(--fill);border-radius:99px;padding:2px}.desk .seg span{border-radius:99px}.desk .seg .on{background:var(--sf2)}
+.desk .sw{width:34px;height:20px;border-radius:10px;background:var(--ln2)}.desk .sw::after{width:16px;height:16px}.desk .sw.on{background:var(--ok)}.desk .sw.on::after{left:16px}
+.desk .bar{background:var(--fill);border-radius:99px;overflow:hidden}.desk .bar i{background:var(--mut)}
+.desk .vol i{background:var(--mut)}.desk .vol i.h{background:var(--dim)}.desk .vol i.x{background:var(--ln2)}
+.desk .url{background:var(--sf)}
+/* Lists sit on the canvas; the message, item or incident being read sits on the lighter surface. */
+.desk.rd{background:var(--sf)}
 </style>
 </head>
 <body>
@@ -759,7 +788,7 @@ figcaption{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:13px
 <div class="pair">
 <div class="m phone ios" style="min-height:560px">
  <div class="lst" style="display:flex;flex-direction:column;justify-content:space-between;padding:0 20px 28px">
-  <div style="display:grid;justify-items:center;gap:10px;padding-top:120px"><span style="width:64px;height:64px;border-radius:15px;background:var(--acc);color:#fff;display:grid;place-items:center;font:700 34px 'Space Grotesk'">C</span><b style="font-size:22px">Cowtail</b></div>
+  <div style="display:grid;justify-items:center;gap:10px;padding-top:120px"><span style="width:64px;height:64px;border-radius:15px;background:var(--acc);color:#fff;display:grid;place-items:center;font:700 34px system-ui">C</span><b style="font-size:22px">Cowtail</b></div>
   <div style="display:grid;gap:10px">
    <button class="bt lg apple"><svg style="vertical-align:-2px"><use href="#apple"/></svg> Sign in with Apple</button>
    <button class="bt lg">Sign in with Pocket ID</button>
@@ -878,8 +907,8 @@ figcaption{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:13px
 <div class="dw"><div class="m desk">
  <div class="url">cowtail.example/</div>
  <div class="login">
-  <div><span class="brand" style="font-size:20px">COWTAIL</span><button class="ob" style="height:36px;padding:0 18px;font-weight:600;font-size:13px">Sign in with Apple</button><button class="ob" style="height:36px;padding:0 18px;font-weight:600;font-size:13px">Sign in with Pocket ID</button></div>
-  <div><span class="brand" style="font-size:20px">COWTAIL</span><div style="max-width:300px">Web sign-in is not configured. Set either group of Convex variables:<pre style="text-align:left;margin-top:10px">APPLE_WEB_SERVICES_ID</pre><pre style="text-align:left;margin-top:10px">OIDC_ISSUER_URL
+  <div><span class="brand" style="font-size:20px">Cowtail</span><button class="ob ink" style="height:36px;padding:0 18px;font-weight:600;font-size:13px">Sign in with Apple</button><button class="ob ink" style="height:36px;padding:0 18px;font-weight:600;font-size:13px">Sign in with Pocket ID</button></div>
+  <div><span class="brand" style="font-size:20px">Cowtail</span><div style="max-width:300px">Web sign-in is not configured. Set either group of Convex variables:<pre style="text-align:left;margin-top:10px">APPLE_WEB_SERVICES_ID</pre><pre style="text-align:left;margin-top:10px">OIDC_ISSUER_URL
 OIDC_CLIENT_ID
 OIDC_CLIENT_SECRET
 COWTAIL_OWNER_OIDC_SUBJECT</pre></div></div>
@@ -892,10 +921,10 @@ COWTAIL_OWNER_OIDC_SUBJECT</pre></div></div>
  <div class="row"><span class="src"><svg><use href="#box"/></svg></span><div class="g"><div class="s">Library · 10:12</div><div class="t">Your hold is ready for pickup.</div></div><button class="ib" title="Message actions">⋯</button></div>
  <div class="row"><span class="src"><svg><use href="#bell"/></svg></span><div class="g"><div class="s">Front door · 09:57</div><div class="t">Front door</div><div class="s">Someone rang the front doorbell.</div></div><button class="ib" title="Message actions">⋯</button></div>
  </div></div></div></figure>
-<figure id="web-message" class="w"><figcaption>Message detail, choosing how long to mute <span class="k">COW-88</span></figcaption><div class="dw"><div class="m desk">
+<figure id="web-message" class="w"><figcaption>Message detail, choosing how long to mute <span class="k">COW-88</span></figcaption><div class="dw"><div class="m desk rd">
  <div class="url">cowtail.example/messages/hold</div><div class="top mailbox-nav" data-on="Inbox" data-h></div><div class="pg" style="max-width:768px;margin:auto">
  <div class="chips" style="position:relative"><button class="ib" title="Back to messages"><svg><use href="#reply"/></svg></button><span class="g"></span><button class="ib" title="Mute Library"><svg><use href="#bell"/></svg></button><button class="ib" title="Mark unread"><svg><use href="#inbox"/></svg></button>
-  <div class="pop" style="right:0;top:100%;margin-top:6px"><label>Mute Library</label><div class="row"><span class="g">For 1 hour</span><span class="s mono">Today 11:12</span></div><div class="row"><span class="g">Until tomorrow morning</span><span class="s mono">Thu 08:00</span></div><div class="row"><span class="g">Until I turn it back on</span></div></div></div>
+  <div class="pop" style="right:0;top:100%;margin-top:6px"><label>Mute Library</label><div class="row"><span class="g">For 1 hour</span><span class="s tn">Today 11:12</span></div><div class="row"><span class="g">Until tomorrow morning</span><span class="s tn">Thu 08:00</span></div><div class="row"><span class="g">Until I turn it back on</span></div></div></div>
  <div class="row"><span class="src"><svg><use href="#box"/></svg></span><span>Library · 10:12</span></div><div class="s">Notified</div><p>Your hold is ready for pickup.</p><a>Pickup details</a></div></div></div>
 <p class="fn">The line under the sender and title says what became of the message's notification, as on <a href="#ios-message">iOS</a>. Mute opens how long, each choice with the time the server computed; unmuting saves at once.</p></figure>
 
@@ -911,15 +940,15 @@ COWTAIL_OWNER_OIDC_SUBJECT</pre></div></div>
     <div class="row"><span class="src"><svg><use href="#spark"/></svg></span><div class="g"><div class="t">OSD 4 is 88% full. Rebalance now or wait for the new disk?</div><div class="s">Hermes · question · <span class="c-now">now</span></div></div><div class="acts"><button class="ob">Rebalance now</button><button class="ob">Wait</button><button class="ib" title="Reply"><svg><use href="#reply"/></svg></button><button class="ib" title="Snooze"><svg><use href="#clock"/></svg></button></div></div>
     <div class="row"><span class="src"><svg><use href="#bell"/></svg></span><div class="g"><div class="t">KubePodCrashLooping <span class="chip">×6</span></div><div class="s">media / transcoder · Alertmanager · alert · <span class="c-now">investigation failed</span></div></div><div class="acts"><button class="ib" title="Acknowledge"><svg><use href="#ack"/></svg></button><button class="ib" title="Snooze"><svg><use href="#clock"/></svg></button></div></div>
     <div class="lab"><span>Hermes is on it</span><span>4</span></div>
-    <div class="row"><span class="src"><svg><use href="#bell"/></svg></span><div class="g"><div class="t">NodeMemoryPressure · node-2</div><div class="s"><span class="c-info">Hermes</span> Checking top memory consumers</div></div><span class="s mono">2m</span></div>
-    <div class="row"><span class="src"><svg><use href="#clock"/></svg></span><div class="g"><div class="t">Nightly backup verify failed</div><div class="s"><span class="c-info">Hermes</span> Re-running against a fresh snapshot</div></div><span class="s mono">9m</span></div>
-    <div class="row"><span class="src"><svg><use href="#bell"/></svg></span><div class="g"><div class="t">CephHealthWarn</div><div class="s"><span class="c-info">Hermes</span> Waiting 10m for PGs to settle</div></div><span class="s mono">14m</span></div>
-    <div class="row"><span class="src"><svg><use href="#box"/></svg></span><div class="g"><div class="t">Merge queue stalled 40m</div><div class="s">Factory · failure · queued</div></div><span class="s mono">21m</span></div>
+    <div class="row"><span class="src"><svg><use href="#bell"/></svg></span><div class="g"><div class="t">NodeMemoryPressure · node-2</div><div class="s"><span class="c-info">Hermes</span> Checking top memory consumers</div></div><span class="s tn">2m</span></div>
+    <div class="row"><span class="src"><svg><use href="#clock"/></svg></span><div class="g"><div class="t">Nightly backup verify failed</div><div class="s"><span class="c-info">Hermes</span> Re-running against a fresh snapshot</div></div><span class="s tn">9m</span></div>
+    <div class="row"><span class="src"><svg><use href="#bell"/></svg></span><div class="g"><div class="t">CephHealthWarn</div><div class="s"><span class="c-info">Hermes</span> Waiting 10m for PGs to settle</div></div><span class="s tn">14m</span></div>
+    <div class="row"><span class="src"><svg><use href="#box"/></svg></span><div class="g"><div class="t">Merge queue stalled 40m</div><div class="s">Factory · failure · queued</div></div><span class="s tn">21m</span></div>
    </div>
    <div>
-    <div class="lab"><span>Cluster</span><span class="c-ok">pipeline ok · Watchdog 2m ago</span></div>
+    <div class="lab"><span>Cluster</span><span><span class="c-ok">Pipeline ok</span> · Watchdog 2m ago</span></div>
     <div class="nodes"></div>
-    <div class="kv"><span>Ceph</span><span><span class="c-ok">HEALTH_OK</span> · All PGs active+clean</span></div>
+    <div class="kv"><span>Ceph</span><span><span class="c-ok">Healthy</span> · All PGs active+clean</span></div>
     <div class="bl" style="grid-template-columns:50px 1fr 96px;padding:7px 0"><span>Storage</span><div class="bar"><i style="width:61%"></i></div><span>14.6 / 24 TiB</span></div>
     <div class="lab"><span>Hermes</span><span class="tag">COW-14</span></div>
     <div class="kv"><span><i class="dot"></i> Heartbeat 38s ago</span><span class="mono">opus-5.5 · anthropic</span></div>
@@ -937,10 +966,10 @@ COWTAIL_OWNER_OIDC_SUBJECT</pre></div></div>
   <div class="cols" style="grid-template-columns:1.2fr 1fr .6fr">
    <div><div class="lab"><span>Outcomes</span><span>92 resolved</span></div><div class="mixes"></div></div>
    <div><div class="lab"><span>Time to resolve</span><span>median · p90</span></div>
-    <div class="kv"><span>alert</span><span class="mono">14m · 2h 10m</span></div><div class="kv"><span>failure</span><span class="mono">38m · 5h 02m</span></div><div class="kv"><span>approval</span><span class="mono">1m 40s · 4m</span></div></div>
+    <div class="kv"><span>alert</span><span class="tn">14m · 2h 10m</span></div><div class="kv"><span>failure</span><span class="tn">38m · 5h 02m</span></div><div class="kv"><span>approval</span><span class="tn">1m 40s · 4m</span></div></div>
    <div><div class="lab"><span>Noise rate</span></div><div class="num" style="padding-top:8px">19.6%</div><div class="s">18 of 92</div></div>
   </div>
-  <div class="chips" style="margin-top:18px;position:relative"><button class="ib yes" title="Filter"><svg><use href="#filter"/></svg></button><span class="chip">source: alertmanager <svg><use href="#x"/></svg></span><span class="chip">outcome: noise <svg><use href="#x"/></svg></span><span class="chip">from 16 Nov <svg><use href="#x"/></svg></span>
+  <div class="chips" style="margin-top:18px;position:relative"><button class="ib on" title="Filter"><svg><use href="#filter"/></svg></button><span class="chip">Source: alertmanager <svg><use href="#x"/></svg></span><span class="chip">Outcome: noise <svg><use href="#x"/></svg></span><span class="chip">From 16 Nov <svg><use href="#x"/></svg></span>
   <div class="pop" style="left:0;top:100%;margin-top:6px">
    <div class="fld" style="justify-content:flex-start"><svg><use href="#search"/></svg>Search</div>
    <label>Source<span class="fld">Alertmanager <svg><use href="#chev"/></svg></span></label>
@@ -951,34 +980,34 @@ COWTAIL_OWNER_OIDC_SUBJECT</pre></div></div>
   </div></div>
   <table><tr><th>Time</th><th>Source</th><th>Item</th><th>Outcome</th><th>Took</th><th>Fix</th></tr>
    <tr><td colspan="6" class="lab" style="border-bottom:1px solid var(--ln2)">Mon 23 Nov</td></tr>
-   <tr><td class="mono s">08:15</td><td>Alertmanager</td><td class="t">TargetDown · monitoring / node-exporter</td><td><span class="chip">noise</span></td><td class="mono s">3m</td><td class="s">–</td></tr>
-   <tr><td class="mono s">03:40</td><td>Alertmanager</td><td class="t">TargetDown · monitoring / node-exporter</td><td><span class="chip">noise</span></td><td class="mono s">2m</td><td class="s">–</td></tr>
+   <tr><td class="s tn">08:15</td><td>Alertmanager</td><td class="t">TargetDown · monitoring / node-exporter</td><td><span class="chip">Noise</span></td><td class="s tn">3m</td><td class="s">–</td></tr>
+   <tr><td class="s tn">03:40</td><td>Alertmanager</td><td class="t">TargetDown · monitoring / node-exporter</td><td><span class="chip">Noise</span></td><td class="s tn">2m</td><td class="s">–</td></tr>
    <tr><td colspan="6" class="lab" style="border-bottom:1px solid var(--ln2)">Sun 22 Nov</td></tr>
-   <tr><td class="mono s">19:22</td><td>Alertmanager</td><td class="t">CephHealthWarn · storage</td><td><span class="chip">noise</span></td><td class="mono s">6m</td><td class="s">–</td></tr>
-   <tr><td class="mono s">11:05</td><td>Alertmanager</td><td class="t">KubeJobFailed · apps / reindex</td><td><span class="chip">noise</span></td><td class="mono s">41m</td><td class="mono s">a41c9e2</td></tr>
-   <tr><td class="mono s">02:58</td><td>Alertmanager</td><td class="t">TargetDown · monitoring / node-exporter</td><td><span class="chip">noise</span></td><td class="mono s">4m</td><td class="s">–</td></tr>
+   <tr><td class="s tn">19:22</td><td>Alertmanager</td><td class="t">CephHealthWarn · storage</td><td><span class="chip">Noise</span></td><td class="s tn">6m</td><td class="s">–</td></tr>
+   <tr><td class="s tn">11:05</td><td>Alertmanager</td><td class="t">KubeJobFailed · apps / reindex</td><td><span class="chip">Noise</span></td><td class="s tn">41m</td><td class="mono s">a41c9e2</td></tr>
+   <tr><td class="s tn">02:58</td><td>Alertmanager</td><td class="t">TargetDown · monitoring / node-exporter</td><td><span class="chip">Noise</span></td><td class="s tn">4m</td><td class="s">–</td></tr>
   </table>
  </div>
 </div></div>
 <p class="fn">History opens on the last 24 hours, shown as a removable <code>last 24h</code> chip; the server measures the window. The Range picker widens it, Any lists all time, and a From or To date replaces it.</p></figure>
 
 <figure id="web-item" class="w"><figcaption>Item detail <span class="k">COW-13</span><span class="k">COW-21</span><span class="k">COW-22</span><span class="k">COW-18</span></figcaption>
-<div class="dw"><div class="m desk">
+<div class="dw"><div class="m desk rd">
  <div class="url">cowtail.example/items/j57d2k</div>
  <div class="top" data-on="Inbox"></div>
  <div class="pg">
-  <div class="row" style="border-bottom:1px solid var(--ln2);padding:14px 0 12px;align-items:center"><span class="src" style="width:30px;height:30px"><svg><use href="#bell"/></svg></span><div class="g"><div class="s">Alertmanager · media / transcoder-7d9f</div><div class="t" style="font-size:17px">KubePodCrashLooping</div></div><button class="ib" title="Mute sender"><svg><use href="#bell"/></svg></button><span class="chips"><span class="chip">alert</span><span class="chip c-now">now</span><span class="chip c-ok">resolved</span><span class="chip">×6</span><span class="chip"><svg><use href="#layers"/></svg>Media outage</span><span class="tag">COW-18</span></span><div class="acts" style="margin-left:14px"><button class="ib" title="Acknowledge"><svg><use href="#ack"/></svg></button><button class="ib" title="Snooze"><svg><use href="#clock"/></svg></button><button class="ib" title="Open in Grafana"><svg><use href="#link"/></svg></button></div></div>
+  <div class="row" style="border-bottom:1px solid var(--ln2);padding:14px 0 12px;align-items:center"><span class="src" style="width:30px;height:30px"><svg><use href="#bell"/></svg></span><div class="g"><div class="s">Alertmanager · media / transcoder-7d9f</div><div class="t" style="font-size:17px">KubePodCrashLooping</div></div><button class="ib" title="Mute sender"><svg><use href="#bell"/></svg></button><span class="chips"><span class="chip">Alert</span><span class="chip c-now">Now</span><span class="chip c-ok">Resolved</span><span class="chip">×6</span><span class="chip"><svg><use href="#layers"/></svg>Media outage</span><span class="tag">COW-18</span></span><div class="acts" style="margin-left:14px"><button class="ib" title="Acknowledge"><svg><use href="#ack"/></svg></button><button class="ib" title="Snooze"><svg><use href="#clock"/></svg></button><button class="ib" title="Open in Grafana"><svg><use href="#link"/></svg></button></div></div>
   <div class="cols" style="grid-template-columns:1fr 1fr">
    <div>
     <div class="lab"><span>Timeline</span></div>
     <ol class="tl">
-     <li class="al"><time>09:12</time><div class="ty">created</div>Fired, critical</li>
-     <li><time>09:12</time><div class="ty">dispatched</div>Investigation sent to Hermes</li>
-     <li><time>09:12</time><div class="ty">notified</div>Push sent, time-sensitive</li>
-     <li class="al"><time>09:17</time><div class="ty">repeated</div>Fired again, ×6</li>
-     <li class="u"><time>09:20</time><div class="ty">action_taken</div>You acknowledged</li>
-     <li><time>09:20</time><div class="ty">state_changed</div>open → acked</li>
-     <li class="h"><time>09:31</time><div class="ty">hermes_update <span class="tag">COW-21</span></div>Raised the memory limit to 1Gi. Pod stable for 5m.
+     <li class="al"><time>09:12</time><div class="ty">Arrived</div>Fired, critical</li>
+     <li><time>09:12</time><div class="ty">Sent to Hermes</div>Investigation sent to Hermes</li>
+     <li><time>09:12</time><div class="ty">Notification</div>Push sent, time-sensitive</li>
+     <li class="al"><time>09:17</time><div class="ty">Happened again</div>Fired again, ×6</li>
+     <li class="u"><time>09:20</time><div class="ty">Answer</div>You acknowledged</li>
+     <li><time>09:20</time><div class="ty">State changed</div>open → acked</li>
+     <li class="h"><time>09:31</time><div class="ty">Hermes <span class="tag">COW-21</span></div>Raised the memory limit to 1Gi. Pod stable for 5m.
       <details open><summary>Evidence · 3 steps</summary>
        <div class="s" style="margin-top:6px">1 · Read the last termination state</div><pre>$ kubectl -n media describe pod transcoder-7d9f | grep -A3 "Last State"
 Last State:  Terminated
@@ -987,18 +1016,18 @@ Last State:  Terminated
        <div class="s" style="margin-top:6px">2 · Compare usage with the limit</div><pre>$ kubectl -n media top pod transcoder-7d9f
 transcoder-7d9f   212m   610Mi      (limit 512Mi)</pre>
        <div class="s" style="margin-top:6px">3 · Raise the limit in GitOps and wait for rollout</div></details></li>
-     <li class="o"><time>09:40</time><div class="ty">resolved</div>Recovered · fixed</li>
+     <li class="o"><time>09:40</time><div class="ty">Resolved</div>Recovered · fixed</li>
     </ol>
    </div>
    <div>
     <div class="lab"><span>container_memory_working_set_bytes</span><span class="tag">COW-22</span><span class="seg" style="width:120px"><span>1h</span><span class="on">6h</span><span>24h</span></span></div>
     <svg class="ch" viewBox="0 0 420 120" width="100%" role="img" aria-label="Memory over 6 hours, crossing the 512Mi threshold at 09:12">
-     <rect x="262" y="6" width="60" height="96" fill="#b8242c" opacity=".16"/>
-     <line x1="0" y1="40" x2="420" y2="40" stroke="#ec6168" stroke-dasharray="4 4" stroke-width="1"/>
-     <polyline fill="none" stroke="#e8e8ea" stroke-width="1.6" points="0,82 30,80 60,78 90,74 120,71 150,66 180,60 210,54 240,46 262,38 275,24 285,44 295,22 305,42 322,30 340,62 370,64 400,63 420,64"/>
-     <text x="4" y="35" fill="#ec6168" font-size="9" font-family="DM Mono,monospace">&gt; 512Mi</text>
-     <text x="264" y="114" fill="#9a9aa2" font-size="9" font-family="DM Mono,monospace">firing 09:12–09:40</text>
-     <text x="0" y="114" fill="#9a9aa2" font-size="9" font-family="DM Mono,monospace">04:00</text><text x="392" y="114" fill="#9a9aa2" font-size="9" font-family="DM Mono,monospace">10:00</text>
+     <rect x="262" y="6" width="60" height="96" style="fill:var(--acc)" opacity=".16"/>
+     <line x1="0" y1="40" x2="420" y2="40" style="stroke:var(--acc)" stroke-dasharray="4 4" stroke-width="1"/>
+     <polyline fill="none" style="stroke:var(--tx)" stroke-width="1.6" points="0,82 30,80 60,78 90,74 120,71 150,66 180,60 210,54 240,46 262,38 275,24 285,44 295,22 305,42 322,30 340,62 370,64 400,63 420,64"/>
+     <text x="4" y="35" style="fill:var(--acc)" font-size="9">&gt; 512Mi</text>
+     <text x="264" y="114" style="fill:var(--mut)" font-size="9">firing 09:12–09:40</text>
+     <text x="0" y="114" style="fill:var(--mut)" font-size="9">04:00</text><text x="392" y="114" style="fill:var(--mut)" font-size="9">10:00</text>
     </svg>
     <div class="lab"><span>Details</span></div>
     <p style="margin:8px 0">Pod <span class="mono">transcoder-7d9f</span> restarted 6 times in 10 minutes.</p>
@@ -1008,9 +1037,9 @@ transcoder-7d9f   212m   610Mi      (limit 512Mi)</pre>
     <div class="lab"><span>Fix</span></div>
     <div class="kv"><span>Raise transcoder memory limit to 1Gi</span><span class="mono">a41c9e2</span></div>
     <div class="lab"><span>Past occurrences</span><span class="tag">COW-21</span></div>
-    <table><tr><td class="mono s">12 Nov</td><td><span class="chip c-ok">fixed</span></td><td>OOMKilled at 256Mi</td><td class="mono s">7be01d4</td></tr>
-     <tr><td class="mono s">29 Oct</td><td><span class="chip c-info">self-resolved</span></td><td>Node drain</td><td class="s">–</td></tr>
-     <tr><td class="mono s">03 Oct</td><td><span class="chip">noise</span></td><td>Bad image tag, rolled back by hand</td><td class="s">–</td></tr></table>
+    <table><tr><td class="s tn">12 Nov</td><td><span class="chip c-ok">Fixed</span></td><td>OOMKilled at 256Mi</td><td class="mono s">7be01d4</td></tr>
+     <tr><td class="s tn">29 Oct</td><td><span class="chip c-info">Self-resolved</span></td><td>Node drain</td><td class="s">–</td></tr>
+     <tr><td class="s tn">03 Oct</td><td><span class="chip">Noise</span></td><td>Bad image tag, rolled back by hand</td><td class="s">–</td></tr></table>
    </div>
   </div>
  </div>
@@ -1023,11 +1052,11 @@ transcoder-7d9f   212m   610Mi      (limit 512Mi)</pre>
  <div class="pg">
   <div class="cols" style="grid-template-columns:1fr 1fr 1.2fr">
    <div>
-    <div class="lab"><span>Alert pipeline</span><span class="c-ok">ok</span></div>
-    <div class="kv"><span>Last Watchdog</span><span class="mono">2m ago</span></div>
+    <div class="lab"><span>Alert pipeline</span><span class="c-ok">Pipeline ok</span></div>
+    <div class="kv"><span>Last Watchdog</span><span class="tn">2m ago</span></div>
     <div class="lab"><span>Nodes</span><span>3 ready</span></div>
     <div class="nodes"></div>
-    <div class="lab"><span>Ceph</span><span class="c-ok">HEALTH_OK</span></div>
+    <div class="lab"><span>Ceph</span><span class="c-ok">Healthy</span></div>
     <div class="kv"><span>Status</span><span>All PGs active+clean</span></div>
     <div class="bl" style="grid-template-columns:50px 1fr 96px;padding:7px 0"><span>Storage</span><div class="bar"><i style="width:61%"></i></div><span>14.6 / 24 TiB</span></div>
    </div>
@@ -1041,12 +1070,12 @@ transcoder-7d9f   212m   610Mi      (limit 512Mi)</pre>
    <div>
     <div class="lab"><span>Volume · 7 days</span><span>111</span></div>
     <div class="vol"></div>
-    <div class="leg"><span><i style="background:var(--acc)"></i>alertmanager</span><span><i style="background:var(--info)"></i>hermes</span><span><i style="background:var(--dim)"></i>other</span></div>
+    <div class="leg"><span><i style="background:var(--mut)"></i>alertmanager</span><span><i style="background:var(--dim)"></i>hermes</span><span><i style="background:var(--ln2)"></i>other</span></div>
     <div class="lab"><span>Noisiest</span></div>
     <table><tr><th>Alert</th><th>Count</th><th>Noise</th><th>Last seen</th></tr>
-     <tr><td>TargetDown · node-exporter</td><td class="mono">18</td><td class="mono">94%</td><td class="mono s">08:15</td></tr>
-     <tr><td>KubePodCrashLooping · transcoder</td><td class="mono">11</td><td class="mono">9%</td><td class="mono s">09:12</td></tr>
-     <tr><td>CephHealthWarn</td><td class="mono">7</td><td class="mono">43%</td><td class="mono s">Sun 19:22</td></tr></table>
+     <tr><td>TargetDown · node-exporter</td><td class="tn">18</td><td class="tn">94%</td><td class="s tn">08:15</td></tr>
+     <tr><td>KubePodCrashLooping · transcoder</td><td class="tn">11</td><td class="tn">9%</td><td class="s tn">09:12</td></tr>
+     <tr><td>CephHealthWarn</td><td class="tn">7</td><td class="tn">43%</td><td class="s tn">Sun 19:22</td></tr></table>
    </div>
   </div>
  </div>
@@ -1061,14 +1090,14 @@ transcoder-7d9f   212m   610Mi      (limit 512Mi)</pre>
    <div>
     <div class="lab"><span>Notifications</span></div>
     <div class="kv"><span>Quiet hours<div class="s">Holds back <span class="c-today">today</span> pushes. <span class="c-now">now</span> always pushes.</div></span><span class="sw on"></span></div>
-    <div class="kv"><span>From · to · time zone</span><span class="chips"><span class="fld mono">22:00</span><span class="fld mono">07:30</span><span class="fld">America/Chicago</span></span></div>
+    <div class="kv"><span>From · to · time zone</span><span class="chips"><span class="fld tn">22:00</span><span class="fld tn">07:30</span><span class="fld">America/Chicago</span></span></div>
     <div class="kv"><span>Require Face ID for approvals<div class="s">Applies on iOS.</div></span><span class="sw on"></span></div>
     <div class="kv"><span>Daily roundup</span><span class="sw on"></span></div>
     <div class="lab"><span>Services</span><button class="ib" title="About service counts" style="width:20px;height:20px"><svg><use href="#help"/></svg></button></div><button class="ib" title="Filter: Most notifications"><svg><use href="#filter"/></svg></button> <span class="chip">Most notifications</span>
-    <div class="kv"><span>Alertmanager</span><span class="chips"><span class="mono s">14</span><span class="sw on"></span></span></div>
+    <div class="kv"><span>Alertmanager</span><span class="chips"><span class="s tn">14</span><span class="sw on"></span></span></div>
     <div class="kv"><span>Alert once</span><span class="sw"></span></div>
-    <div class="kv"><span>Library</span><span class="chips"><span class="mono s">3</span><span class="sw on"></span></span></div>
-    <div class="kv"><span>Front door · Until Thu 08:00</span><span class="chips"><span class="mono s">0</span><span class="sw"></span></span></div>
+    <div class="kv"><span>Library</span><span class="chips"><span class="s tn">3</span><span class="sw on"></span></span></div>
+    <div class="kv"><span>Front door · Until Thu 08:00</span><span class="chips"><span class="s tn">0</span><span class="sw"></span></span></div>
     <div class="kv"><span>Allow urgent alerts while muted</span><span class="sw on"></span></div>
     <div class="lab"><span>Account</span></div>
     <div class="kv"><span>Signed in</span><button class="ib" title="Sign out"><svg><use href="#out"/></svg></button></div>
@@ -1076,9 +1105,9 @@ transcoder-7d9f   212m   610Mi      (limit 512Mi)</pre>
    <div>
     <div class="lab"><span>Urgency overrides</span><button class="ib" title="Add override" style="width:20px;height:20px"><svg><use href="#plus"/></svg></button></div>
     <table><tr><th>Source or source:kind</th><th>Urgency</th><th></th></tr>
-     <tr><td class="mono">factory</td><td><span class="chip">whenever</span></td><td style="width:26px"><button class="ib" title="Remove override" style="width:20px;height:20px"><svg><use href="#x"/></svg></button></td></tr>
-     <tr><td class="mono">hermes:failure</td><td><span class="chip c-now">now</span></td><td><button class="ib" title="Remove override" style="width:20px;height:20px"><svg><use href="#x"/></svg></button></td></tr>
-     <tr><td class="mono">deployer:done</td><td><span class="chip">whenever</span></td><td><button class="ib" title="Remove override" style="width:20px;height:20px"><svg><use href="#x"/></svg></button></td></tr></table>
+     <tr><td class="mono">factory</td><td><span class="chip">Whenever</span></td><td style="width:26px"><button class="ib" title="Remove override" style="width:20px;height:20px"><svg><use href="#x"/></svg></button></td></tr>
+     <tr><td class="mono">hermes:failure</td><td><span class="chip c-now">Now</span></td><td><button class="ib" title="Remove override" style="width:20px;height:20px"><svg><use href="#x"/></svg></button></td></tr>
+     <tr><td class="mono">deployer:done</td><td><span class="chip">Whenever</span></td><td><button class="ib" title="Remove override" style="width:20px;height:20px"><svg><use href="#x"/></svg></button></td></tr></table>
    </div>
   </div>
  </div>
@@ -1098,17 +1127,17 @@ transcoder-7d9f   212m   610Mi      (limit 512Mi)</pre>
    <div>
     <div class="lab"><span>Cron</span><span>6 jobs</span></div>
     <table><tr><th>Job</th><th>Schedule</th><th>Last run</th><th>Next</th></tr>
-     <tr><td class="t">backup-verify</td><td class="mono s">0 3 * * *</td><td><span class="chip c-now">failed</span> <span class="s">6h ago</span></td><td class="mono s">in 18h</td></tr>
-     <tr><td class="t">roundup-digest</td><td class="mono s">0 8 * * *</td><td><span class="chip c-ok">ok</span> <span class="s">1h ago</span></td><td class="mono s">in 23h</td></tr>
-     <tr><td class="t">repo-sweep</td><td class="mono s">*/30 * * * *</td><td><span class="chip c-ok">ok</span> <span class="s">11m ago</span></td><td class="mono s">in 19m</td></tr>
-     <tr><td class="t">inbox-triage</td><td class="mono s">15 * * * *</td><td><span class="chip c-ok">ok</span> <span class="s">26m ago</span></td><td class="mono s">in 34m</td></tr></table>
+     <tr><td class="t">backup-verify</td><td class="mono s">0 3 * * *</td><td><span class="chip c-now">Failed</span> <span class="s">6h ago</span></td><td class="s tn">in 18h</td></tr>
+     <tr><td class="t">roundup-digest</td><td class="mono s">0 8 * * *</td><td><span class="chip c-ok">Ok</span> <span class="s">1h ago</span></td><td class="s tn">in 23h</td></tr>
+     <tr><td class="t">repo-sweep</td><td class="mono s">*/30 * * * *</td><td><span class="chip c-ok">Ok</span> <span class="s">11m ago</span></td><td class="s tn">in 19m</td></tr>
+     <tr><td class="t">inbox-triage</td><td class="mono s">15 * * * *</td><td><span class="chip c-ok">Ok</span> <span class="s">26m ago</span></td><td class="s tn">in 34m</td></tr></table>
     <div class="lab"><span>Cron incidents</span><span>1</span></div>
     <div class="kv"><span>backup-verify failing ×2 since 03:00</span><span>Nightly backup verify failed <svg><use href="#chev"/></svg></span></div>
     <div class="lab"><span>Recent approvals and answers</span></div>
     <table><tr><th>Asked</th><th>Answer</th><th>When</th></tr>
-     <tr><td>Restart ingress in edge?</td><td class="c-ok">approved</td><td class="mono s">09:42</td></tr>
-     <tr><td>OSD 4 is 88% full. Rebalance now or wait?</td><td>Wait</td><td class="mono s">09:44</td></tr>
-     <tr><td>Delete 14 stale PVCs?</td><td class="c-now">denied</td><td class="mono s">Sun 16:10</td></tr></table>
+     <tr><td>Restart ingress in edge?</td><td class="c-ok">approved</td><td class="s tn">09:42</td></tr>
+     <tr><td>OSD 4 is 88% full. Rebalance now or wait?</td><td>Wait</td><td class="s tn">09:44</td></tr>
+     <tr><td>Delete 14 stale PVCs?</td><td class="c-now">denied</td><td class="s tn">Sun 16:10</td></tr></table>
     <div class="lab"><span>Run · Disk usage</span><span class="tag">COW-16</span><span class="c-today">running · 0:07</span></div>
     <pre>$ df -h /var/lib
 Filesystem      Size  Used Avail Use% Mounted on
@@ -1121,9 +1150,9 @@ $ du -sh /var/lib/* | sort -h | tail -3
     <div class="kv"><span>Tail gateway log</span><span><span class="c-now">exit 1</span> · Sun 21:12</span></div>
    </div>
    <div>
-    <div class="lab"><span>Status</span><span class="c-ok"><i class="dot"></i> heartbeat 38s ago</span></div>
+    <div class="lab"><span>Status</span><span class="c-ok"><i class="dot"></i> Heartbeat 38s ago</span></div>
     <div class="kv"><span>Model</span><span class="mono">opus-5.5 · anthropic</span></div>
-    <div class="kv"><span>Platforms</span><span class="chips"><span class="chip c-ok">cowtail</span><span class="chip c-ok">telegram</span><span class="chip c-ok">api</span></span></div>
+    <div class="kv"><span>Platforms</span><span class="chips"><span class="chip c-ok">Cowtail</span><span class="chip c-ok">Telegram</span><span class="chip c-ok">Api</span></span></div>
     <div class="kv"><span>Kanban</span><span><span class="c-today">2 blocked</span> · 1 running</span></div>
     <div class="bl" style="grid-template-columns:80px 1fr 40px;padding:7px 0"><span>Budget today</span><div class="bar"><i style="width:62%"></i></div><span>62%</span></div>
     <div class="kv"><span>Rate limit</span><span class="c-ok">ok</span></div>
@@ -1139,24 +1168,24 @@ $ du -sh /var/lib/* | sort -h | tail -3
 </div></div></figure>
 
 <figure id="web-incident" class="w"><figcaption>Incident <span class="k">COW-18</span></figcaption>
-<div class="dw"><div class="m desk">
+<div class="dw"><div class="m desk rd">
  <div class="url">cowtail.example/incidents/k91m3x</div>
  <div class="top" data-on="History" data-h></div>
  <div class="pg">
-  <div class="row" style="border-bottom:1px solid var(--ln2);padding:14px 0 12px;align-items:center"><span class="src" style="width:30px;height:30px"><svg><use href="#layers"/></svg></span><div class="g"><div class="s">Incident · Sun 22 Nov 22:31–23:18</div><div class="t" style="font-size:17px">Storage outage</div></div><span class="chips"><span class="chip c-ok">resolved</span><span class="chip">11 items</span><span class="chip c-now">now</span><span class="chip">47m</span></span><div class="acts" style="margin-left:14px"><button class="ib" title="Add an item"><svg><use href="#plus"/></svg></button><button class="ib" title="Request postmortem again"><svg><use href="#refresh"/></svg></button></div></div>
+  <div class="row" style="border-bottom:1px solid var(--ln2);padding:14px 0 12px;align-items:center"><span class="src" style="width:30px;height:30px"><svg><use href="#layers"/></svg></span><div class="g"><div class="s">Incident · Sun 22 Nov 22:31–23:18</div><div class="t" style="font-size:17px">Storage outage</div></div><span class="chips"><span class="chip c-ok">Resolved</span><span class="chip">11 items</span><span class="chip c-now">Now</span><span class="chip">47m</span></span><div class="acts" style="margin-left:14px"><button class="ib" title="Add an item"><svg><use href="#plus"/></svg></button><button class="ib" title="Request postmortem again"><svg><use href="#refresh"/></svg></button></div></div>
   <div class="cols" style="grid-template-columns:1fr 1.15fr">
    <div>
     <div class="lab"><span>Timeline</span><span>all members</span></div>
     <ol class="tl">
-     <li class="al"><time>22:31</time><div class="ty">created · CephOSDDown</div>Fired, critical</li>
-     <li class="al"><time>22:32</time><div class="ty">item_added · CephHealthErr</div>Same Alertmanager group. Incident opened.</li>
-     <li class="al"><time>22:33</time><div class="ty">item_added · 8 more alerts</div>KubePersistentVolumeErrors ×5, KubePodNotReady ×3</li>
-     <li><time>22:33</time><div class="ty">dispatched</div>Investigation sent to Hermes</li>
-     <li class="h"><time>22:41</time><div class="ty">hermes_update · CephOSDDown</div>osd.4 host lost its NVMe link. Asking to restart the OSD.</li>
-     <li class="u"><time>22:44</time><div class="ty">action_taken</div>You approved "Restart osd.4"</li>
-     <li class="al"><time>23:02</time><div class="ty">item_added · backup-verify</div>Added by hand</li>
-     <li class="o"><time>23:18</time><div class="ty">resolved</div>All 11 items resolved</li>
-     <li class="h"><time>23:24</time><div class="ty">postmortem_written</div>Hermes</li>
+     <li class="al"><time>22:31</time><div class="ty">Arrived · CephOSDDown</div>Fired, critical</li>
+     <li class="al"><time>22:32</time><div class="ty">Added to incident · CephHealthErr</div>Same Alertmanager group. Incident opened.</li>
+     <li class="al"><time>22:33</time><div class="ty">Added to incident · 8 more alerts</div>KubePersistentVolumeErrors ×5, KubePodNotReady ×3</li>
+     <li><time>22:33</time><div class="ty">Sent to Hermes</div>Investigation sent to Hermes</li>
+     <li class="h"><time>22:41</time><div class="ty">Hermes · CephOSDDown</div>osd.4 host lost its NVMe link. Asking to restart the OSD.</li>
+     <li class="u"><time>22:44</time><div class="ty">Answer</div>You approved "Restart osd.4"</li>
+     <li class="al"><time>23:02</time><div class="ty">Added to incident · backup-verify</div>Added by hand</li>
+     <li class="o"><time>23:18</time><div class="ty">Resolved</div>All 11 items resolved</li>
+     <li class="h"><time>23:24</time><div class="ty">Postmortem</div>Hermes</li>
     </ol>
    </div>
    <div>
@@ -1169,10 +1198,10 @@ $ du -sh /var/lib/* | sort -h | tail -3
      <h4>Follow-ups</h4><p>Replace the drive cable. Lower the OSD down-out interval.</p>
     </div>
     <div class="lab"><span>Members</span><span>11</span></div>
-    <table><tr><td>CephOSDDown · osd.4</td><td><span class="chip c-ok">fixed</span></td><td style="width:26px"><button class="ib" title="Remove from incident" style="width:20px;height:20px"><svg><use href="#x"/></svg></button></td></tr>
-     <tr><td>CephHealthErr</td><td><span class="chip c-info">self-resolved</span></td><td><button class="ib" title="Remove from incident" style="width:20px;height:20px"><svg><use href="#x"/></svg></button></td></tr>
-     <tr><td>KubePersistentVolumeErrors ×5</td><td><span class="chip c-info">self-resolved</span></td><td><button class="ib" title="Remove from incident" style="width:20px;height:20px"><svg><use href="#x"/></svg></button></td></tr>
-     <tr><td>Nightly backup verify failed</td><td><span class="chip c-ok">fixed</span></td><td><button class="ib" title="Remove from incident" style="width:20px;height:20px"><svg><use href="#x"/></svg></button></td></tr></table>
+    <table><tr><td>CephOSDDown · osd.4</td><td><span class="chip c-ok">Fixed</span></td><td style="width:26px"><button class="ib" title="Remove from incident" style="width:20px;height:20px"><svg><use href="#x"/></svg></button></td></tr>
+     <tr><td>CephHealthErr</td><td><span class="chip c-info">Self-resolved</span></td><td><button class="ib" title="Remove from incident" style="width:20px;height:20px"><svg><use href="#x"/></svg></button></td></tr>
+     <tr><td>KubePersistentVolumeErrors ×5</td><td><span class="chip c-info">Self-resolved</span></td><td><button class="ib" title="Remove from incident" style="width:20px;height:20px"><svg><use href="#x"/></svg></button></td></tr>
+     <tr><td>Nightly backup verify failed</td><td><span class="chip c-ok">Fixed</span></td><td><button class="ib" title="Remove from incident" style="width:20px;height:20px"><svg><use href="#x"/></svg></button></td></tr></table>
    </div>
   </div>
  </div>
@@ -1195,19 +1224,22 @@ $ du -sh /var/lib/* | sort -h | tail -3
 <h2 id="rules">Rules</h2>
 <h3 class="rh" id="rules-both">Both</h3>
 <ul class="rules">
-<li>This page is the visual spec for COW-9, COW-12, COW-13, COW-14, COW-16, COW-17, COW-18, COW-19, COW-21, COW-22, COW-32, COW-34, COW-59, COW-60, COW-62, COW-63, COW-68 and COW-72. A ticket decides behaviour, data and API. This page decides layout, grouping, order and controls.</li>
-<li>On the web, colour and type are the Cowtail dark palette, Space Grotesk and DM Mono, from <code>web/src/index.css</code>. iOS has its own neutral palette and the system typeface, from the iOS theme system: see <a href="#rules-ios">iOS rules</a>. Light mode and the other iOS theme keep this layout with their own palette. The iOS figures draw light or dark from this page's appearance.</li>
+<li>This page is the visual spec for COW-9, COW-12, COW-13, COW-14, COW-16, COW-17, COW-18, COW-19, COW-21, COW-22, COW-32, COW-34, COW-59, COW-60, COW-62, COW-63, COW-68, COW-72 and COW-98. A ticket decides behaviour, data and API. This page decides layout, grouping, order and controls.</li>
+<li>Both clients share one look: the cowtail neutral palette, light and dark, and the system typeface. The web takes it from one token set in <code>web/src/index.css</code>, iOS from its theme system, and both follow the system appearance. The iOS and web figures draw light or dark from this page's appearance. The other iOS theme keeps this layout with its own palette.</li>
+<li>Two neutral surfaces carry the layout: lists sit on the canvas, and the page being read (a message, an item, an incident) sits on the lighter surface. The selected row, sender icons and chips are raised.</li>
+<li>Colour only carries a state: red unread or failed, green handled, amber waiting on the owner, blue Hermes at work. Controls, links and the current tab or nav item are ink. No grid, glow or gradient wash.</li>
+<li>Type is the system face with a clear scale. Monospace is only for commands, output and identifiers; times and counts use tabular figures. A section heading is sentence case in the text face, and a status reads as a sentence case phrase, never a raw value.</li>
 <li>Sample data is invented. A glyph in the source-icon position stands for that source's uploaded icon.</li>
 <li>A control the app has today, and that no ticket removes, stays in the nearest section.</li>
 </ul>
 <h3 class="rh" id="rules-web">Web</h3>
 <ul class="rules">
-<li>A section is a small uppercase mono label over rows split by hairlines. No card, panel or box encloses a section or a row. Sheets, popovers, dialogs, banners and notifications are the only enclosed surfaces.</li>
+<li>A section is a sentence case heading over rows split by hairlines. No card, panel or box encloses a section or a row. Sheets, popovers, dialogs, banners and notifications are the only enclosed surfaces.</li>
 <li>Every action is an icon button with an accessible name and a tooltip. Text stays only on sign-in buttons, a question's answer options, a script action on an item, and the submit of a sheet or dialog.</li>
 <li>A web list filters through one filter icon button. Search and pickers sit in the popup it opens, active filters show as removable chips, and the filter is part of the address.</li>
 <li>Not drawn on web: the snooze picker is a popover from the Snooze button, Upcoming is a section after "Hermes is on it" on Home, and the maintenance window is a dialog from the wrench button with its banner above "Needs you".</li>
 <li>Item detail stacks header, timeline with evidence, metric graph, details, fix, past occurrences. Incident detail stacks header, timeline, postmortem, members.</li>
-<li>Below 960 px wide the web columns stack in source order, left column first, and a nav link keeps its label on the current page only. Below 600 px the top bar's cluster and hermes chips keep only their dots. Nothing scrolls sideways at 382 px.</li>
+<li>Below 960 px wide the web columns stack in source order, left column first, and a nav link keeps its label on the current page only. Below 600 px the top bar's Cluster and Hermes chips keep only their dots. Nothing scrolls sideways at 382 px.</li>
 </ul>
 <h3 class="rh" id="rules-ios">iOS</h3>
 <ul class="rules">
@@ -1235,17 +1267,17 @@ const $$=s=>document.querySelectorAll(s), ic=n=>`<svg><use href="#${n}"/></svg>`
 // One data set per repeated block, so every screen shows the same numbers.
 const NODES=[['node-1',34,58],['node-2',71,86],['node-3',22,49]];
 const bar=(l,v)=>`<div class="bl"><span>${l}</span><div class="bar"><i class="${v>80?'hi':''}" style="width:${v}%"></i></div><span>${v}%</span></div>`;
-$$('.nodes').forEach(e=>e.innerHTML=NODES.map(([n,c,m])=>`<div class="node"><div class="mono" style="display:flex;justify-content:space-between"><span>${n}</span><span class="c-ok">Ready</span></div>${bar('CPU',c)}${bar('MEM',m)}</div>`).join(''));
+$$('.nodes').forEach(e=>e.innerHTML=NODES.map(([n,c,m])=>`<div class="node"><div style="display:flex;justify-content:space-between"><span class="mono">${n}</span><span class="c-ok">Ready</span></div>${bar('CPU',c)}${bar('Mem',m)}</div>`).join(''));
 const VOL=[['Tue',12,3,2],['Wed',9,4,1],['Thu',21,6,3],['Fri',8,2,2],['Sat',5,1,0],['Sun',6,2,1],['Mon',14,5,2]];
 $$('.vol').forEach(e=>e.innerHTML=VOL.map(([d,a,h,x])=>`<div><span>${a+h+x}</span><i class="x" style="height:${x*2}px"></i><i class="h" style="height:${h*2}px"></i><i style="height:${a*2}px"></i><span>${d}</span></div>`).join(''));
-const MIX=[['fixed',41,'#3fb868'],['self-resolved',23,'#5b96e8'],['noise',18,'#6e6e76'],['escalated',6,'#e0a030'],['other',4,'#3a3a3f']];
+const MIX=[['fixed',41,'var(--ok)'],['self-resolved',23,'var(--info)'],['noise',18,'var(--dim)'],['escalated',6,'var(--warn)'],['other',4,'var(--ln2)']];
 $$('.mixes').forEach(e=>e.innerHTML=`<div class="mix">${MIX.map(([,n,c])=>`<i style="flex:${n};background:${c}"></i>`).join('')}</div><div class="mixl">${MIX.map(([l,n,c])=>`<span><i style="background:${c}"></i>${l} ${n}</span>`).join('')}</div>`);
 const TABS=[['Inbox','inbox'],['Activity','bolt'],['Settings','gear']];
 $$('.phone').forEach(p=>{
   if(!p.querySelector('.lock,.dim'))p.insertAdjacentHTML('afterbegin','<div class="sb"><span>9:41</span><span class="mono">5G</span></div>');
   if(p.dataset.tab)p.insertAdjacentHTML('beforeend',`<div class="tabs">${TABS.map(([t,i])=>`<span class="${t==p.dataset.tab?'on':''}">${ic(i)}${t}</span>`).join('')}</div>`);
 });
-$$('.top').forEach(t=>t.innerHTML=`<span class="brand">COWTAIL</span>`+[['Inbox','inbox'],['Cluster','server'],['History','history'],['Hermes','spark'],['Settings','gear']].filter(n=>n[0]!='Hermes'||'h' in t.dataset).map(([n,i])=>`<a class="${n==t.dataset.on?'on':''}">${ic(i)}${n}</a>`).join('')+`<span class="sp"><span class="chip"><i class="dot"></i>cluster</span>${'h' in t.dataset?`<span class="chip"><i class="dot"></i>hermes</span><button class="ib" title="Start a maintenance window">${ic('wrench')}</button>`:''}</span>`);
+$$('.top').forEach(t=>t.innerHTML=`<span class="brand">Cowtail</span>`+[['Inbox','inbox'],['Cluster','server'],['History','history'],['Hermes','spark'],['Settings','gear']].filter(n=>n[0]!='Hermes'||'h' in t.dataset).map(([n,i])=>`<a class="${n==t.dataset.on?'on':''}">${ic(i)}${n}</a>`).join('')+`<span class="sp"><span class="chip"><i class="dot"></i>Cluster</span>${'h' in t.dataset?`<span class="chip"><i class="dot"></i>Hermes</span><button class="ib" title="Start a maintenance window">${ic('wrench')}</button>`:''}</span>`);
 $$('.ib').forEach(b=>b.ariaLabel=b.title);
 const fit=()=>$$('.dw').forEach(w=>w.firstElementChild.style.zoom=Math.min(1,w.clientWidth/960));
 addEventListener('resize',fit);fit();

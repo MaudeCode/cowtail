@@ -6,13 +6,13 @@ import { DataTable, Empty, KeyValue, QueryError, Section } from "../components/u
 import { formatDay, formatPercent, formatWhen } from "../lib/format";
 import { healthQuery, statsQuery } from "../lib/queries";
 
-// One colour per source, in the order the legend lists them.
+// One shade per source, in the order the legend lists them. Colour is kept for states.
 const SOURCE_COLORS = [
-  "var(--color-accent)",
-  "var(--color-info)",
-  "var(--color-warn)",
-  "var(--color-ok)",
+  "var(--color-gray-600)",
   "var(--color-gray-400)",
+  "var(--color-gray-200)",
+  "var(--color-line)",
+  "var(--color-fill)",
 ];
 const BAR_MAX_PX = 64;
 
@@ -27,7 +27,7 @@ function Volume({ stats }: { stats: ItemStatsResponse }) {
         {stats.dailyVolume.map((day) => (
           <div
             key={day.date}
-            className="flex flex-1 flex-col items-stretch gap-px text-center font-mono text-[0.6rem] text-gray-600"
+            className="flex flex-1 flex-col items-stretch gap-px text-center text-[0.65rem] text-gray-600 tabular-nums"
           >
             <span>{day.total}</span>
             {sources
@@ -46,7 +46,7 @@ function Volume({ stats }: { stats: ItemStatsResponse }) {
           </div>
         ))}
       </div>
-      <div className="flex flex-wrap gap-3 py-1.5 font-mono text-[0.6rem] text-gray-600">
+      <div className="flex flex-wrap gap-3 py-1.5 text-[0.65rem] text-gray-600">
         {sources.map((source) => (
           <span key={source}>
             <i className="mr-1 inline-block size-[7px]" style={{ background: color(source) }} />
@@ -107,9 +107,9 @@ export default function Cluster() {
               {data.repeatOffenders.map((row) => (
                 <tr key={row.dedupeKey}>
                   <td>{row.title}</td>
-                  <td className="font-mono">{row.occurrenceCount}</td>
-                  <td className="font-mono">{formatPercent(row.noiseShare)}</td>
-                  <td className="font-mono text-gray-600">{formatWhen(row.lastSeenAt)}</td>
+                  <td className="tabular-nums">{row.occurrenceCount}</td>
+                  <td className="tabular-nums">{formatPercent(row.noiseShare)}</td>
+                  <td className="text-gray-600 tabular-nums">{formatWhen(row.lastSeenAt)}</td>
                 </tr>
               ))}
             </DataTable>

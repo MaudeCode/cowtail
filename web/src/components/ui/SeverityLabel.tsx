@@ -1,7 +1,9 @@
+import { sentenceCase } from "../../lib/format";
+
 const severityStyles: Record<string, string> = {
-  critical: "text-accent font-bold severity-glow-critical",
-  warning: "text-escalated",
-  info: "text-gray-400",
+  critical: "text-accent font-semibold",
+  warning: "text-warn",
+  info: "text-gray-600",
 };
 
 interface SeverityLabelProps {
@@ -12,10 +14,8 @@ interface SeverityLabelProps {
 
 export default function SeverityLabel({ severity, className = "" }: SeverityLabelProps) {
   return (
-    <span
-      className={`font-mono text-[0.7rem] uppercase ${severityStyles[severity] ?? "text-gray-400"} ${className}`}
-    >
-      {severity}
+    <span className={`text-[0.75rem] ${severityStyles[severity] ?? "text-gray-600"} ${className}`}>
+      {sentenceCase(severity)}
     </span>
   );
 }

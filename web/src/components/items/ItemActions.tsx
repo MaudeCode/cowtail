@@ -211,7 +211,7 @@ function SnoozePicker({
           type="datetime-local"
           value={custom}
           onChange={(event) => setCustom(event.target.value)}
-          className="h-[26px] min-w-0 flex-1 rounded-lg border border-gray-200 bg-bg px-1.5 font-mono text-[0.7rem]"
+          className="h-[26px] min-w-0 flex-1 rounded-lg bg-fill px-1.5 text-[0.7rem] tabular-nums"
         />
         <IconButton
           type="submit"
