@@ -79,7 +79,7 @@ struct ItemRow: View {
                     summary
                     if let error = store.actionErrors[item.id] {
                         Text(error)
-                            .font(.cowtailSans(12, relativeTo: .footnote))
+                            .cowtailFont(12)
                             .foregroundStyle(palette.accent)
                     }
                 }
@@ -94,7 +94,7 @@ struct ItemRow: View {
         VStack(alignment: .leading, spacing: 3) {
             HStack(spacing: 6) {
                 Text(item.title)
-                    .font(.cowtailSans(15, weight: .medium, relativeTo: .subheadline))
+                    .cowtailFont(15, weight: .medium)
                     .foregroundStyle(palette.ink)
                     .lineLimit(2)
                 if item.occurrenceCount > 1 {
@@ -111,7 +111,7 @@ struct ItemRow: View {
 
             if style == .needsYou || style == .withHermes, let subtitle = item.subtitle {
                 Text(subtitle)
-                    .font(.cowtailMono(12, relativeTo: .caption))
+                    .cowtailFont(12, design: .monospaced)
                     .foregroundStyle(palette.mutedInk)
                     .lineLimit(1)
             }
@@ -125,7 +125,7 @@ struct ItemRow: View {
                     meta(now: .now)
                 }
             }
-            .font(.cowtailSans(12, relativeTo: .caption))
+            .cowtailFont(12)
             .foregroundStyle(palette.mutedInk)
             .lineLimit(2)
         }
@@ -203,11 +203,11 @@ struct IncidentRow: View {
                 ItemSourceIcon(symbol: "square.3.layers.3d", name: "Incident")
                 VStack(alignment: .leading, spacing: 3) {
                     Text(incident.title)
-                        .font(.cowtailSans(15, weight: .medium, relativeTo: .subheadline))
+                        .cowtailFont(15, weight: .medium)
                         .foregroundStyle(palette.ink)
                         .lineLimit(2)
                     incident.line(palette)
-                        .font(.cowtailSans(12, relativeTo: .caption))
+                        .cowtailFont(12)
                         .foregroundStyle(palette.mutedInk)
                 }
             }

@@ -78,10 +78,10 @@ struct RoundupView: View {
         CowtailCard {
             CowtailSectionHeader(title: "Quiet Day")
             Text("Quiet day")
-                .font(.cowtailSans(20, weight: .bold, relativeTo: .title3))
+                .cowtailFont(20, weight: .bold)
 
             Text(CowtailCopy.roundupEmptyBody)
-                .font(.cowtailSans(13, relativeTo: .footnote))
+                .cowtailFont(13)
                 .foregroundStyle(.secondary)
         }
         .accessibilityIdentifier("card.roundup.quiet-day")
@@ -91,10 +91,10 @@ struct RoundupView: View {
         CowtailCard {
             CowtailSectionHeader(title: CowtailCopy.roundupUnavailableTitle)
             Text(CowtailCopy.roundupUnavailableBody)
-                .font(.cowtailSans(20, weight: .bold, relativeTo: .title3))
+                .cowtailFont(20, weight: .bold)
 
             Text(message)
-                .font(.cowtailSans(13, relativeTo: .footnote))
+                .cowtailFont(13)
                 .foregroundStyle(.secondary)
         }
     }

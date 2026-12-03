@@ -42,7 +42,8 @@ enum CowtailPreviewFixtures {
         actions: [.approve, .deny],
         availableActions: [.approve, .deny, .snooze],
         expiresAt: .now.addingTimeInterval(4 * 60),
-        createdAt: minutesAgo(1)
+        createdAt: minutesAgo(1),
+        standing: .needsOwner
     )
 
     static let question = Item(
@@ -55,7 +56,8 @@ enum CowtailPreviewFixtures {
         title: "OSD 4 is 88% full. Rebalance now or wait for the new disk?",
         actions: [.choose(["Rebalance now", "Wait"]), .reply],
         availableActions: [.choose(["Rebalance now", "Wait"]), .reply, .snooze],
-        createdAt: minutesAgo(3)
+        createdAt: minutesAgo(3),
+        standing: .needsOwner
     )
 
     static let crashLoop = Item(
@@ -75,7 +77,8 @@ enum CowtailPreviewFixtures {
         alertActions: [.retryInvestigation, .markNoise, .escalate],
         createdAt: minutesAgo(30),
         subtitle: "media / transcoder",
-        investigationStep: .failed
+        investigationStep: .failed,
+        standing: .investigationFailed
     )
 
     static let withHermes = [
@@ -91,7 +94,8 @@ enum CowtailPreviewFixtures {
             createdAt: minutesAgo(20),
             subtitle: "kube-system / node-2",
             latestUpdate: ItemUpdate(text: "Checking top memory consumers", at: minutesAgo(2)),
-            investigationStep: .investigating
+            investigationStep: .investigating,
+            standing: .investigating
         ),
         Item(
             id: "failure-backup",
@@ -193,6 +197,7 @@ enum CowtailPreviewFixtures {
         createdAt: minutesAgo(150),
         resolvedAt: minutesAgo(122),
         subtitle: "apps / api",
+        standing: .fixed,
         outcome: .fixed,
         resolvedAfter: 28 * 60
     )
@@ -210,6 +215,7 @@ enum CowtailPreviewFixtures {
             title: "web v1.8.2 deployed",
             createdAt: minutesAgo(250),
             resolvedAt: minutesAgo(250),
+            standing: .resolved,
             outcome: .other,
             resolvedAfter: 0
         ),
@@ -225,6 +231,7 @@ enum CowtailPreviewFixtures {
             createdAt: minutesAgo(320),
             resolvedAt: minutesAgo(317),
             subtitle: "monitoring / node-exporter",
+            standing: .noise,
             outcome: .noise,
             resolvedAfter: 3 * 60,
             // Recorded during the cluster upgrade window, which held back its push.
@@ -244,6 +251,7 @@ enum CowtailPreviewFixtures {
             alertID: "alert-5",
             createdAt: daysAgo(2, hour: 22),
             resolvedAt: daysAgo(2, hour: 23),
+            standing: .escalated,
             outcome: .escalated,
             resolvedAfter: 72 * 60
         ),
@@ -259,6 +267,7 @@ enum CowtailPreviewFixtures {
             createdAt: daysAgo(3, hour: 17),
             resolvedAt: daysAgo(3, hour: 17),
             subtitle: "storage",
+            standing: .selfResolved,
             outcome: .selfResolved,
             resolvedAfter: 11 * 60
         ),
@@ -337,6 +346,7 @@ enum CowtailPreviewFixtures {
             alertID: "alert-21",
             createdAt: minutesAgo(46),
             resolvedAt: minutesAgo(20),
+            standing: .selfResolved,
             outcome: .selfResolved,
             resolvedAfter: 26 * 60,
             incident: storageOutage.summary
@@ -353,6 +363,7 @@ enum CowtailPreviewFixtures {
             createdAt: minutesAgo(90),
             resolvedAt: minutesAgo(60),
             subtitle: "media / transcoder",
+            standing: .fixed,
             outcome: .fixed,
             resolvedAfter: 30 * 60,
             incident: mediaOutage.summary

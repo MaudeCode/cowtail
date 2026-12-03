@@ -26,7 +26,7 @@ struct FilterChips: View {
                             Text(chip.title)
                             Image(systemName: "xmark").font(.system(.caption2, weight: .bold))
                         }
-                        .font(.cowtailSans(12, weight: .medium, relativeTo: .caption).monospacedDigit())
+                        .cowtailFont(12, weight: .medium).monospacedDigit()
                         .foregroundStyle(palette.ink)
                         .padding(.horizontal, 10)
                         .padding(.vertical, 6)

@@ -24,55 +24,56 @@ extension ItemState {
     }
 }
 
-/// Where an item stands, in a word, for the top of its page: how it ended, else what Hermes is
-/// doing, else whether it waits on the owner, else its state.
-struct ItemStanding: Equatable {
-    enum Tone: Equatable { case handled, working, waiting, failed, quiet }
+/// The server's standing in words, with the symbol and colour that go with it.
+extension ItemStanding {
+    var title: String {
+        switch self {
+        case .fixed: "Fixed"
+        case .selfResolved: "Resolved on its own"
+        case .escalated: "Escalated to you"
+        case .noise: "Marked as noise"
+        case .queued: "Waiting for Hermes"
+        case .investigating: "Hermes is investigating"
+        case .investigationFailed: "Investigation failed"
+        case .needsOwner: "Needs you"
+        case .open: "Open"
+        case .acked: "Acknowledged"
+        case .snoozed: "Snoozed"
+        case .resolved: "Resolved"
+        case .expired: "Expired"
+        }
+    }
 
-    let title: String
-    let symbol: String
-    let tone: Tone
+    var symbol: String {
+        switch self {
+        case .fixed, .selfResolved, .resolved: "checkmark.circle.fill"
+        case .escalated: "exclamationmark.circle.fill"
+        case .noise: "speaker.slash.circle.fill"
+        case .queued: "clock.fill"
+        case .investigating: "sparkle.magnifyingglass"
+        case .investigationFailed: "xmark.circle.fill"
+        case .needsOwner: "hand.raised.circle.fill"
+        case .open: "circle.dotted"
+        case .acked: "checkmark.circle"
+        case .snoozed: "moon.circle.fill"
+        case .expired: "clock.badge.xmark"
+        }
+    }
 
     func tint(_ palette: ThemePalette) -> Color {
-        switch tone {
-        case .handled: palette.success
-        case .working: palette.info
-        case .waiting: palette.warning
-        case .failed: palette.accent
-        case .quiet: palette.mutedInk
+        switch self {
+        case .fixed, .selfResolved, .resolved: palette.success
+        case .queued, .investigating, .acked: palette.info
+        case .escalated, .needsOwner: palette.warning
+        case .investigationFailed: palette.accent
+        case .noise, .open, .snoozed, .expired: palette.mutedInk
         }
     }
 }
 
 extension Item {
-    var standing: ItemStanding {
-        if let outcome {
-            switch outcome {
-            case .fixed: return ItemStanding(title: "Fixed", symbol: "checkmark.circle.fill", tone: .handled)
-            case .selfResolved: return ItemStanding(title: "Resolved on its own", symbol: "checkmark.circle.fill", tone: .handled)
-            case .escalated: return ItemStanding(title: "Escalated to you", symbol: "exclamationmark.circle.fill", tone: .waiting)
-            case .noise: return ItemStanding(title: "Marked as noise", symbol: "speaker.slash.circle.fill", tone: .quiet)
-            case .other: break
-            }
-        }
-        if let investigationStep {
-            switch investigationStep {
-            case .queued: return ItemStanding(title: "Waiting for Hermes", symbol: "clock.fill", tone: .working)
-            case .investigating: return ItemStanding(title: "Hermes is investigating", symbol: "sparkle.magnifyingglass", tone: .working)
-            case .failed: return ItemStanding(title: "Investigation failed", symbol: "xmark.circle.fill", tone: .failed)
-            }
-        }
-        if needsOwner {
-            return ItemStanding(title: "Needs you", symbol: "hand.raised.circle.fill", tone: .waiting)
-        }
-        switch state {
-        case .open: return ItemStanding(title: "Open", symbol: "circle.dotted", tone: .quiet)
-        case .acked: return ItemStanding(title: "Acknowledged", symbol: "checkmark.circle", tone: .working)
-        case .resolved: return ItemStanding(title: "Resolved", symbol: "checkmark.circle.fill", tone: .handled)
-        case .snoozed: return ItemStanding(title: "Snoozed", symbol: "moon.circle.fill", tone: .quiet)
-        case .expired: return ItemStanding(title: "Expired", symbol: "clock.badge.xmark", tone: .quiet)
-        }
-    }
+    /// The server's standing. A server from before the field sends none, and the state stands in.
+    var shownStanding: ItemStanding { standing ?? ItemStanding(rawValue: state.rawValue) ?? .open }
 }
 
 /// The symbol shown while a source has no uploaded icon, or while it loads.

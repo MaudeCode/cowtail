@@ -17,7 +17,7 @@ struct MessageDetailView: View {
             } else if let error = mailbox.detailErrors[id] {
                 CowtailScreen(title: "Message", identifier: "screen.message-missing", titleDisplayMode: .inline) {
                     Text(error)
-                        .font(.cowtailSans(15, relativeTo: .body))
+                        .cowtailFont(15)
                         .foregroundStyle(palette.mutedInk)
                         .padding(.top, 12)
                 }
@@ -73,7 +73,7 @@ struct MessageDetailView: View {
             }
             // A message that is one line of text reads as its own headline.
             Text(detail.body)
-                .font(message.hasTitle ? .cowtailSans(17, relativeTo: .body) : .cowtailSans(22, weight: .semibold, relativeTo: .title2))
+                .cowtailFont(message.hasTitle ? 17 : 22, weight: message.hasTitle ? .regular : .semibold)
                 .lineSpacing(3)
                 .foregroundStyle(palette.ink)
                 .textSelection(.enabled)
@@ -83,7 +83,7 @@ struct MessageDetailView: View {
 
             ForEach([mailbox.readErrors[id], mailbox.senderErrors[message.sender.slug]].compactMap { $0 }, id: \.self) {
                 Text($0)
-                    .font(.cowtailSans(13, relativeTo: .footnote))
+                    .cowtailFont(13)
                     .foregroundStyle(palette.accent)
                     .padding(.top, 8)
             }

@@ -12,7 +12,7 @@ struct CowtailCanvas<Content: View>: View {
                 .ignoresSafeArea()
             content()
         }
-        .font(.cowtailSans(16, relativeTo: .body))
+        .cowtailFont(16)
         .foregroundStyle(palette.ink)
     }
 }

@@ -14,14 +14,14 @@ struct ClusterView: View {
         } content: {
             if let lastWatchdogAt = store.health?.lastWatchdogAt {
                 Text("Last Watchdog \(ItemFormat.age(of: lastWatchdogAt)) ago")
-                    .font(.cowtailSans(12, relativeTo: .caption))
+                    .cowtailFont(12)
                     .foregroundStyle(palette.mutedInk)
                     .padding(.top, 4)
                     .accessibilityIdentifier("text.cluster.last-watchdog")
             }
             if let error = store.healthErrorMessage {
                 Text(error)
-                    .font(.cowtailSans(13, relativeTo: .footnote))
+                    .cowtailFont(13)
                     .foregroundStyle(palette.accent)
                     .padding(.top, 8)
             }
@@ -45,10 +45,10 @@ struct ClusterView: View {
         ForEach(health.nodes) { node in
             VStack(alignment: .leading, spacing: 4) {
                 HStack {
-                    Text(node.name).font(.cowtailMono(13, relativeTo: .footnote))
+                    Text(node.name).cowtailFont(13, design: .monospaced)
                     Spacer()
                     Text(node.isReady ? "Ready" : "Not ready")
-                        .font(.cowtailSans(13, relativeTo: .caption).monospacedDigit())
+                        .cowtailFont(13).monospacedDigit()
                         .foregroundStyle(node.isReady ? palette.success : palette.accent)
                 }
                 UsageBar(label: "CPU", fraction: Double(node.cpu) / 100, value: "\(node.cpu)%")
@@ -62,7 +62,7 @@ struct ClusterView: View {
     private func ceph(_ health: HealthSummary) -> some View {
         CowtailSectionHeader(title: "Ceph", detail: health.cephLabel)
         Text(health.cephMessage)
-            .font(.cowtailSans(13, relativeTo: .footnote))
+            .cowtailFont(13)
             .cowtailRow()
         UsageBar(
             label: "Storage",
@@ -99,7 +99,7 @@ struct ClusterView: View {
                     .symbolSize(0)
                     .annotation(position: .top) {
                         Text("\(day.total)")
-                            .font(.cowtailSans(12, relativeTo: .caption).monospacedDigit())
+                            .cowtailFont(12).monospacedDigit()
                             .foregroundStyle(palette.mutedInk)
                     }
             }
@@ -145,7 +145,7 @@ struct UsageBar: View {
     var body: some View {
         HStack(spacing: 8) {
             Text(label)
-                .font(.cowtailSans(12, relativeTo: .caption).monospacedDigit())
+                .cowtailFont(12).monospacedDigit()
                 .foregroundStyle(palette.mutedInk)
                 .frame(width: 54, alignment: .leading)
             GeometryReader { geometry in
@@ -158,7 +158,7 @@ struct UsageBar: View {
             }
             .frame(height: 5)
             Text(value)
-                .font(.cowtailSans(12, relativeTo: .caption).monospacedDigit())
+                .cowtailFont(12).monospacedDigit()
                 .foregroundStyle(palette.ink)
                 .lineLimit(1)
         }

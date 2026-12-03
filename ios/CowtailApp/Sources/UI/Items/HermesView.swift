@@ -51,10 +51,10 @@ struct HermesView: View {
             ForEach(section.scripts) { script in
                 HStack {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(script.name).font(.cowtailSans(14, relativeTo: .body))
+                        Text(script.name).cowtailFont(14)
                         if script.asksToConfirm {
                             Text("Asks to confirm")
-                                .font(.cowtailSans(12, relativeTo: .caption))
+                                .cowtailFont(12)
                                 .foregroundStyle(palette.mutedInk)
                         }
                     }
@@ -92,13 +92,13 @@ struct HermesView: View {
             TimelineView(.periodic(from: .now, by: 1)) { context in
                 CowtailSectionHeader(title: "Run · \(run.scriptName)") {
                     Text([run.status.rawValue, run.elapsed(now: context.date)].joined(separator: " · "))
-                        .font(.cowtailSans(12, relativeTo: .caption).monospacedDigit())
+                        .cowtailFont(12).monospacedDigit()
                         .foregroundStyle(run.tint(palette))
                         .accessibilityIdentifier("text.run.status")
                 }
             }
             Text(output(detail, run: run))
-                .font(.cowtailMono(11, relativeTo: .caption))
+                .cowtailFont(11, design: .monospaced)
                 .foregroundStyle(palette.ink)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, 8)
@@ -116,11 +116,11 @@ struct HermesView: View {
                 } label: {
                     HStack {
                         Text(entry.scriptName)
-                            .font(.cowtailSans(14, weight: entry.id == id ? .medium : .regular, relativeTo: .body))
+                            .cowtailFont(14, weight: entry.id == id ? .medium : .regular)
                             .lineLimit(1)
                         Spacer()
                         Text("\(Text(entry.result).foregroundStyle(entry.tint(palette))) · \(ItemFormat.when(entry.createdAt))")
-                            .font(.cowtailSans(13, relativeTo: .caption).monospacedDigit())
+                            .cowtailFont(13).monospacedDigit()
                             .foregroundStyle(palette.mutedInk)
                     }
                     .cowtailRow()
@@ -142,7 +142,7 @@ struct HermesView: View {
     @ViewBuilder
     private func sections(_ heartbeat: HermesStatus.Heartbeat) -> some View {
         Text([heartbeat.model, heartbeat.provider].compactMap(\.self).joined(separator: " · "))
-            .font(.cowtailMono(12, relativeTo: .caption))
+            .cowtailFont(12, design: .monospaced)
             .foregroundStyle(palette.mutedInk)
             .padding(.top, 4)
             .accessibilityIdentifier("text.hermes.model")
@@ -194,13 +194,13 @@ struct HermesView: View {
         let nextRun = job.nextRunAt.map { "next in \(ItemFormat.age(of: .now, now: $0))" }
         return VStack(alignment: .leading, spacing: 3) {
             HStack(spacing: 6) {
-                Text(job.name).font(.cowtailSans(14, weight: .medium, relativeTo: .body))
+                Text(job.name).cowtailFont(14, weight: .medium)
                 if let status = job.lastStatus {
                     CowtailStatusBadge(title: status, tint: job.failing ? palette.accent : palette.success)
                 }
             }
             Text([job.schedule, lastRun, nextRun].compactMap(\.self).joined(separator: " · "))
-                .font(.cowtailMono(11, relativeTo: .caption))
+                .cowtailFont(11, design: .monospaced)
                 .foregroundStyle(palette.mutedInk)
         }
         .cowtailRow()
@@ -212,10 +212,10 @@ struct HermesView: View {
     private func incidentRow(_ incident: HermesStatus.Incident) -> some View {
         let label = VStack(alignment: .leading, spacing: 3) {
             Text("\(incident.jobName) \(incident.failureType ?? incident.state)")
-                .font(.cowtailSans(14, relativeTo: .body))
+                .cowtailFont(14)
             if let title = incident.itemTitle {
                 Text(title)
-                    .font(.cowtailSans(12, relativeTo: .caption))
+                    .cowtailFont(12)
                     .foregroundStyle(palette.mutedInk)
             }
         }
@@ -256,7 +256,7 @@ struct HermesView: View {
 
     private func note(_ text: String, tint: Color? = nil) -> some View {
         Text(text)
-            .font(.cowtailSans(13, relativeTo: .footnote))
+            .cowtailFont(13)
             .foregroundStyle(tint ?? palette.mutedInk)
             .padding(.vertical, 8)
     }

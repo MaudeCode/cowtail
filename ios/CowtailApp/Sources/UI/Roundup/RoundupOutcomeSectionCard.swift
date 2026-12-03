@@ -31,7 +31,7 @@ struct RoundupOutcomeSectionCard: View {
         VStack(alignment: .leading, spacing: 4) {
             HStack {
                 Text(alert.alertName)
-                    .font(.cowtailSans(13, weight: .semibold, relativeTo: .footnote))
+                    .cowtailFont(13, weight: .semibold)
                     .foregroundStyle(palette.ink)
                     .lineLimit(1)
                 Spacer(minLength: 8)

@@ -28,7 +28,7 @@ struct SenderUndoBar: View {
         if let undo = mailbox.offeredUndo, let name = mailbox.sender(undo.slug)?.sender.name {
             HStack(spacing: 4) {
                 Text(undo.notificationsEnabled ? "\(name) muted" : "\(name) unmuted")
-                    .font(.cowtailSans(14, weight: .medium, relativeTo: .body))
+                    .cowtailFont(14, weight: .medium)
                     .accessibilityIdentifier("text.sender.undo")
                 Spacer()
                 CowtailIconButton(title: "Undo", systemImage: "arrow.uturn.backward", style: .borderless) {
@@ -108,7 +108,7 @@ struct ServicePreferenceRows: View {
 
     private func note(_ text: String) -> some View {
         Text(text)
-            .font(.cowtailSans(13, relativeTo: .footnote))
+            .cowtailFont(13)
             .foregroundStyle(palette.accent)
     }
 }

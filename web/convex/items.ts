@@ -22,6 +22,7 @@ import {
   itemIsLive,
   itemNeedsOwner,
   itemOutcome,
+  itemStanding,
   itemSubtitle,
   terminalItemStates,
 } from "./itemModel";
@@ -483,6 +484,11 @@ export async function itemRecord(ctx: QueryCtx, item: Doc<"items">) {
   } = item;
   const { alert, jobs, workflow } = await alertContext(ctx, item);
   const resolvedAt = item.state === "resolved" ? item.resolvedAt : undefined;
+  const needsOwner = itemNeedsOwner(item, workflow);
+  const investigationStep = terminalItemStates.has(item.state)
+    ? undefined
+    : itemInvestigationStep(workflow);
+  const outcome = resolvedAt === undefined ? undefined : itemOutcome(item, alert ?? null);
   return {
     ...fields,
     id: String(_id),
@@ -490,7 +496,7 @@ export async function itemRecord(ctx: QueryCtx, item: Doc<"items">) {
     alertId: alertId ? String(alertId) : undefined,
     investigationJobId: investigationJobId ? String(investigationJobId) : undefined,
     maintenanceWindowId: maintenanceWindowId ? String(maintenanceWindowId) : undefined,
-    needsOwner: itemNeedsOwner(item, workflow),
+    needsOwner,
     needsOwnerWhenOpen:
       item.state === "snoozed" ? itemNeedsOwner({ ...item, state: "open" }, workflow) : undefined,
     availableActions: await withRunbookCalls(ctx, itemAvailableActions(item)),
@@ -503,10 +509,9 @@ export async function itemRecord(ctx: QueryCtx, item: Doc<"items">) {
       ? await approvalsNeedAuth(ctx)
       : undefined,
     subtitle: itemSubtitle(item),
-    investigationStep: terminalItemStates.has(item.state)
-      ? undefined
-      : itemInvestigationStep(workflow),
-    outcome: resolvedAt === undefined ? undefined : itemOutcome(item, alert ?? null),
+    investigationStep,
+    outcome,
+    standing: itemStanding({ state: item.state, needsOwner, investigationStep, outcome }),
     resolvedAfterMs:
       resolvedAt === undefined ? undefined : Math.max(0, resolvedAt - item.createdAt),
     fix: alertId ? (await fixesForAlert(ctx, alertId))[0] : undefined,

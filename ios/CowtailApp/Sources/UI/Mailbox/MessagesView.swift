@@ -30,7 +30,7 @@ struct MessagesView: View {
             }
             ForEach(mailbox.senderErrors.sorted { $0.key < $1.key }, id: \.key) { error in
                 Text(error.value)
-                    .font(.cowtailSans(12, relativeTo: .footnote))
+                    .cowtailFont(12)
                     .foregroundStyle(palette.accent)
                     .accessibilityIdentifier("text.inbox.sender-error")
             }
@@ -132,7 +132,7 @@ struct MessagesView: View {
             .accessibilityIdentifier("button.inbox.load-more")
         } else if mailbox.historyPending {
             Text("Earlier messages are still being brought in.")
-                .font(.cowtailSans(12, relativeTo: .footnote))
+                .cowtailFont(12)
                 .foregroundStyle(palette.mutedInk)
                 .listRowBackground(Color.clear)
         }
@@ -167,29 +167,29 @@ struct MessageRow: View {
                     HStack(alignment: .firstTextBaseline) {
                         // The icon already reads as the sender's name.
                         Text(sender.name)
-                            .font(.cowtailSans(13, weight: .medium, relativeTo: .footnote))
+                            .cowtailFont(13, weight: .medium)
                             .foregroundStyle(message.unread ? palette.ink : palette.mutedInk)
                             .lineLimit(1)
                             .accessibilityHidden(true)
                         Spacer()
                         Text(ItemFormat.when(message.receivedAt))
-                            .font(.cowtailSans(13, relativeTo: .footnote))
+                            .cowtailFont(13)
                             .monospacedDigit()
                             .foregroundStyle(palette.mutedInk)
                     }
                     Text(message.hasTitle ? message.title : message.bodyPreview)
-                        .font(.cowtailSans(16, weight: message.unread ? .semibold : .regular, relativeTo: .body))
+                        .cowtailFont(16, weight: message.unread ? .semibold : .regular)
                         .foregroundStyle(palette.ink)
                         .lineLimit(2)
                     if message.hasTitle, !message.bodyPreview.isEmpty {
                         Text(message.bodyPreview)
-                            .font(.cowtailSans(14, relativeTo: .subheadline))
+                            .cowtailFont(14)
                             .foregroundStyle(palette.mutedInk)
                             .lineLimit(2)
                     }
                     if let error = mailbox.readErrors[message.id] {
                         Text(error)
-                            .font(.cowtailSans(13, relativeTo: .footnote))
+                            .cowtailFont(13)
                             .foregroundStyle(palette.accent)
                     }
                 }

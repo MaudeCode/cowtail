@@ -21,7 +21,7 @@ struct SnoozeSheet: View {
                         }
                     } else if let loadError {
                         Text(loadError)
-                            .font(.cowtailSans(12, relativeTo: .footnote))
+                            .cowtailFont(12)
                             .foregroundStyle(palette.accent)
                             .padding(.vertical, 9)
                             .accessibilityIdentifier("text.snooze.error")
@@ -32,7 +32,7 @@ struct SnoozeSheet: View {
                     }
 
                     DatePicker("Custom", selection: $custom, in: Date.now..., displayedComponents: [.date, .hourAndMinute])
-                        .font(.cowtailSans(14, relativeTo: .body))
+                        .cowtailFont(14)
                         .foregroundStyle(palette.ink)
                         .accessibilityIdentifier("picker.snooze.custom")
                         .padding(.vertical, 9)
@@ -77,10 +77,10 @@ struct SnoozeSheet: View {
         } label: {
             HStack {
                 Text(option.preset.title)
-                    .font(.cowtailSans(14, relativeTo: .body))
+                    .cowtailFont(14)
                 Spacer()
                 Text(ItemFormat.returnTime(option.until))
-                    .font(.cowtailSans(13, relativeTo: .caption).monospacedDigit())
+                    .cowtailFont(13).monospacedDigit()
                     .foregroundStyle(palette.mutedInk)
             }
             .foregroundStyle(palette.ink)

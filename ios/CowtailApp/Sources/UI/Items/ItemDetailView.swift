@@ -14,7 +14,7 @@ struct ItemDestinationView: View {
             } else if let error = store.detailErrors[routeKey] ?? itemID.flatMap({ store.detailErrors[$0] }) {
                 CowtailScreen(title: "Item", identifier: "screen.item-missing", titleDisplayMode: .inline) {
                     Text(error)
-                        .font(.cowtailSans(15, relativeTo: .body))
+                        .cowtailFont(15)
                         .foregroundStyle(palette.mutedInk)
                         .padding(.top, 12)
                 }
@@ -66,7 +66,7 @@ struct ItemActionArea: View {
             VStack(alignment: .leading, spacing: 8) {
                 if let error = store.actionErrors[item.id] {
                     Text(error)
-                        .font(.cowtailSans(13, relativeTo: .footnote))
+                        .cowtailFont(13)
                         .foregroundStyle(palette.accent)
                         .padding(.horizontal, 12)
                         .padding(.vertical, 8)
@@ -120,12 +120,12 @@ struct SenderTitle<Accessory: View>: View {
                 VStack(alignment: .leading, spacing: 1) {
                     // The icon already reads as the sender's name.
                     Text(name)
-                        .font(.cowtailSans(15, weight: .semibold, relativeTo: .subheadline))
+                        .cowtailFont(15, weight: .semibold)
                         .foregroundStyle(palette.ink)
                         .accessibilityHidden(true)
                     if let detail {
                         Text(detail)
-                            .font(.cowtailSans(13, relativeTo: .footnote))
+                            .cowtailFont(13)
                             .monospacedDigit()
                             .foregroundStyle(palette.mutedInk)
                     }
@@ -135,7 +135,7 @@ struct SenderTitle<Accessory: View>: View {
             }
             if let title {
                 Text(title)
-                    .font(.cowtailSans(26, weight: .bold, relativeTo: .title))
+                    .cowtailFont(26, weight: .bold)
                     .foregroundStyle(palette.ink)
                     .padding(.top, 20)
                     .accessibilityAddTraits(.isHeader)
@@ -143,7 +143,7 @@ struct SenderTitle<Accessory: View>: View {
             }
             if let subtitle {
                 Text(subtitle)
-                    .font(.cowtailMono(13, relativeTo: .footnote))
+                    .cowtailFont(13, design: .monospaced)
                     .foregroundStyle(palette.mutedInk)
                     .padding(.top, 4)
             }
@@ -196,7 +196,7 @@ struct ItemDetailContent: View {
     var body: some View {
         if showsBody, !item.body.isEmpty {
             Text(markdown(item.body))
-                .font(.cowtailSans(17, relativeTo: .body))
+                .cowtailFont(17)
                 .lineSpacing(3)
                 .foregroundStyle(palette.ink)
                 .textSelection(.enabled)
@@ -227,26 +227,26 @@ struct ItemDetailContent: View {
 
     /// Where the item stands, with what was found and done about it.
     private var standing: some View {
-        let standing = item.standing
+        let standing = item.shownStanding
         return CowtailCard {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Image(systemName: standing.symbol)
                     .foregroundStyle(standing.tint(palette))
                     .accessibilityHidden(true)
                 Text(standing.title)
-                    .font(.cowtailSans(16, weight: .semibold, relativeTo: .body))
+                    .cowtailFont(16, weight: .semibold)
                     .foregroundStyle(palette.ink)
                     .accessibilityIdentifier("text.item.standing")
                 Spacer(minLength: 8)
                 if let resolvedAfter = item.resolvedAfter {
                     Text("after \(ItemFormat.duration(resolvedAfter))")
-                        .font(.cowtailSans(13, relativeTo: .footnote))
+                        .cowtailFont(13)
                         .foregroundStyle(palette.mutedInk)
                 }
             }
             if let update = item.latestUpdate, item.outcome == nil {
                 Text(update.text)
-                    .font(.cowtailSans(15, relativeTo: .subheadline))
+                    .cowtailFont(15)
                     .foregroundStyle(palette.mutedInk)
             }
             if let rootCause = item.rootCause {
@@ -299,15 +299,15 @@ struct ItemDetailContent: View {
                         CowtailStatusBadge(title: fix.scope.rawValue, tint: fix.scope.tint)
                         Spacer()
                         Text(fix.timestamp.formatted(date: .abbreviated, time: .shortened))
-                            .font(.cowtailSans(13, relativeTo: .footnote))
+                            .cowtailFont(13)
                             .monospacedDigit()
                             .foregroundStyle(palette.mutedInk)
                     }
                     Text(fix.description)
-                        .font(.cowtailSans(15, relativeTo: .body))
+                        .cowtailFont(15)
                         .foregroundStyle(palette.ink)
                     Text(fix.rootCause)
-                        .font(.cowtailSans(13, relativeTo: .footnote))
+                        .cowtailFont(13)
                         .foregroundStyle(palette.mutedInk)
                 }
                 .cowtailRow()
@@ -324,16 +324,16 @@ struct ItemDetailContent: View {
             ForEach(detail.priorOccurrences) { prior in
                 HStack(alignment: .firstTextBaseline, spacing: 10) {
                     Text(ItemFormat.day(prior.firedAt))
-                        .font(.cowtailSans(13, relativeTo: .footnote))
+                        .cowtailFont(13)
                         .monospacedDigit()
                         .foregroundStyle(palette.mutedInk)
                     CowtailStatusBadge(title: prior.outcome.label, tint: prior.outcome.tint(palette))
                     Text(prior.cause)
-                        .font(.cowtailSans(14, relativeTo: .subheadline))
+                        .cowtailFont(14)
                         .foregroundStyle(palette.ink)
                         .frame(maxWidth: .infinity, alignment: .leading)
                     Text(prior.fixCommitText)
-                        .font(.cowtailMono(12, relativeTo: .caption))
+                        .cowtailFont(12, design: .monospaced)
                         .foregroundStyle(palette.mutedInk)
                 }
                 .cowtailRow()
@@ -347,7 +347,7 @@ struct ItemDetailContent: View {
         VStack(alignment: .leading, spacing: 2) {
             CowtailCaption(text: title)
             Text(text)
-                .font(.cowtailSans(15, relativeTo: .body))
+                .cowtailFont(15)
                 .foregroundStyle(palette.ink)
         }
     }
@@ -428,17 +428,17 @@ struct ItemTimeline: View {
                             .padding(.top, 6)
                         VStack(alignment: .leading, spacing: 2) {
                             Text(event.heading)
-                                .font(.cowtailSans(13, weight: .semibold, relativeTo: .footnote))
+                                .cowtailFont(13, weight: .semibold)
                                 .foregroundStyle(palette.ink)
                             if !event.text.isEmpty {
                                 Text(event.text)
-                                    .font(.cowtailSans(15, relativeTo: .subheadline))
+                                    .cowtailFont(15)
                                     .foregroundStyle(palette.mutedInk)
                             }
                         }
                         Spacer(minLength: 8)
                         Text(ItemFormat.time(event.at))
-                            .font(.cowtailSans(13, relativeTo: .footnote))
+                            .cowtailFont(13)
                             .monospacedDigit()
                             .foregroundStyle(palette.mutedInk)
                     }
@@ -462,11 +462,11 @@ struct ItemTimeline: View {
                 ForEach(Array(event.evidence.enumerated()), id: \.offset) { index, step in
                     VStack(alignment: .leading, spacing: 4) {
                         Text(step.line(index + 1))
-                            .font(.cowtailSans(13, relativeTo: .footnote))
+                            .cowtailFont(13)
                             .foregroundStyle(palette.mutedInk)
                         if let block = step.block {
                             Text(block)
-                                .font(.cowtailMono(12, relativeTo: .caption))
+                                .cowtailFont(12, design: .monospaced)
                                 .foregroundStyle(palette.ink)
                                 .frame(maxWidth: .infinity, alignment: .leading)
                                 .padding(10)
@@ -479,7 +479,7 @@ struct ItemTimeline: View {
             .padding(.top, 6)
         } label: {
             Text(event.evidenceTitle)
-                .font(.cowtailSans(13, relativeTo: .footnote))
+                .cowtailFont(13)
                 .foregroundStyle(palette.mutedInk)
         }
         .tint(palette.mutedInk)

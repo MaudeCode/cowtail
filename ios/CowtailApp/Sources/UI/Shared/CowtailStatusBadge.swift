@@ -23,7 +23,7 @@ struct CowtailStatusBadge: View {
                     .accessibilityHidden(true)
             }
             Text(title)
-                .font(.cowtailSans(12, weight: .medium, relativeTo: .caption))
+                .cowtailFont(12, weight: .medium)
                 .lineLimit(1)
         }
         .foregroundStyle(color)

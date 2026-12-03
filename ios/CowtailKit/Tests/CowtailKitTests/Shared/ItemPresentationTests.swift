@@ -39,23 +39,17 @@ final class ItemPresentationTests: XCTestCase {
 
     /// The top of an item's page: how it ended wins over what Hermes is doing, which wins over
     /// waiting on the owner, which wins over the bare state.
-    func testAnItemsStandingLeadsWithItsOutcomeThenHermesThenTheOwner() {
-        func standing(
-            state: ItemState = .open, needsOwner: Bool = false,
-            step: ItemInvestigationStep? = nil, outcome: ItemOutcome? = nil
-        ) -> ItemStanding {
+    func testAnItemShowsTheServersStandingAndItsStateWithoutOne() {
+        func item(state: ItemState, standing: ItemStanding? = nil) -> Item {
             Item(
                 id: "item", source: "alertmanager", kind: .alert, urgency: .today, state: state,
-                needsOwner: needsOwner, title: "Disk", createdAt: .now, investigationStep: step, outcome: outcome
-            ).standing
+                needsOwner: true, title: "Disk", createdAt: .now, standing: standing
+            )
         }
 
-        XCTAssertEqual(standing(state: .resolved, step: .investigating, outcome: .fixed).title, "Fixed")
-        XCTAssertEqual(standing(needsOwner: true, step: .failed).tone, .failed)
-        XCTAssertEqual(standing(needsOwner: true).title, "Needs you")
-        XCTAssertEqual(standing(state: .resolved).tone, .handled)
-        // An outcome with no word of its own falls through to the state.
-        XCTAssertEqual(standing(state: .resolved, outcome: .other).title, "Resolved")
+        XCTAssertEqual(item(state: .open, standing: .investigationFailed).shownStanding.title, "Investigation failed")
+        // A server from before the field: no client guess from the other fields, only the state.
+        XCTAssertEqual(item(state: .snoozed).shownStanding, .snoozed)
     }
 
     func testANotifiedEventNamesTheDecisionTheServerRecorded() {

@@ -20,14 +20,14 @@ struct CowtailSectionHeader<Accessory: View>: View {
     var body: some View {
         HStack(alignment: .firstTextBaseline) {
             Text(title)
-                .font(.cowtailSans(15, weight: .semibold, relativeTo: .subheadline))
+                .cowtailFont(15, weight: .semibold)
                 .foregroundStyle(palette.ink)
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityIdentifier("section.\(title)")
             Spacer()
             if let detail, !detail.isEmpty {
                 Text(detail)
-                    .font(.cowtailSans(13, relativeTo: .footnote))
+                    .cowtailFont(13)
                     .foregroundStyle(palette.mutedInk)
             }
             accessory
@@ -84,10 +84,10 @@ struct CowtailKeyValueRow: View {
 
     var body: some View {
         HStack {
-            Text(key).font(.cowtailSans(15, relativeTo: .body)).lineLimit(1)
+            Text(key).cowtailFont(15).lineLimit(1)
             Spacer()
             Text(value)
-                .font(.cowtailSans(15, relativeTo: .body))
+                .cowtailFont(15)
                 .monospacedDigit()
                 .foregroundStyle(tint ?? palette.mutedInk)
         }
@@ -117,7 +117,7 @@ struct CowtailLinkRow: View {
                 .contentShape(.rect)
             } else {
                 HStack(spacing: 6) {
-                    Text(title).font(.cowtailSans(15, weight: .medium, relativeTo: .subheadline))
+                    Text(title).cowtailFont(15, weight: .medium)
                     Image(systemName: "arrow.up.right").font(.caption.weight(.semibold))
                 }
                 .foregroundStyle(palette.ink)

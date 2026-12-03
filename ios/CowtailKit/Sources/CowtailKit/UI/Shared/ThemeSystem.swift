@@ -187,13 +187,10 @@ extension EnvironmentValues {
 struct ThemedRoot<Content: View>: View {
     @EnvironmentObject private var themeSettings: ThemeSettings
     @Environment(\.colorScheme) private var colorScheme
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @ViewBuilder let content: () -> Content
 
     var body: some View {
         content()
             .environment(\.cowtailPalette, themeSettings.palette(for: colorScheme))
-            // Sizes are scaled when a font is made, so a new text size redraws the app.
-            .id(dynamicTypeSize)
     }
 }

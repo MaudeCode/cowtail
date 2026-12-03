@@ -144,12 +144,12 @@ struct MaintenanceSheet: View {
                 }
 
                 Text("Cowtail's own watchdog items still push.")
-                    .font(.cowtailSans(12, relativeTo: .footnote))
+                    .cowtailFont(12)
                     .foregroundStyle(palette.mutedInk)
 
                 if let error {
                     Text(error)
-                        .font(.cowtailSans(12, relativeTo: .footnote))
+                        .cowtailFont(12)
                         .foregroundStyle(palette.accent)
                         .accessibilityIdentifier("text.maintenance.error")
                 }
@@ -182,7 +182,7 @@ struct MaintenanceSheet: View {
                 scope = scope == option ? nil : option
             } label: {
                 HStack {
-                    Text(option.title).font(.cowtailSans(14, relativeTo: .body))
+                    Text(option.title).cowtailFont(14)
                     Spacer()
                     if scope == option {
                         Image(systemName: "checkmark").foregroundStyle(palette.success)
@@ -199,7 +199,7 @@ struct MaintenanceSheet: View {
                 TextField(option == .namespace ? "Namespace" : "Alert name", text: $scopeValue)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
-                    .font(.cowtailMono(13, relativeTo: .body))
+                    .cowtailFont(13, design: .monospaced)
                     .textFieldStyle(.roundedBorder)
                     .accessibilityIdentifier("field.maintenance.scope")
             }
@@ -209,7 +209,7 @@ struct MaintenanceSheet: View {
 
     private var sourcesRow: some View {
         HStack(alignment: .firstTextBaseline) {
-            Text("Sources").font(.cowtailSans(14, relativeTo: .body)).foregroundStyle(palette.ink)
+            Text("Sources").cowtailFont(14).foregroundStyle(palette.ink)
             Spacer()
             HStack(spacing: 5) {
                 ForEach(store.maintenanceSourceChoices, id: \.self) { source in
@@ -263,14 +263,14 @@ struct MaintenanceBanner: View {
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 Text(window.title)
-                    .font(.cowtailSans(15, weight: .medium, relativeTo: .subheadline))
+                    .cowtailFont(15, weight: .medium)
                     .foregroundStyle(palette.ink)
                 Text("\(window.scope) silenced · \(window.remaining()) left")
-                    .font(.cowtailSans(12, relativeTo: .caption))
+                    .cowtailFont(12)
                     .foregroundStyle(palette.mutedInk)
                 if let silenceError = window.silenceError {
                     Text("Alertmanager did not silence these alerts: \(silenceError)")
-                        .font(.cowtailSans(12, relativeTo: .caption))
+                        .cowtailFont(12)
                         .foregroundStyle(palette.accent)
                 }
             }

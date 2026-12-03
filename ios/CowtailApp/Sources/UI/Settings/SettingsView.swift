@@ -346,7 +346,7 @@ struct SettingsView: View {
             Text(title)
                 .foregroundStyle(.secondary)
             Text(value)
-                .font(.cowtailSans(13, relativeTo: .footnote).monospacedDigit())
+                .cowtailFont(13).monospacedDigit()
                 .textSelection(.enabled)
         }
     }
@@ -357,7 +357,7 @@ struct SettingsView: View {
 
     private func note(_ text: String, tint: Color) -> some View {
         Text(text)
-            .font(.cowtailSans(12, relativeTo: .footnote))
+            .cowtailFont(12)
             .foregroundStyle(tint)
             .padding(.vertical, 4)
     }
@@ -506,7 +506,7 @@ struct UrgencyOverrideSheet: View {
                 TextField("source or source:kind", text: $key)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
-                    .font(.cowtailMono(14, relativeTo: .body))
+                    .cowtailFont(14, design: .monospaced)
                     .accessibilityIdentifier("field.settings.override-key")
                 Picker("Urgency", selection: $urgency) {
                     ForEach(ItemUrgency.allCases) { Text($0.rawValue).tag($0) }

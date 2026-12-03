@@ -9,7 +9,7 @@ struct CowtailCaption: View {
 
     var body: some View {
         Text(text)
-            .font(.cowtailSans(13, weight: .medium, relativeTo: .footnote))
+            .cowtailFont(13, weight: .medium)
             .foregroundStyle(tint ?? palette.mutedInk)
     }
 }

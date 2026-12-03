@@ -5,7 +5,7 @@ private struct RoundupScopeBadge: View {
 
     var body: some View {
         Text(scope.label)
-            .font(.cowtailSans(12, weight: .medium, relativeTo: .caption).monospacedDigit())
+            .cowtailFont(12, weight: .medium).monospacedDigit()
             .foregroundStyle(scope.tint)
             .padding(.horizontal, 10)
             .padding(.vertical, 5)
@@ -32,12 +32,12 @@ struct RoundupFixesCard: View {
                     }
 
                     Text(fix.description)
-                        .font(.cowtailSans(13, weight: .semibold, relativeTo: .footnote))
+                        .cowtailFont(13, weight: .semibold)
                         .foregroundStyle(palette.ink)
 
                     if !fix.rootCause.isEmpty {
                         Text(fix.rootCause)
-                            .font(.cowtailSans(13, relativeTo: .footnote))
+                            .cowtailFont(13)
                             .foregroundStyle(.secondary)
                     }
                 }

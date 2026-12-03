@@ -50,7 +50,7 @@ struct ItemGraphSection: View {
                     range = option
                 } label: {
                     Text(option.rawValue)
-                        .font(.cowtailSans(12, weight: option == range ? .semibold : .regular, relativeTo: .caption).monospacedDigit())
+                        .cowtailFont(12, weight: option == range ? .semibold : .regular).monospacedDigit()
                         .foregroundStyle(option == range ? palette.ink : palette.mutedInk)
                         .padding(.horizontal, 8)
                         .padding(.vertical, 4)
@@ -113,7 +113,7 @@ struct ItemGraphSection: View {
 
     private func label(_ text: String, _ tint: Color) -> some View {
         Text(text)
-            .font(.cowtailSans(12, relativeTo: .caption).monospacedDigit())
+            .cowtailFont(12).monospacedDigit()
             .foregroundStyle(tint)
     }
 }

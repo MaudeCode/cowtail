@@ -57,7 +57,7 @@ struct ActivityView: View {
                     }
                     if let error = store.maintenanceError {
                         Text(error)
-                            .font(.cowtailSans(12, relativeTo: .footnote))
+                            .cowtailFont(12)
                             .foregroundStyle(palette.accent)
                             .accessibilityIdentifier("text.maintenance.error")
                     }
@@ -95,7 +95,7 @@ struct ActivityView: View {
                 // The same icon tile an item's source has, so the page rows line up with the items.
                 ItemSourceIcon(symbol: systemImage, name: title)
                     .accessibilityHidden(true)
-                Text(title).font(.cowtailSans(16, weight: .medium, relativeTo: .body))
+                Text(title).cowtailFont(16, weight: .medium)
                 Spacer()
                 status
             }
@@ -165,6 +165,9 @@ struct CowtailScreen<Header: View, Actions: View, Content: View>: View {
     var isList = false
     var contentMaxWidth: CGFloat = CowtailDesignGuide.readingWidth
     @Environment(\.cowtailPalette) private var palette
+    // A toolbar caps the text size its content sees, so the title's sizes are scaled out here.
+    @ScaledMetric(relativeTo: .title2) private var titleSize = CowtailDesignGuide.pageHeaderFontSize - 8
+    @ScaledMetric(relativeTo: .footnote) private var subtitleSize: CGFloat = 13
     @ViewBuilder let header: () -> Header
     @ViewBuilder let actions: () -> Actions
     @ViewBuilder let content: () -> Content
@@ -236,11 +239,11 @@ struct CowtailScreen<Header: View, Actions: View, Content: View>: View {
                 ToolbarItem(placement: .topBarLeading) {
                     VStack(alignment: .leading, spacing: 0) {
                         Text(title)
-                            .font(.cowtailSans(CowtailDesignGuide.pageHeaderFontSize - 8, weight: .bold, relativeTo: .title2))
+                            .font(.system(size: titleSize, weight: .bold))
                             .foregroundStyle(palette.ink)
                         if !subtitle.isEmpty {
                             Text(subtitle)
-                                .font(.cowtailSans(13, relativeTo: .footnote))
+                                .font(.system(size: subtitleSize))
                                 .foregroundStyle(palette.mutedInk)
                         }
                     }

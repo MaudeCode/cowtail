@@ -23,7 +23,7 @@ struct HistoryView: View {
                 RefreshFailureBanner(receivedAt: receivedAt, error: error) { await store.loadHistory(filter) }
             } else if let error = store.history.error {
                 Text(error)
-                    .font(.cowtailSans(13, relativeTo: .footnote))
+                    .cowtailFont(13)
                     .foregroundStyle(palette.accent)
                     .listRowBackground(Color.clear)
             }
@@ -105,7 +105,7 @@ struct HistoryView: View {
                         HStack(spacing: 4) {
                             Circle().fill(outcome.tint(palette)).frame(width: 7, height: 7)
                             Text("\(outcome.label) \(stats.outcomeMix[outcome] ?? 0)")
-                                .font(.cowtailSans(12, relativeTo: .caption).monospacedDigit())
+                                .cowtailFont(12).monospacedDigit()
                                 .foregroundStyle(palette.mutedInk)
                         }
                     }
@@ -132,10 +132,10 @@ struct HistoryView: View {
         CowtailRouteLink(value: AppRoute.roundup(router.roundupRoute)) {
             HStack {
                 Text("Roundup")
-                    .font(.cowtailSans(14, weight: .medium, relativeTo: .body))
+                    .cowtailFont(14, weight: .medium)
                 Spacer()
                 Text(router.roundupRoute.from)
-                    .font(.cowtailSans(13, relativeTo: .caption).monospacedDigit())
+                    .cowtailFont(13).monospacedDigit()
                     .foregroundStyle(palette.mutedInk)
             }
         }
@@ -190,10 +190,10 @@ struct HistoryView: View {
 
     private func keyValue(_ key: String, _ value: String) -> some View {
         HStack {
-            Text(key).font(.cowtailSans(14, relativeTo: .body))
+            Text(key).cowtailFont(14)
             Spacer()
             Text(value)
-                .font(.cowtailSans(13, relativeTo: .caption).monospacedDigit())
+                .cowtailFont(13).monospacedDigit()
                 .foregroundStyle(palette.ink)
         }
     }
