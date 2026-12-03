@@ -180,7 +180,7 @@ The service then posts with `Authorization: Bearer cts_…` to `POST /actions/ap
 
 ## Design
 
-Swiss dark mode — dark background, red accents, Space Grotesk + DM Mono, grid precision.
+A calm native inbox: neutral surfaces, the system typeface, and colour only where it carries a state. Red marks unread and failure, green handled, amber waiting on you.
 
 ## License
 

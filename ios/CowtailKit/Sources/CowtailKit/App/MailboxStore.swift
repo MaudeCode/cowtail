@@ -343,10 +343,26 @@ final class MailboxStore {
     /// there was no message to open, so nothing was marked.
     @discardableResult
     func open(messageID id: String) async -> Bool {
-        await loadDetail(messageID: id)
-        guard details[id] != nil else { return false }
+        // A message already on screen is marked while its page loads. Any other is found first.
+        guard message(id) != nil else {
+            await loadDetail(messageID: id)
+            guard details[id] != nil else { return false }
+            await setRead(true, messageID: id)
+            return true
+        }
+        async let page: Void = loadDetail(messageID: id)
         await setRead(true, messageID: id)
-        return true
+        await page
+        return details[id] != nil
+    }
+
+    /// A message as it was last shown, on its page or in a list. Its page opens from this at
+    /// once, before its own read lands.
+    func message(_ id: String) -> MailboxMessage? {
+        details[id]?.message
+            ?? messages.first { $0.id == id }
+            ?? batches.values.lazy.compactMap { $0.first { $0.id == id } }.first
+            ?? hiddenRows[id]
     }
 
     // MARK: Read state
@@ -455,9 +471,7 @@ final class MailboxStore {
     }
 
     private func shownUnread(_ id: String) -> Bool? {
-        details[id]?.message.unread
-            ?? messages.first { $0.id == id }?.unread
-            ?? batches.values.lazy.compactMap { $0.first { $0.id == id }?.unread }.first
+        message(id)?.unread
     }
 
     /// Shows the flag wherever the message is on screen. Under the unread filter, a message the
@@ -466,7 +480,9 @@ final class MailboxStore {
     private func show(unread: Bool, messageID id: String) {
         if let index = messages.firstIndex(where: { $0.id == id }) {
             if filter.unreadOnly, !unread {
-                hiddenRows[id] = messages.remove(at: index)
+                var row = messages.remove(at: index)
+                row.unread = false
+                hiddenRows[id] = row
             } else {
                 messages[index].unread = unread
             }

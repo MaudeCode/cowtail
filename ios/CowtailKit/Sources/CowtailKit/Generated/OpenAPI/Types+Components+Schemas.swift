@@ -1627,6 +1627,24 @@ extension Components {
             }
             /// - Remark: Generated from `#/components/schemas/ItemRecord/investigationStep`.
             internal var investigationStep: Components.Schemas.ItemRecord.InvestigationStepPayload?
+            /// - Remark: Generated from `#/components/schemas/ItemRecord/standing`.
+            internal enum StandingPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case fixed = "fixed"
+                case selfResolved = "self-resolved"
+                case escalated = "escalated"
+                case noise = "noise"
+                case queued = "queued"
+                case investigating = "investigating"
+                case investigationFailed = "investigation-failed"
+                case needsOwner = "needs-owner"
+                case open = "open"
+                case acked = "acked"
+                case snoozed = "snoozed"
+                case resolved = "resolved"
+                case expired = "expired"
+            }
+            /// - Remark: Generated from `#/components/schemas/ItemRecord/standing`.
+            internal var standing: Components.Schemas.ItemRecord.StandingPayload?
             /// - Remark: Generated from `#/components/schemas/ItemRecord/outcome`.
             internal enum OutcomePayload: String, Codable, Hashable, Sendable, CaseIterable {
                 case fixed = "fixed"
@@ -1723,6 +1741,7 @@ extension Components {
             ///   - availableActions:
             ///   - latestUpdate:
             ///   - investigationStep:
+            ///   - standing:
             ///   - outcome:
             ///   - resolvedAfterMs:
             ///   - contextOrder:
@@ -1762,6 +1781,7 @@ extension Components {
                 availableActions: [Components.Schemas.ItemAvailableAction]? = nil,
                 latestUpdate: Components.Schemas.ItemRecord.LatestUpdatePayload? = nil,
                 investigationStep: Components.Schemas.ItemRecord.InvestigationStepPayload? = nil,
+                standing: Components.Schemas.ItemRecord.StandingPayload? = nil,
                 outcome: Components.Schemas.ItemRecord.OutcomePayload? = nil,
                 resolvedAfterMs: Swift.Int? = nil,
                 contextOrder: [Swift.String]? = nil,
@@ -1801,6 +1821,7 @@ extension Components {
                 self.availableActions = availableActions
                 self.latestUpdate = latestUpdate
                 self.investigationStep = investigationStep
+                self.standing = standing
                 self.outcome = outcome
                 self.resolvedAfterMs = resolvedAfterMs
                 self.contextOrder = contextOrder
@@ -1841,6 +1862,7 @@ extension Components {
                 case availableActions
                 case latestUpdate
                 case investigationStep
+                case standing
                 case outcome
                 case resolvedAfterMs
                 case contextOrder

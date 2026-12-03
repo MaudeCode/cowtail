@@ -5,6 +5,7 @@ import {
   type ItemInvestigationStep,
   type ItemKind,
   type ItemOutcome,
+  type ItemStanding,
   type ItemState,
   type ItemUrgency,
   type SnoozePreset,
@@ -150,6 +151,20 @@ export function itemInvestigationStep(
   workflow: AlertWorkflowState | undefined,
 ): ItemInvestigationStep | undefined {
   return workflow ? investigationSteps[workflow] : undefined;
+}
+
+// The one value that heads an item's page. An outcome with a name of its own leads, then how
+// far Hermes has got, so a failed investigation shows as that and not only as needing the owner.
+export function itemStanding(item: {
+  state: ItemState;
+  needsOwner: boolean;
+  investigationStep?: ItemInvestigationStep;
+  outcome?: ItemOutcome;
+}): ItemStanding {
+  if (item.outcome && item.outcome !== "other") return item.outcome;
+  if (item.investigationStep === "failed") return "investigation-failed";
+  if (item.investigationStep) return item.investigationStep;
+  return item.needsOwner ? "needs-owner" : item.state;
 }
 
 const knownOutcomes = new Set<string>(itemOutcomes);

@@ -18,8 +18,8 @@ final class HostedActivityTests: XCTestCase {
         let order = ["row.activity.cluster", "row.activity.hermes", "row.activity.history", "section.Needs you"]
         screen.assertVisible(order)
         screen.assertVerticalOrder(order)
-        screen.assertLabel("Cluster, HEALTH_OK", for: "row.activity.cluster")
-        screen.assertLabel("Hermes, green", for: "row.activity.hermes")
+        screen.assertLabel("Cluster, Healthy", for: "row.activity.cluster")
+        screen.assertLabel("Hermes, Healthy", for: "row.activity.hermes")
     }
 
     func testEmptyActivityShowsAllClear() throws {

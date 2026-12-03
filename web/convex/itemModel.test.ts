@@ -1,7 +1,7 @@
 import type { ItemAction, ItemKind, ItemState } from "@maudecode/cowtail-protocol";
 import { describe, expect, test } from "vitest";
 
-import { itemAvailableActions } from "./itemModel";
+import { itemAvailableActions, itemStanding } from "./itemModel";
 
 const ack = { type: "ack" } as const;
 const snooze = { type: "snooze" } as const;
@@ -52,5 +52,29 @@ describe("itemAvailableActions", () => {
 
   test("a closed item keeps only its links", () => {
     expect(offered("fyi", "resolved", [ack, link])).toEqual([link]);
+  });
+});
+
+describe("itemStanding", () => {
+  test("a named outcome leads, then Hermes, then the owner, then the state", () => {
+    const open = { state: "open", needsOwner: false } as const;
+    expect(
+      itemStanding({
+        state: "resolved",
+        needsOwner: false,
+        investigationStep: "investigating",
+        outcome: "fixed",
+      }),
+    ).toBe("fixed");
+    expect(itemStanding({ ...open, needsOwner: true, investigationStep: "failed" })).toBe(
+      "investigation-failed",
+    );
+    expect(itemStanding({ ...open, investigationStep: "queued" })).toBe("queued");
+    expect(itemStanding({ ...open, needsOwner: true })).toBe("needs-owner");
+    expect(itemStanding({ state: "snoozed", needsOwner: false })).toBe("snoozed");
+    // An outcome with no name of its own falls through to the state.
+    expect(itemStanding({ state: "resolved", needsOwner: false, outcome: "other" })).toBe(
+      "resolved",
+    );
   });
 });

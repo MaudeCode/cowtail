@@ -13,13 +13,13 @@ struct SignInView: View {
         SignInStepLayout {
             VStack(spacing: 10) {
                 Text("C")
-                    .font(.cowtailSans(34, weight: .bold, relativeTo: .largeTitle))
+                    .cowtailFont(34, weight: .bold)
                     .foregroundStyle(.white)
                     .frame(width: 64, height: 64)
                     .background(palette.accent, in: .rect(cornerRadius: 15))
                     .accessibilityHidden(true)
                 Text("Cowtail")
-                    .font(.cowtailSans(22, weight: .bold, relativeTo: .title2))
+                    .cowtailFont(22, weight: .bold)
                     .accessibilityAddTraits(.isHeader)
             }
         } actions: {
@@ -148,7 +148,7 @@ private struct SignInError: View {
 
     var body: some View {
         Text(text)
-            .font(.cowtailSans(12, relativeTo: .footnote))
+            .cowtailFont(12)
             .foregroundStyle(palette.accent)
     }
 }

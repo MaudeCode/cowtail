@@ -11,10 +11,10 @@ struct CowtailMetricTile: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(value)
-                .font(.cowtailSans(24, weight: .bold, relativeTo: .title2))
+                .cowtailFont(24, weight: .bold)
                 .foregroundStyle(tint)
 
-            CowtailMonoLabel(text: title)
+            CowtailCaption(text: title)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, 14)

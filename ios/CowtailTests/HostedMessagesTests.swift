@@ -12,7 +12,7 @@ final class HostedMessagesTests: XCTestCase {
         screen.assertVerticalOrder(rows)
         // A message with no title leads with its body.
         let doorbell = try XCTUnwrap(screen.element(rows[0])?.accessibilityLabel)
-        XCTAssertTrue(doorbell.hasPrefix("Unread, Doorbell, "), doorbell)
+        XCTAssertTrue(doorbell.hasPrefix("Doorbell, Unread, "), doorbell)
         XCTAssertTrue(doorbell.hasSuffix(", Someone is at the front door."), doorbell)
         XCTAssertEqual(screen.element(rows[1])?.accessibilityLabel?.hasPrefix("Backups, "), true)
     }
@@ -37,7 +37,7 @@ final class HostedMessagesTests: XCTestCase {
         let screen = try host(NavigationStack { MessageDetailView(id: "message-approval") })
         defer { screen.close() }
         screen.assertVisible([
-            "text.message.title", "row.message.item", "area.item.actions", "button.item.approve.approval-ingress",
+            "text.message.title", "text.item.standing", "area.item.actions", "button.item.approve.approval-ingress",
         ])
     }
 

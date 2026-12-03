@@ -19,7 +19,7 @@ struct MuteSenderButton: View {
     }
 }
 
-/// Says what the last quick mute did and offers to undo it, above the tab bar. It goes after a
+/// Says what the last quick mute did and offers to undo it, floating above the tab bar. It goes after a
 /// few seconds, or once the service changes again.
 struct SenderUndoBar: View {
     @Environment(MailboxStore.self) private var mailbox
@@ -28,7 +28,7 @@ struct SenderUndoBar: View {
         if let undo = mailbox.offeredUndo, let name = mailbox.sender(undo.slug)?.sender.name {
             HStack(spacing: 4) {
                 Text(undo.notificationsEnabled ? "\(name) muted" : "\(name) unmuted")
-                    .font(.cowtailSans(14, weight: .medium, relativeTo: .body))
+                    .cowtailFont(14, weight: .medium)
                     .accessibilityIdentifier("text.sender.undo")
                 Spacer()
                 CowtailIconButton(title: "Undo", systemImage: "arrow.uturn.backward", style: .borderless) {
@@ -40,10 +40,11 @@ struct SenderUndoBar: View {
                 }
                 .accessibilityIdentifier("button.sender.undo-dismiss")
             }
-            .padding(.leading, CowtailDesignGuide.pageHorizontalPadding)
+            .padding(.leading, 18)
             .padding(.trailing, 4)
-            .background(.bar)
-            .overlay(alignment: .top) { Divider() }
+            .glassEffect(.regular, in: .capsule)
+            .padding(.horizontal, 12)
+            .padding(.bottom, 8)
             .accessibilityElement(children: .contain)
             .task(id: undo) {
                 try? await Task.sleep(for: .seconds(8))
@@ -56,7 +57,8 @@ struct SenderUndoBar: View {
 }
 
 /// Settings' Services section: each registered service's notification switch, and under a muted
-/// one whether its urgent alerts still come through. Every change saves at once.
+/// one whether its urgent alerts still come through. Every change saves at once. The switch is
+/// the state, so no line repeats it.
 struct ServicePreferenceRows: View {
     @Environment(MailboxStore.self) private var mailbox
     @Environment(\.cowtailPalette) private var palette
@@ -66,31 +68,31 @@ struct ServicePreferenceRows: View {
             note(error)
         } else if mailbox.senders.isEmpty {
             Text("No service has sent a message yet.")
+                .cowtailFont(15)
                 .foregroundStyle(palette.mutedInk)
+                .cowtailRow()
                 .accessibilityIdentifier("empty.settings.services")
         }
         ForEach(mailbox.senders) { service in
             Toggle(isOn: binding(.notificationsEnabled, service.notificationsEnabled, service)) {
-                HStack(spacing: 10) {
+                HStack(spacing: 12) {
                     // The name beside it already says which service this is.
                     ItemSourceIcon(iconURL: service.sender.iconURL, symbol: service.sender.symbol, name: service.sender.name)
                         .accessibilityHidden(true)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(service.sender.name).font(.body)
-                        Text(service.mode.label)
-                            .font(.footnote)
-                            .foregroundStyle(palette.mutedInk)
-                    }
+                    Text(service.sender.name).cowtailFont(16, weight: .medium)
                 }
             }
+            .cowtailRow(padding: 8)
             .accessibilityIdentifier("toggle.service.\(service.id)")
             if !service.notificationsEnabled {
                 Toggle(
-                    "Allow urgent alerts while muted",
+                    "Allow urgent alerts",
                     isOn: binding(.allowUrgentWhileMuted, service.allowUrgentWhileMuted, service)
                 )
-                .font(.subheadline)
-                .padding(.leading, 32)
+                .cowtailFont(15)
+                // Under the service's name, past its icon.
+                .padding(.leading, 48)
+                .cowtailRow()
                 .accessibilityIdentifier("toggle.service.\(service.id).urgent")
             }
             if let error = mailbox.senderErrors[service.id] {
@@ -107,7 +109,8 @@ struct ServicePreferenceRows: View {
 
     private func note(_ text: String) -> some View {
         Text(text)
-            .font(.cowtailSans(12, relativeTo: .footnote))
+            .cowtailFont(13)
             .foregroundStyle(palette.accent)
+            .cowtailRow()
     }
 }

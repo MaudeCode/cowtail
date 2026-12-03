@@ -33,6 +33,14 @@ enum ItemInvestigationStep: String, Sendable, Codable {
     case queued, investigating, failed
 }
 
+/// Where an item stands, as the server decides it: the one value that heads its page.
+enum ItemStanding: String, Sendable, Codable {
+    case fixed, selfResolved = "self-resolved", escalated, noise
+    case queued, investigating, investigationFailed = "investigation-failed"
+    case needsOwner = "needs-owner"
+    case open, acked, snoozed, resolved, expired
+}
+
 enum ItemAction: Hashable, Sendable, Codable {
     case approve
     case deny
@@ -106,6 +114,8 @@ struct Item: Identifiable, Hashable, Sendable, Codable {
     let subtitle: String?
     let latestUpdate: ItemUpdate?
     let investigationStep: ItemInvestigationStep?
+    /// Absent from a server older than the field; the state stands in then.
+    let standing: ItemStanding?
     let outcome: ItemOutcome?
     let resolvedAfter: TimeInterval?
     /// List results only: the server's day for the item, `yyyy-MM-dd`.
@@ -148,6 +158,7 @@ struct Item: Identifiable, Hashable, Sendable, Codable {
         subtitle: String? = nil,
         latestUpdate: ItemUpdate? = nil,
         investigationStep: ItemInvestigationStep? = nil,
+        standing: ItemStanding? = nil,
         outcome: ItemOutcome? = nil,
         resolvedAfter: TimeInterval? = nil,
         createdDate: String? = nil,
@@ -185,6 +196,7 @@ struct Item: Identifiable, Hashable, Sendable, Codable {
         self.subtitle = subtitle
         self.latestUpdate = latestUpdate
         self.investigationStep = investigationStep
+        self.standing = standing
         self.outcome = outcome
         self.resolvedAfter = resolvedAfter
         self.createdDate = createdDate

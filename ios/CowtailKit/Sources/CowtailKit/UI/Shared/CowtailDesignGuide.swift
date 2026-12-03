@@ -1,19 +1,16 @@
 import SwiftUI
 
 /// Cowtail mobile design language (docs/mockups/app-rewrite.html):
-/// - A section is a small uppercase mono label over rows split by hairlines; no card encloses it.
-/// - Use mono labels for metadata, timestamps, counters, and operational tags.
-/// - Keep red as the dominant signal color and avoid decorative accent usage.
-/// - Reuse shared chips, headers and rows instead of screen-specific restyling.
+/// - Neutral surfaces: lists sit on the canvas, a page being read on the lighter surface.
+/// - Colour carries meaning only: unread, needs you, in progress, handled.
+/// - The system face for text; monospace only for commands, output and identifiers.
+/// - A section is a plain heading over rows split by hairlines. Cards hold a status or a result.
+/// - Reuse the shared rows, chips, headers and buttons instead of restyling a screen.
 enum CowtailDesignGuide {
-    static let cardCornerRadius: CGFloat = 22
-    static let sectionCornerRadius: CGFloat = 18
-    static let metricStripCornerRadius: CGFloat = 18
-    static let gridOpacity: Double = 0.018
-    static let primaryMetricColumns = 2
-    static let topLevelSpacing: CGFloat = 14
+    static let cardCornerRadius: CGFloat = 16
     static let cardPadding: CGFloat = 14
-    static let pageHorizontalPadding: CGFloat = 14
+    static let pageHorizontalPadding: CGFloat = 20
+    /// The widest a page of text runs, so a line stays readable on an unfolded screen.
+    static let readingWidth: CGFloat = 680
     static let pageHeaderFontSize: CGFloat = 30
-    static let pageTopPadding: CGFloat = 10
 }

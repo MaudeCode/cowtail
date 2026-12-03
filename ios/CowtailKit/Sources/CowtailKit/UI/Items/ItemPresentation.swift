@@ -4,6 +4,15 @@ import SwiftUI
 // name and colour them.
 
 extension ItemUrgency {
+    /// How soon, as a chip says it.
+    var label: String {
+        switch self {
+        case .now: "Urgent"
+        case .today: "Today"
+        case .whenever: "Whenever"
+        }
+    }
+
     func tint(_ palette: ThemePalette) -> Color {
         switch self {
         case .now: palette.accent
@@ -22,6 +31,58 @@ extension ItemState {
         case .snoozed, .expired: palette.mutedInk
         }
     }
+}
+
+/// The server's standing in words, with the symbol and colour that go with it.
+extension ItemStanding {
+    var title: String {
+        switch self {
+        case .fixed: "Fixed"
+        case .selfResolved: "Resolved on its own"
+        case .escalated: "Escalated to you"
+        case .noise: "Marked as noise"
+        case .queued: "Waiting for Hermes"
+        case .investigating: "Hermes is investigating"
+        case .investigationFailed: "Investigation failed"
+        case .needsOwner: "Needs you"
+        case .open: "Open"
+        case .acked: "Acknowledged"
+        case .snoozed: "Snoozed"
+        case .resolved: "Resolved"
+        case .expired: "Expired"
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .fixed, .selfResolved, .resolved: "checkmark.circle.fill"
+        case .escalated: "exclamationmark.circle.fill"
+        case .noise: "speaker.slash.circle.fill"
+        case .queued: "clock.fill"
+        case .investigating: "sparkle.magnifyingglass"
+        case .investigationFailed: "xmark.circle.fill"
+        case .needsOwner: "hand.raised.circle.fill"
+        case .open: "circle.dotted"
+        case .acked: "checkmark.circle"
+        case .snoozed: "moon.circle.fill"
+        case .expired: "clock.badge.xmark"
+        }
+    }
+
+    func tint(_ palette: ThemePalette) -> Color {
+        switch self {
+        case .fixed, .selfResolved, .resolved: palette.success
+        case .queued, .investigating, .acked: palette.info
+        case .escalated, .needsOwner: palette.warning
+        case .investigationFailed: palette.accent
+        case .noise, .open, .snoozed, .expired: palette.mutedInk
+        }
+    }
+}
+
+extension Item {
+    /// The server's standing. A server from before the field sends none, and the state stands in.
+    var shownStanding: ItemStanding { standing ?? ItemStanding(rawValue: state.rawValue) ?? .open }
 }
 
 /// The symbol shown while a source has no uploaded icon, or while it loads.
@@ -103,7 +164,35 @@ extension HealthSummary.PipelineState {
     }
 }
 
+extension HealthSummary {
+    /// Ceph's own status word, in the owner's.
+    var cephLabel: String {
+        switch cephStatus {
+        case "HEALTH_OK": "Healthy"
+        case "HEALTH_WARN": "Warning"
+        case "HEALTH_ERR": "Error"
+        default: cephStatus
+        }
+    }
+
+    func cephTint(_ palette: ThemePalette) -> Color {
+        switch cephStatus {
+        case "HEALTH_OK": palette.success
+        case "HEALTH_WARN": palette.warning
+        default: palette.accent
+        }
+    }
+}
+
 extension HermesStatus.Level {
+    var label: String {
+        switch self {
+        case .green: "Healthy"
+        case .amber: "Degraded"
+        case .red: "Failing"
+        }
+    }
+
     func tint(_ palette: ThemePalette) -> Color {
         switch self {
         case .green: palette.success
@@ -310,12 +399,11 @@ extension ItemEvent {
     /// What happened, in the owner's words, from the event's payload.
     var text: String {
         switch type {
-        case .created:
-            return payload["state"].map { "Created, \($0)" } ?? "Created"
+        // The heading says it; the line under it adds only what the heading cannot.
+        case .created, .dispatched:
+            return ""
         case .repeated:
-            return payload["occurrenceCount"].map { "Happened again, ×\($0)" } ?? "Happened again"
-        case .dispatched:
-            return "Investigation sent to Hermes"
+            return payload["occurrenceCount"].map { "\($0) times so far" } ?? ""
         case .hermesUpdate:
             return payload["text"] ?? ""
         case .notified:
@@ -358,9 +446,27 @@ extension ItemEvent {
         }
     }
 
-    /// The event's label: its type, and in an incident's timeline the member it concerns.
+    /// The event's label: what happened, and in an incident's timeline the member it concerns.
     var heading: String {
-        [type.rawValue, itemTitle].compactMap { $0 }.joined(separator: " · ")
+        [title, itemTitle].compactMap { $0 }.joined(separator: " · ")
+    }
+
+    private var title: String {
+        switch type {
+        case .created: "Arrived"
+        case .repeated: "Happened again"
+        case .dispatched: "Sent to Hermes"
+        case .hermesUpdate: "Hermes"
+        case .notified: "Notification"
+        case .actionTaken: "Answer"
+        case .runStarted: "Script started"
+        case .runFinished: "Script finished"
+        case .itemAdded: "Added to incident"
+        case .itemRemoved: "Removed from incident"
+        case .postmortemWritten: "Postmortem"
+        case .stateChanged: "State changed"
+        case .resolved: "Resolved"
+        }
     }
 }
 

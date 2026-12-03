@@ -38,7 +38,7 @@ final class HostedSettingsTests: XCTestCase {
     func testDeniedNotificationsOfferSystemSettings() throws {
         let screen = try HostedScreen.root(.notificationsPermissionDenied, settings: true)
         defer { screen.close() }
-        screen.assertVisible(["text.notifications.summary-message", "button.notifications.open-settings"])
+        screen.assertVisible(["button.notifications.open-settings"])
         XCTAssertNil(screen.element("button.notifications.primary-action"))
     }
 

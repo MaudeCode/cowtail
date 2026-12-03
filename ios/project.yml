@@ -50,12 +50,6 @@ targets:
         # Communication Notifications: the extension shows a push's source as its sender.
         NSUserActivityTypes:
           - INSendMessageIntent
-        UIAppFonts:
-          - SpaceGrotesk-Regular.ttf
-          - SpaceGrotesk-Medium.ttf
-          - SpaceGrotesk-Bold.ttf
-          - DMMono-Regular.ttf
-          - DMMono-Medium.ttf
         UIApplicationSceneManifest:
           UIApplicationSupportsMultipleScenes: true
         # Background pushes wake the app to set the badge and drop pushes for handled items.

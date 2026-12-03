@@ -86,9 +86,10 @@ struct ContentView: View {
             .accessibilityIdentifier("tab.settings")
         }
         .tabBarMinimizeBehavior(.onScrollDown)
-        .tint(palette.accent)
-        .toolbarBackground(.visible, for: .tabBar)
-        .toolbarBackground(palette.surfaceRaised, for: .tabBar)
+        // Controls draw in ink: colour is kept for what it means.
+        .tint(palette.ink)
+        // A switch that is on is green, as the system's is: an ink one hides its knob.
+        .toggleStyle(SwitchToggleStyle(tint: palette.success))
         .toolbarBackground(.hidden, for: .navigationBar)
         // Every owner action ends in a success or an error haptic, wherever it started.
         .sensoryFeedback(trigger: store.actionFeedback) { _, feedback in
@@ -158,7 +159,7 @@ private struct TabNavigation<Root: View, Destination: View>: View {
                         destination(selection)
                             .id(selection)
                     } else {
-                        CowtailCanvas {
+                        CowtailCanvas(isPage: true) {
                             ContentUnavailableView(placeholder, systemImage: "rectangle.split.2x1")
                         }
                     }
@@ -242,7 +243,11 @@ struct CowtailRouteLink<Label: View>: View {
                     .contentShape(.rect)
             }
             .buttonStyle(.plain)
-            .listRowBackground(isSelected ? palette.accentSoft : nil)
+            .listRowBackground(
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .fill(isSelected ? palette.surfaceRaised : .clear)
+                    .padding(.horizontal, 8)
+            )
             .accessibilityAddTraits(isSelected ? .isSelected : [])
         } else {
             NavigationLink(value: value, label: label)

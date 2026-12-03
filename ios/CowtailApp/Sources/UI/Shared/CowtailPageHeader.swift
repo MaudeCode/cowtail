@@ -41,10 +41,10 @@ struct CowtailPageHeader<Accessory: View>: View {
                 Text(trailing)
                     .foregroundStyle(palette.accent)
             }
-            .font(.cowtailSans(CowtailDesignGuide.pageHeaderFontSize, weight: .bold, relativeTo: .largeTitle))
+            .cowtailFont(CowtailDesignGuide.pageHeaderFontSize, weight: .bold)
         case let .title(value):
             Text(value)
-                .font(.cowtailSans(CowtailDesignGuide.pageHeaderFontSize, weight: .bold, relativeTo: .largeTitle))
+                .cowtailFont(CowtailDesignGuide.pageHeaderFontSize, weight: .bold)
                 .foregroundStyle(palette.ink)
                 .lineLimit(2)
                 .fixedSize(horizontal: false, vertical: true)

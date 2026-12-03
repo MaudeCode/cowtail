@@ -91,6 +91,20 @@ export const itemOutcomeSchema = z.enum(itemOutcomes);
 // How far an open alert item's investigation has got.
 export const itemInvestigationSteps = ["queued", "investigating", "failed"] as const;
 export const itemInvestigationStepSchema = z.enum(itemInvestigationSteps);
+// Where an item stands, as the one value that heads its page: how it ended, else how far
+// Hermes has got, else whether it waits on the owner, else its state.
+export const itemStandings = [
+  "fixed",
+  "self-resolved",
+  "escalated",
+  "noise",
+  "queued",
+  "investigating",
+  "investigation-failed",
+  "needs-owner",
+  ...itemStates,
+] as const;
+export const itemStandingSchema = z.enum(itemStandings);
 
 // --- Incidents -----------------------------------------------------------------------------
 // Related items, such as one outage's alerts, grouped into one incident with one timeline.
@@ -152,6 +166,8 @@ export const itemRecordSchema = z.object({
   // The newest `hermes_update` on the timeline.
   latestUpdate: z.object({ text: z.string(), at: timestampSchema }).optional(),
   investigationStep: itemInvestigationStepSchema.optional(),
+  // Always sent; optional so a client still decodes a server from before it.
+  standing: itemStandingSchema.optional(),
   // Resolved items only: how it ended, and how long after creation.
   outcome: itemOutcomeSchema.optional(),
   resolvedAfterMs: z.number().int().nonnegative().optional(),
@@ -560,6 +576,7 @@ export type ItemAnswer = z.infer<typeof itemAnswerSchema>;
 export type ItemInboxResponse = z.infer<typeof itemInboxResponseSchema>;
 export type ItemSourcesResponse = z.infer<typeof itemSourcesResponseSchema>;
 export type ItemInvestigationStep = z.infer<typeof itemInvestigationStepSchema>;
+export type ItemStanding = z.infer<typeof itemStandingSchema>;
 export type ItemActionRequest = z.infer<typeof itemActionRequestSchema>;
 export type ItemResponse = z.infer<typeof itemResponseSchema>;
 export type ItemOutcome = (typeof itemOutcomes)[number];

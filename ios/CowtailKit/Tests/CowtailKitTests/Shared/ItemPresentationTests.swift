@@ -37,6 +37,21 @@ final class ItemPresentationTests: XCTestCase {
         XCTAssertEqual(ItemButton.leadingSwipe(ItemButton.buttons(for: item([.ack, .snooze]))), [])
     }
 
+    /// The top of an item's page: how it ended wins over what Hermes is doing, which wins over
+    /// waiting on the owner, which wins over the bare state.
+    func testAnItemShowsTheServersStandingAndItsStateWithoutOne() {
+        func item(state: ItemState, standing: ItemStanding? = nil) -> Item {
+            Item(
+                id: "item", source: "alertmanager", kind: .alert, urgency: .today, state: state,
+                needsOwner: true, title: "Disk", createdAt: .now, standing: standing
+            )
+        }
+
+        XCTAssertEqual(item(state: .open, standing: .investigationFailed).shownStanding.title, "Investigation failed")
+        // A server from before the field: no client guess from the other fields, only the state.
+        XCTAssertEqual(item(state: .snoozed).shownStanding, .snoozed)
+    }
+
     func testANotifiedEventNamesTheDecisionTheServerRecorded() {
         let text = { (payload: [String: String]) in
             ItemEvent(id: "event", at: .now, type: .notified, actor: "cowtail", payload: payload).text

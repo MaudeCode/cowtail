@@ -39,13 +39,13 @@ struct CowtailMetricStrip: View {
         }
         .background(
             palette.surface,
-            in: RoundedRectangle(cornerRadius: CowtailDesignGuide.metricStripCornerRadius, style: .continuous)
+            in: RoundedRectangle(cornerRadius: CowtailDesignGuide.cardCornerRadius, style: .continuous)
         )
         .overlay(
-            RoundedRectangle(cornerRadius: CowtailDesignGuide.metricStripCornerRadius, style: .continuous)
+            RoundedRectangle(cornerRadius: CowtailDesignGuide.cardCornerRadius, style: .continuous)
                 .stroke(palette.border, lineWidth: 1)
         )
-        .clipShape(RoundedRectangle(cornerRadius: CowtailDesignGuide.metricStripCornerRadius, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: CowtailDesignGuide.cardCornerRadius, style: .continuous))
     }
 
     private func tint(for emphasis: CowtailMetricStripItem.Emphasis) -> Color {

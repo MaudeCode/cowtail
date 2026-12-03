@@ -9,6 +9,8 @@ struct CowtailStatusBadge: View {
     var showsDot = false
     /// A glyph before the title, such as the incident chip's layers.
     var systemImage: String?
+    /// What the title is a value of, such as a label's name: before it, and quieter.
+    var caption: String?
 
     var body: some View {
         HStack(spacing: 5) {
@@ -22,15 +24,20 @@ struct CowtailStatusBadge: View {
                     .font(.system(.caption2, weight: .semibold))
                     .accessibilityHidden(true)
             }
+            if let caption {
+                Text(caption)
+                    .cowtailFont(12)
+                    .foregroundStyle(palette.mutedInk)
+                    .lineLimit(1)
+            }
             Text(title)
-                .font(.cowtailMono(11, weight: .medium, relativeTo: .caption))
+                .cowtailFont(12, weight: .medium)
                 .lineLimit(1)
         }
         .foregroundStyle(color)
-        .padding(.horizontal, 7)
-        .padding(.vertical, 3)
-        .background(color.opacity(0.12), in: Capsule())
-        .overlay(Capsule().stroke(color.opacity(0.28), lineWidth: 0.5))
+        .padding(.horizontal, 8)
+        .padding(.vertical, 4)
+        .background(color.opacity(0.14), in: Capsule())
     }
 
     private var color: Color {

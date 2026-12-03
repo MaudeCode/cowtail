@@ -79,7 +79,7 @@ struct ItemRow: View {
                     summary
                     if let error = store.actionErrors[item.id] {
                         Text(error)
-                            .font(.cowtailSans(12, relativeTo: .footnote))
+                            .cowtailFont(12)
                             .foregroundStyle(palette.accent)
                     }
                 }
@@ -94,7 +94,7 @@ struct ItemRow: View {
         VStack(alignment: .leading, spacing: 3) {
             HStack(spacing: 6) {
                 Text(item.title)
-                    .font(.cowtailSans(15, weight: .medium, relativeTo: .subheadline))
+                    .cowtailFont(15, weight: .medium)
                     .foregroundStyle(palette.ink)
                     .lineLimit(2)
                 if item.occurrenceCount > 1 {
@@ -111,7 +111,7 @@ struct ItemRow: View {
 
             if style == .needsYou || style == .withHermes, let subtitle = item.subtitle {
                 Text(subtitle)
-                    .font(.cowtailMono(12, relativeTo: .caption))
+                    .cowtailFont(12, design: .monospaced)
                     .foregroundStyle(palette.mutedInk)
                     .lineLimit(1)
             }
@@ -125,7 +125,7 @@ struct ItemRow: View {
                     meta(now: .now)
                 }
             }
-            .font(.cowtailSans(12, relativeTo: .caption))
+            .cowtailFont(12)
             .foregroundStyle(palette.mutedInk)
             .lineLimit(2)
         }
@@ -203,11 +203,11 @@ struct IncidentRow: View {
                 ItemSourceIcon(symbol: "square.3.layers.3d", name: "Incident")
                 VStack(alignment: .leading, spacing: 3) {
                     Text(incident.title)
-                        .font(.cowtailSans(15, weight: .medium, relativeTo: .subheadline))
+                        .cowtailFont(15, weight: .medium)
                         .foregroundStyle(palette.ink)
                         .lineLimit(2)
                     incident.line(palette)
-                        .font(.cowtailSans(12, relativeTo: .caption))
+                        .cowtailFont(12)
                         .foregroundStyle(palette.mutedInk)
                 }
             }
@@ -216,45 +216,48 @@ struct IncidentRow: View {
     }
 }
 
-/// The item's source: its uploaded icon in a small rounded square, or the source's symbol.
-/// VoiceOver reads it as the source's display name, so a row starts with who sent it. An
-/// incident shows its own symbol.
+/// Who sent it: the source's uploaded icon in a rounded square, or its symbol. VoiceOver reads it
+/// as the source's display name, so a row starts with who sent it. An incident shows its own
+/// symbol.
 struct ItemSourceIcon: View {
     let iconURL: URL?
     let symbol: String
     let name: String
+    /// The side at the default text size.
+    var side: CGFloat = 36
 
-    init(item: Item) {
-        self.init(iconURL: item.sourceIconURL, symbol: item.sourceSymbol, name: item.sourceName)
+    init(item: Item, side: CGFloat = 36) {
+        self.init(iconURL: item.sourceIconURL, symbol: item.sourceSymbol, name: item.sourceName, side: side)
     }
 
-    init(iconURL: URL? = nil, symbol: String, name: String) {
+    init(iconURL: URL? = nil, symbol: String, name: String, side: CGFloat = 36) {
         self.iconURL = iconURL
         self.symbol = symbol
         self.name = name
+        self.side = side
     }
 
     @Environment(\.cowtailPalette) private var palette
 
-    @ScaledMetric(relativeTo: .caption2) private var size = 22.0
+    @ScaledMetric(relativeTo: .body) private var scale = 1.0
 
     var body: some View {
+        let size = side * scale
         AsyncImage(url: iconURL) { phase in
             if let image = phase.image {
                 labeled(image.resizable().scaledToFill(), identifier: "icon.source.image")
             } else {
                 labeled(
                     Image(systemName: symbol)
-                        .font(.system(.caption2, weight: .medium))
-                        .foregroundStyle(palette.mutedInk),
+                        .font(.system(size: size * 0.44, weight: .medium))
+                        .foregroundStyle(palette.ink),
                     identifier: "icon.source.symbol"
                 )
             }
         }
         .frame(width: size, height: size)
         .background(palette.surfaceRaised)
-        .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous).stroke(palette.border, lineWidth: 1))
+        .clipShape(RoundedRectangle(cornerRadius: size * 0.28, style: .continuous))
     }
 
     /// A loaded image has no accessibility of its own, so each phase is one image named for the source.
@@ -400,9 +403,8 @@ struct ItemActionButtons: View {
                             .accessibilityIdentifier(button.accessibilityIdentifier(itemID: item.id))
                         }
                     }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(.glass)
                     .controlSize(.large)
-                    .tint(palette.ink)
                 }
                 FlowLayout(spacing: 10) {
                     ForEach(buttons.filter { !$0.isText }) { button in

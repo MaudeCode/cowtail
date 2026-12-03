@@ -14,7 +14,7 @@ struct IncidentDestinationView: View {
             } else if let error = store.incidentErrors[id] {
                 CowtailScreen(title: "Incident", identifier: "screen.incident-missing", titleDisplayMode: .inline) {
                     Text(error)
-                        .font(.cowtailSans(15, relativeTo: .body))
+                        .cowtailFont(15)
                         .foregroundStyle(palette.mutedInk)
                         .padding(.top, 12)
                 }
@@ -54,7 +54,7 @@ struct IncidentDetailView: View {
         } content: {
             header
                 .listRowBackground(Color.clear)
-                .listRowInsets(EdgeInsets(top: 0, leading: 4, bottom: 0, trailing: 4))
+                .listRowInsets(EdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 20))
             Section("Timeline") {
                 ItemTimeline(events: detail.events, showsHeader: false)
             }
@@ -68,37 +68,34 @@ struct IncidentDetailView: View {
 
     private var header: some View {
         VStack(alignment: .leading, spacing: 6) {
-            HStack(alignment: .top, spacing: 10) {
-                ItemSourceIcon(symbol: "square.3.layers.3d", name: "Incident")
-                VStack(alignment: .leading, spacing: 3) {
-                    Text("Incident · \(summary.span)")
-                        .font(.cowtailSans(12, relativeTo: .caption))
-                        .foregroundStyle(palette.mutedInk)
-                    Text(summary.title)
-                        .font(.cowtailSans(18, weight: .bold, relativeTo: .title3))
-                        .foregroundStyle(palette.ink)
-                        .accessibilityIdentifier("text.incident.title")
-                }
-            }
+            // The same top an item's page has.
+            SenderTitle(
+                iconURL: nil,
+                symbol: "square.3.layers.3d",
+                name: "Incident",
+                detail: summary.span,
+                title: summary.title,
+                titleIdentifier: "text.incident.title"
+            ) { EmptyView() }
 
             FlowLayout(spacing: 6) {
-                CowtailStatusBadge(title: summary.state.rawValue, tint: summary.state.tint(palette))
+                CowtailStatusBadge(title: summary.state.rawValue.capitalized, tint: summary.state.tint(palette))
                 CowtailStatusBadge(title: summary.memberCountText)
-                if let worst = summary.worstUrgency {
-                    CowtailStatusBadge(title: worst.rawValue, tint: worst.tint(palette))
+                if let worst = summary.worstUrgency, worst != .whenever {
+                    CowtailStatusBadge(title: worst.label, tint: worst.tint(palette))
                 }
                 CowtailStatusBadge(title: ItemFormat.duration(summary.duration))
             }
-            .padding(.top, 4)
+            .padding(.top, 8)
 
             if let error = store.incidentErrors[summary.id] {
                 Text(error)
-                    .font(.cowtailSans(12, relativeTo: .footnote))
+                    .cowtailFont(12)
                     .foregroundStyle(palette.accent)
                     .accessibilityIdentifier("text.incident.error")
             }
         }
-        .padding(.top, 8)
+        .padding(.bottom, 8)
     }
 
     /// The page's actions, in the navigation bar.
@@ -134,7 +131,7 @@ struct IncidentDetailView: View {
                     .accessibilityIdentifier("text.incident.postmortem")
             } else {
                 Text(incident.postmortemState.waitingText)
-                    .font(.cowtailSans(13, relativeTo: .footnote))
+                    .cowtailFont(13)
                     .foregroundStyle(palette.mutedInk)
             }
         }
@@ -163,7 +160,7 @@ struct PostmortemText: View {
                 switch block {
                 case .heading(let text):
                     Text(Self.inline(text))
-                        .font(.cowtailSans(14, weight: .bold, relativeTo: .subheadline))
+                        .cowtailFont(14, weight: .bold)
                         .foregroundStyle(palette.ink)
                         .padding(.top, 6)
                 case .item(let marker, let text):
@@ -171,11 +168,11 @@ struct PostmortemText: View {
                         Text(marker)
                         Text(Self.inline(text))
                     }
-                    .font(.cowtailSans(14, relativeTo: .body))
+                    .cowtailFont(14)
                     .foregroundStyle(palette.ink)
                 case .paragraph(let text):
                     Text(Self.inline(text))
-                        .font(.cowtailSans(14, relativeTo: .body))
+                        .cowtailFont(14)
                         .foregroundStyle(palette.ink)
                 }
             }
@@ -244,12 +241,12 @@ struct AddIncidentItemSheet: View {
                         CowtailSectionHeader(title: "Add an item")
                         if let error {
                             Text(error)
-                                .font(.cowtailSans(12, relativeTo: .footnote))
+                                .cowtailFont(12)
                                 .foregroundStyle(palette.accent)
                         }
                         if candidates?.isEmpty == true {
                             Text("No item to add.")
-                                .font(.cowtailSans(13, relativeTo: .footnote))
+                                .cowtailFont(13)
                                 .foregroundStyle(palette.mutedInk)
                                 .cowtailRow()
                         }
@@ -261,11 +258,11 @@ struct AddIncidentItemSheet: View {
                                 HStack(alignment: .top, spacing: 10) {
                                     ItemSourceIcon(item: item)
                                     Text(item.title)
-                                        .font(.cowtailSans(14, relativeTo: .body))
+                                        .cowtailFont(14)
                                         .foregroundStyle(palette.ink)
                                         .frame(maxWidth: .infinity, alignment: .leading)
                                     Text(ItemFormat.time(item.createdAt))
-                                        .font(.cowtailMono(11, relativeTo: .caption))
+                                        .cowtailFont(12).monospacedDigit()
                                         .foregroundStyle(palette.mutedInk)
                                 }
                                 .contentShape(Rectangle())
