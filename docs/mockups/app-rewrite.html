@@ -1099,30 +1099,30 @@ Last State:  Terminated
  </div>
 </div></div></figure>
 
-<figure id="web-settings" class="w"><figcaption>Settings <span class="k">COW-13</span><span class="k">COW-9</span><span class="k">COW-89</span><span class="k">COW-88</span><span class="k">COW-90</span></figcaption>
+<figure id="web-settings" class="w"><figcaption>Settings <span class="k">COW-13</span><span class="k">COW-9</span><span class="k">COW-89</span><span class="k">COW-88</span><span class="k">COW-90</span><span class="k">COW-100</span></figcaption>
 <div class="dw"><div class="m desk">
  <div class="url">cowtail.example/settings</div>
  <div class="top" data-on="Settings"></div>
  <div class="pg">
   <div class="cols" style="grid-template-columns:1fr 1fr">
    <div>
-    <div class="lab"><span>Notifications</span></div>
-    <div class="kv"><span>Quiet hours<div class="s">Holds back <span class="c-today">today</span> pushes. <span class="c-now">now</span> always pushes.</div></span><span class="sw on"></span></div>
-    <div class="kv"><span>From · to · time zone</span><span class="chips"><span class="fld tn">22:00</span><span class="fld tn">07:30</span><span class="fld">America/Chicago</span></span></div>
-    <div class="kv"><span>Require Face ID for approvals<div class="s">Applies on iOS.</div></span><span class="sw on"></span></div>
-    <div class="kv"><span>Daily roundup</span><span class="sw on"></span></div>
-    <div class="lab"><span>Services</span><button class="ib" title="About service counts" style="width:20px;height:20px"><svg><use href="#help"/></svg></button></div><button class="ib" title="Filter: Most notifications"><svg><use href="#filter"/></svg></button> <span class="chip">Most notifications</span>
+    <div class="lab"><span>Account</span></div>
+    <div class="kv"><span>Session</span><span class="chips"><span class="chip c-ok">Active</span><button class="ib" title="Sign out" style="border:0;background:none"><svg><use href="#out"/></svg></button></span></div>
+    <div class="lab"><span style="display:flex;align-items:center;gap:6px">Services<button class="ib" title="About service counts" style="width:20px;height:20px;border:0;background:none;opacity:.55"><svg><use href="#help"/></svg></button></span></div><button class="ib" title="Filter: Most notifications"><svg><use href="#filter"/></svg></button> <span class="chip">Most notifications</span>
     <div class="kv"><span>Alertmanager</span><span class="chips"><span class="s tn">14</span><span class="sw on"></span></span></div>
-    <div class="kv"><span>Alert once</span><span class="sw"></span></div>
+    <div class="kv"><span style="padding-left:24px">Alert once</span><span class="sw"></span></div>
     <div class="kv"><span style="padding-left:24px">edge/ingress</span><span class="sw"></span></div>
     <div class="kv"><span>Library</span><span class="chips"><span class="s tn">3</span><span class="sw on"></span></span></div>
-    <div class="kv"><span>Front door · Until Thu 08:00</span><span class="chips"><span class="s tn">0</span><span class="sw"></span></span></div>
-    <div class="kv"><span>Allow urgent alerts while muted</span><span class="sw on"></span></div>
-    <div class="lab"><span>Account</span></div>
-    <div class="kv"><span>Signed in</span><button class="ib" title="Sign out"><svg><use href="#out"/></svg></button></div>
+    <div class="kv"><span>Front door</span><span class="chips"><span class="s">Until Thu 08:00</span><span class="s tn">0</span><span class="sw"></span></span></div>
+    <div class="kv"><span style="padding-left:24px">Allow urgent alerts</span><span class="sw on"></span></div>
    </div>
    <div>
-    <div class="lab"><span>Urgency overrides</span><button class="ib" title="Add override" style="width:20px;height:20px"><svg><use href="#plus"/></svg></button></div>
+    <div class="lab"><span>Notifications</span></div>
+    <div class="kv"><span style="display:flex;align-items:center;gap:6px">Quiet hours<button class="ib" title="About quiet hours" style="width:20px;height:20px;border:0;background:none;opacity:.55"><svg><use href="#help"/></svg></button></span><span class="sw on"></span></div>
+    <div class="kv"><span>From · to · time zone</span><span class="chips"><span class="fld tn">22:00</span><span class="fld tn">07:30</span><span class="fld">America/Chicago</span></span></div>
+    <div class="kv"><span style="display:flex;align-items:center;gap:6px">Require Face ID for approvals<button class="ib" title="About Face ID for approvals" style="width:20px;height:20px;border:0;background:none;opacity:.55"><svg><use href="#help"/></svg></button></span><span class="sw on"></span></div>
+    <div class="kv"><span>Daily roundup</span><span class="sw on"></span></div>
+    <div class="lab"><span style="display:flex;align-items:center;gap:6px">Urgency overrides<button class="ib" title="About urgency overrides" style="width:20px;height:20px;border:0;background:none;opacity:.55"><svg><use href="#help"/></svg></button></span><button class="ib" title="Add override" style="width:20px;height:20px"><svg><use href="#plus"/></svg></button></div>
     <table><tr><th>Source or source:kind</th><th>Urgency</th><th></th></tr>
      <tr><td class="mono">factory</td><td><span class="chip">Whenever</span></td><td style="width:26px"><button class="ib" title="Remove override" style="width:20px;height:20px"><svg><use href="#x"/></svg></button></td></tr>
      <tr><td class="mono">hermes:failure</td><td><span class="chip c-now">Now</span></td><td><button class="ib" title="Remove override" style="width:20px;height:20px"><svg><use href="#x"/></svg></button></td></tr>
@@ -1130,7 +1130,8 @@ Last State:  Terminated
    </div>
   </div>
  </div>
-</div></div></figure>
+</div></div>
+<p class="fn">The sections follow <a href="#ios-settings">iOS</a>: Account, Services, Notifications, Urgency overrides, in two columns from 960 px and one below. A row is its name and its control. No line under a name explains it and no word beside a switch repeats its state; what a setting does sits behind a bare question mark beside its name, a native popover that Enter or Space opens and Escape or a press outside closes. A temporary mute still shows when it ends. A muted service's second switch reads Allow urgent alerts. The account is a status row: its name, a one-word chip and Sign out as a bare icon; a failure is a red line under it.</p></figure>
 </div>
 
 <!-- ============================ later tickets ============================ -->

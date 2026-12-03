@@ -100,3 +100,16 @@ body {
   background: var(--color-fill);
   color: var(--color-txt);
 }
+
+/* A help note sits under its question mark where anchor positioning works, else at the centre. */
+@supports (anchor-name: --a) {
+  .help-note {
+    inset: auto;
+    margin: 6px 0;
+    position-area: bottom span-right;
+    position-try-fallbacks:
+      flip-block,
+      flip-inline,
+      flip-block flip-inline;
+  }
+}

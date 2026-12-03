@@ -16,12 +16,12 @@ import SourceIcon from "./SourceIcon";
 
 const modes = { all: "Notifications on", urgent_only: "Urgent only", muted: "Muted" } as const;
 
-// A temporary mute's short status is when it ends; any other mute's is its mode.
-function muteStatus(source: ServiceNotificationPreference) {
-  return source.mutedUntil === undefined
-    ? modes[source.mode]
-    : `Until ${formatReturnTime(source.mutedUntil)}`;
-}
+// When a temporary mute ends: its row's short status.
+const muteEnd = (source: ServiceNotificationPreference) =>
+  source.mutedUntil === undefined ? undefined : `Until ${formatReturnTime(source.mutedUntil)}`;
+
+// The quick mute's status beside its bell: a temporary mute's end, else the mode.
+const muteStatus = (source: ServiceNotificationPreference) => muteEnd(source) ?? modes[source.mode];
 
 // The mute control's menu: the server's durations with the time each would end.
 function MuteMenu({
@@ -183,8 +183,9 @@ export function SenderControls({
       <div className="relative flex items-center gap-2.5">
         <SourceIcon source={shown} />
         <span className="min-w-0 flex-1 font-medium">{name}</span>
-        {!shown.notificationsEnabled && (
-          <span className="text-xs text-gray-600">{muteStatus(shown)}</span>
+        {/* The switch says muted; only a temporary mute's end is said in words. */}
+        {!shown.notificationsEnabled && muteEnd(shown) && (
+          <span className="text-xs text-gray-600">{muteEnd(shown)}</span>
         )}
         <span
           className="text-xs text-gray-600 tabular-nums"
@@ -204,9 +205,9 @@ export function SenderControls({
       </div>
       {!shown.notificationsEnabled && (
         <div className="ml-8 mt-2 flex items-center justify-between gap-2 text-xs">
-          <span>Allow urgent alerts while muted</span>
+          <span>Allow urgent alerts</span>
           <Switch
-            label={`Allow urgent alerts while ${name} is muted`}
+            label={`Allow urgent alerts for ${name}`}
             checked={shown.allowUrgentWhileMuted}
             onChange={(enabled) => mutation.mutate({ field: "allowUrgentWhileMuted", enabled })}
           />
@@ -280,15 +281,13 @@ export function SenderSettings() {
     );
   return (
     <Section
-      label={
-        <span className="flex items-center gap-1.5">
-          Services
-          <Help topic="service counts">
-            The number beside each service counts the notifications it sent in the last{" "}
-            {SERVICE_COUNT_WINDOW_DAYS} days. Alert once stops a service from repeating an urgent
-            alert.
-          </Help>
-        </span>
+      label="Services"
+      help={
+        <Help topic="service counts">
+          The number beside each service counts the notifications it sent in the last{" "}
+          {SERVICE_COUNT_WINDOW_DAYS} days. Alert once stops a service from repeating an urgent
+          alert.
+        </Help>
       }
     >
       <div className="mt-2">

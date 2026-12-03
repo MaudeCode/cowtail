@@ -195,7 +195,7 @@ describe("each area's sections, in its figure's order", () => {
       "/items/item-9",
       ["Fixed", "Fix", "Timeline", "container_memory_working_set_bytes", "Past occurrences"],
     ],
-    ["/settings", ["Notifications", "Services", "Account", "Urgency overrides"]],
+    ["/settings", ["Account", "Services", "Notifications", "Urgency overrides"]],
   ])("%s", async (route, labels) => {
     stubApi(
       signedIn({
@@ -570,9 +570,7 @@ test("a refused sender mute restores the confirmed switch and shows its error", 
     enabled: false,
     duration: "hour",
   });
-  expect(
-    screen.getByRole("switch", { name: "Allow urgent alerts while Library is muted" }),
-  ).toBeChecked();
+  expect(screen.getByRole("switch", { name: "Allow urgent alerts for Library" })).toBeChecked();
   await waitFor(() => expect(refuse).toBeDefined());
   refuse!({ status: 403, body: { ok: false, error: "Setting refused" } });
   expect(await screen.findByText("Setting refused")).toBeInTheDocument();
@@ -602,9 +600,7 @@ test.each([true, false])(
     await screen.findByText("Cannot refresh sender");
     await waitFor(() => expect(queryClient.isMutating()).toBe(0));
     expect(toggle).not.toBeChecked();
-    expect(
-      screen.getByRole("switch", { name: "Allow urgent alerts while Library is muted" }),
-    ).toBeChecked();
+    expect(screen.getByRole("switch", { name: "Allow urgent alerts for Library" })).toBeChecked();
     unavailable = false;
     source.notificationsEnabled = confirmed;
     source.mode = confirmed ? "all" : "urgent_only";
@@ -613,6 +609,56 @@ test.each([true, false])(
     expect(calls.filter((c) => c.method === "PUT")).toHaveLength(1);
   },
 );
+
+describe("a Settings row is its name and its control", () => {
+  const section = (name: string) =>
+    screen.getByRole("heading", { level: 2, name }).closest("section")!;
+
+  test("the Notifications rows hold their names alone, with no sentence under any", async () => {
+    stubApi(signedIn());
+    renderApp("/settings");
+    await screen.findByRole("switch", { name: "Daily roundup" });
+    expect(section("Notifications")).toHaveTextContent(
+      /^NotificationsQuiet hoursRequire Face ID for approvalsDaily roundup$/,
+    );
+  });
+
+  test("a muted service says neither its mode nor that it is muted, and offers Allow urgent alerts", async () => {
+    const urgentOnly = { ...library, notificationsEnabled: false, mode: "urgent_only" };
+    const muted = { ...doorbell, notificationsEnabled: false, mode: "muted" };
+    stubApi(signedIn({ [SERVICES_ROUTE]: { ok: true, services: [urgentOnly, muted] } }));
+    renderApp("/settings");
+    await screen.findByRole("switch", { name: "Notifications for Doorbell" });
+    expect(screen.getAllByText("Allow urgent alerts", { exact: true })).toHaveLength(2);
+    expect(screen.queryByText("Urgent only")).toBeNull();
+    expect(screen.queryByText("Muted")).toBeNull();
+  });
+
+  test.each([
+    ["service counts", "in the last 7 days"],
+    ["quiet hours", "Holds back today pushes between these times. now always pushes."],
+    ["Face ID for approvals", "need Face ID, so only the iOS app sends them"],
+    ["urgency overrides", "its own urgency: factory, or hermes:failure"],
+  ])(
+    "what %s does opens from its question mark with Enter and closes with Escape",
+    async (topic, text) => {
+      stubApi(signedIn());
+      renderApp("/settings");
+      await screen.findByRole("switch", { name: "Daily roundup" });
+      const help = screen.getByRole("button", { name: `About ${topic}` });
+      // jsdom draws no native popover, so the note is found through the button that controls it.
+      const note = () => document.getElementById(help.getAttribute("aria-controls") ?? "");
+      help.focus();
+      await userEvent.keyboard("{Enter}");
+      expect(help).toHaveAttribute("aria-expanded", "true");
+      expect(note()).toHaveTextContent(text);
+      await userEvent.keyboard("{Escape}");
+      expect(note()).toBeNull();
+      expect(help).toHaveAttribute("aria-expanded", "false");
+      expect(help).toHaveFocus();
+    },
+  );
+});
 
 describe("the message page", () => {
   const message = {
