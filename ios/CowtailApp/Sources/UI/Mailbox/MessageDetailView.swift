@@ -50,80 +50,60 @@ struct MessageDetailView: View {
 
     private func page(_ detail: MailboxMessageDetail) -> some View {
         let message = detail.message
-        let item = message.itemID.flatMap { store.details[$0]?.item }
+        let item = message.itemID.flatMap { store.details[$0] }
         return CowtailScreen(title: "", identifier: "screen.message", titleDisplayMode: .inline) {
             EmptyView()
         } actions: {
-            // Ink like every other toolbar action; the accent is for what needs an answer.
-            Group {
-                ReadToggle(message: message)
-                    .accessibilityIdentifier("button.message.read")
-                MuteSenderButton(sender: message.sender)
-            }
-            .tint(palette.ink)
+            ReadToggle(message: message)
+                .accessibilityIdentifier("button.message.read")
+            MuteSenderButton(sender: message.sender)
         } content: {
-            HStack(spacing: 10) {
-                ItemSourceIcon(iconURL: message.sender.iconURL, symbol: message.sender.symbol, name: message.sender.name)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(message.sender.name)
-                        .font(.cowtailSans(14, weight: .semibold, relativeTo: .subheadline))
-                        .foregroundStyle(palette.ink)
-                    Text(message.receivedAt.formatted(date: .abbreviated, time: .shortened))
-                        .font(.cowtailMono(11, relativeTo: .caption2))
-                        .foregroundStyle(palette.mutedInk)
-                }
-                Spacer()
+            SenderTitle(
+                iconURL: message.sender.iconURL,
+                symbol: message.sender.symbol,
+                name: message.sender.name,
+                detail: message.receivedAt.formatted(date: .abbreviated, time: .shortened),
+                title: message.hasTitle ? message.title : nil,
+                titleIdentifier: "text.message.title"
+            ) {
                 if let mode = mailbox.sender(message.sender.slug)?.mode, mode != .all {
                     CowtailStatusBadge(title: mode.label, systemImage: "bell.slash")
                         .accessibilityIdentifier("chip.message.sender-mode")
                 }
             }
-            .padding(.top, 8)
-
-            if message.hasTitle {
-                Text(message.title)
-                    .font(.cowtailSans(20, weight: .bold, relativeTo: .title3))
-                    .foregroundStyle(palette.ink)
-                    .padding(.top, 14)
-                    .accessibilityIdentifier("text.message.title")
-            }
+            // A message that is one line of text reads as its own headline.
             Text(detail.body)
-                .font(.cowtailSans(16, relativeTo: .body))
+                .font(message.hasTitle ? .cowtailSans(17, relativeTo: .body) : .cowtailSans(22, weight: .semibold, relativeTo: .title2))
+                .lineSpacing(3)
                 .foregroundStyle(palette.ink)
                 .textSelection(.enabled)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.top, message.hasTitle ? 8 : 14)
-                .padding(.bottom, 12)
+                .padding(.top, message.hasTitle ? 10 : 20)
                 .accessibilityIdentifier("text.message.body")
 
             ForEach([mailbox.readErrors[id], mailbox.senderErrors[message.sender.slug]].compactMap { $0 }, id: \.self) {
                 Text($0)
-                    .font(.cowtailSans(12, relativeTo: .footnote))
+                    .font(.cowtailSans(13, relativeTo: .footnote))
                     .foregroundStyle(palette.accent)
-                    .padding(.vertical, 4)
+                    .padding(.top, 8)
             }
-            ForEach(detail.links, id: \.self) { link in
-                CowtailLinkRow(title: link.label, url: link.url)
-            }
-            if let itemID = message.itemID {
-                CowtailRouteLink(value: AppRoute.item(itemID)) {
-                    HStack {
-                        Text("Item details").font(.cowtailSans(14, relativeTo: .body))
-                        Spacer()
-                        Image(systemName: "chevron.right").font(.footnote.weight(.semibold))
+            if let item {
+                // The item's page, here: where it stands, what was done, and its timeline.
+                ItemDetailContent(detail: item, showsBody: false)
+            } else if !detail.links.isEmpty {
+                FlowLayout(spacing: 8) {
+                    ForEach(detail.links, id: \.self) { link in
+                        CowtailLinkRow(title: link.label, url: link.url)
                     }
-                    .foregroundStyle(palette.ink)
-                    .frame(minHeight: 44)
                 }
-                .buttonStyle(.plain)
-                .accessibilityIdentifier("row.message.item")
+                .padding(.top, 14)
             }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             VStack(spacing: 0) {
                 SenderUndoBar()
                 if let item {
-                    ItemActionArea(item: item)
+                    ItemActionArea(item: item.item)
                 }
             }
         }

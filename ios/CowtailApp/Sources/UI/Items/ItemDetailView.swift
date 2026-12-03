@@ -52,7 +52,7 @@ struct ItemDestinationView: View {
     }
 }
 
-/// An item's actions, pinned above the tab bar on its page and on the page of its message: the
+/// An item's actions, floating above the tab bar on its page and on the page of its message: the
 /// text actions (a question's answers, a script), then the icon actions and the owner's alert
 /// calls, wrapping to the next line rather than clipping. Nothing shows for an item with none.
 struct ItemActionArea: View {
@@ -64,21 +64,91 @@ struct ItemActionArea: View {
     var body: some View {
         if !item.availableActions.isEmpty || !item.alertActions.isEmpty || store.actionErrors[item.id] != nil {
             VStack(alignment: .leading, spacing: 8) {
-                ItemActionButtons(item: item)
                 if let error = store.actionErrors[item.id] {
                     Text(error)
-                        .font(.cowtailSans(12, relativeTo: .footnote))
+                        .font(.cowtailSans(13, relativeTo: .footnote))
                         .foregroundStyle(palette.accent)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 8)
+                        .glassEffect(.regular, in: .rect(cornerRadius: 14))
                 }
+                ItemActionButtons(item: item)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, CowtailDesignGuide.pageHorizontalPadding)
-            .padding(.vertical, 8)
-            .background(.bar)
-            .overlay(alignment: .top) { Divider() }
+            .padding(.vertical, 10)
+            .frame(maxWidth: CowtailDesignGuide.readingWidth, alignment: .leading)
+            .frame(maxWidth: .infinity)
+            // The page fades out under the buttons; no bar sits behind them.
+            .background {
+                LinearGradient(
+                    stops: [
+                        .init(color: palette.surface.opacity(0), location: 0),
+                        .init(color: palette.surface.opacity(0.94), location: 0.3),
+                        .init(color: palette.surface, location: 1),
+                    ],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+                    // The fade starts above the buttons, so the page is gone by the time it reaches them.
+                    .padding(.top, -32)
+                    .ignoresSafeArea(edges: .bottom)
+                    .allowsHitTesting(false)
+            }
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("area.item.actions")
         }
+    }
+}
+
+/// The top of a page being read: who sent it and when, then its title.
+struct SenderTitle<Accessory: View>: View {
+    let iconURL: URL?
+    let symbol: String
+    let name: String
+    let detail: String?
+    let title: String?
+    let titleIdentifier: String
+    var subtitle: String?
+    @ViewBuilder var accessory: () -> Accessory
+
+    @Environment(\.cowtailPalette) private var palette
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 12) {
+                ItemSourceIcon(iconURL: iconURL, symbol: symbol, name: name, side: 40)
+                VStack(alignment: .leading, spacing: 1) {
+                    // The icon already reads as the sender's name.
+                    Text(name)
+                        .font(.cowtailSans(15, weight: .semibold, relativeTo: .subheadline))
+                        .foregroundStyle(palette.ink)
+                        .accessibilityHidden(true)
+                    if let detail {
+                        Text(detail)
+                            .font(.cowtailSans(13, relativeTo: .footnote))
+                            .monospacedDigit()
+                            .foregroundStyle(palette.mutedInk)
+                    }
+                }
+                Spacer(minLength: 8)
+                accessory()
+            }
+            if let title {
+                Text(title)
+                    .font(.cowtailSans(26, weight: .bold, relativeTo: .title))
+                    .foregroundStyle(palette.ink)
+                    .padding(.top, 20)
+                    .accessibilityAddTraits(.isHeader)
+                    .accessibilityIdentifier(titleIdentifier)
+            }
+            if let subtitle {
+                Text(subtitle)
+                    .font(.cowtailMono(13, relativeTo: .footnote))
+                    .foregroundStyle(palette.mutedInk)
+                    .padding(.top, 4)
+            }
+        }
+        .padding(.top, 12)
     }
 }
 
@@ -86,55 +156,118 @@ struct ItemDetailView: View {
     let detail: ItemDetail
 
     @Environment(CowtailStore.self) private var store
-    @Environment(\.cowtailPalette) private var palette
 
     private var item: Item { detail.item }
 
-    /// Answer first: the header, the details and fix, then the timeline, graph and past
-    /// occurrences. The actions are pinned above the tab bar and never scroll away.
+    /// Answer first: the title, where the item stands, the details and fix, then the timeline,
+    /// graph and past occurrences. The actions float above the tab bar and never scroll away.
     var body: some View {
         CowtailScreen(title: "", identifier: "screen.item-detail", titleDisplayMode: .inline) {
             if let error = store.detailErrors[item.id], let receivedAt = store.detailReceivedAt[item.id] {
                 RefreshFailureBanner(receivedAt: receivedAt, error: error) { await store.loadDetail(itemID: item.id) }
             }
-            header
-            details
-            fixes
-            ItemTimeline(events: detail.events)
-            ItemGraphSection(itemID: item.id)
-            priorOccurrences
+            SenderTitle(
+                iconURL: item.sourceIconURL,
+                symbol: item.sourceSymbol,
+                name: item.sourceName,
+                detail: item.createdAt.formatted(date: .abbreviated, time: .shortened),
+                title: item.title,
+                titleIdentifier: "text.item.title",
+                subtitle: item.subtitle
+            ) { EmptyView() }
+            ItemDetailContent(detail: detail)
         }
         .safeAreaInset(edge: .bottom, spacing: 0) { ItemActionArea(item: item) }
     }
+}
 
-    private var header: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(alignment: .top, spacing: 10) {
-                ItemSourceIcon(item: item)
-                VStack(alignment: .leading, spacing: 3) {
-                    // The icon already reads as the source's name.
-                    Text(item.sourceName)
-                        .font(.cowtailSans(12, relativeTo: .caption))
-                        .foregroundStyle(palette.mutedInk)
-                        .accessibilityHidden(true)
-                    Text(item.title)
-                        .font(.cowtailSans(18, weight: .bold, relativeTo: .title3))
-                        .foregroundStyle(palette.ink)
-                        .accessibilityIdentifier("text.item.title")
-                    if let subtitle = item.subtitle {
-                        Text(subtitle)
-                            .font(.cowtailMono(12, relativeTo: .caption))
-                            .foregroundStyle(palette.mutedInk)
-                    }
+/// What an item's page says under its title, on its own page and on the page of its message:
+/// where it stands, its text, what was found and done, then the timeline, graph and past
+/// occurrences.
+struct ItemDetailContent: View {
+    let detail: ItemDetail
+    /// The message page has already shown the body.
+    var showsBody = true
+
+    @Environment(\.cowtailPalette) private var palette
+
+    private var item: Item { detail.item }
+
+    var body: some View {
+        if showsBody, !item.body.isEmpty {
+            Text(markdown(item.body))
+                .font(.cowtailSans(17, relativeTo: .body))
+                .lineSpacing(3)
+                .foregroundStyle(palette.ink)
+                .textSelection(.enabled)
+                .padding(.top, 10)
+        }
+        standing
+        if !links.isEmpty {
+            FlowLayout(spacing: 8) {
+                ForEach(links, id: \.self) { link in
+                    CowtailLinkRow(title: link.label, url: link.url)
                 }
             }
-
+            .padding(.top, 14)
+        }
+        if !item.context.isEmpty {
+            CowtailSectionHeader(title: "Details")
             FlowLayout(spacing: 6) {
-                CowtailStatusBadge(title: item.kind.rawValue)
-                CowtailStatusBadge(title: item.urgency.rawValue, tint: item.urgency.tint(palette))
-                CowtailStatusBadge(title: item.state.rawValue, tint: item.state.tint(palette))
+                ForEach(item.contextOrder, id: \.self) { key in
+                    CowtailStatusBadge(title: "\(key)=\(item.context[key] ?? "")")
+                }
+            }
+        }
+        fixes
+        ItemTimeline(events: detail.events)
+        ItemGraphSection(itemID: item.id)
+        priorOccurrences
+    }
+
+    /// Where the item stands, with what was found and done about it.
+    private var standing: some View {
+        let standing = item.standing
+        return CowtailCard {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Image(systemName: standing.symbol)
+                    .foregroundStyle(standing.tint(palette))
+                    .accessibilityHidden(true)
+                Text(standing.title)
+                    .font(.cowtailSans(16, weight: .semibold, relativeTo: .body))
+                    .foregroundStyle(palette.ink)
+                    .accessibilityIdentifier("text.item.standing")
+                Spacer(minLength: 8)
+                if let resolvedAfter = item.resolvedAfter {
+                    Text("after \(ItemFormat.duration(resolvedAfter))")
+                        .font(.cowtailSans(13, relativeTo: .footnote))
+                        .foregroundStyle(palette.mutedInk)
+                }
+            }
+            if let update = item.latestUpdate, item.outcome == nil {
+                Text(update.text)
+                    .font(.cowtailSans(15, relativeTo: .subheadline))
+                    .foregroundStyle(palette.mutedInk)
+            }
+            if let rootCause = item.rootCause {
+                result("Root cause", rootCause)
+            }
+            if let actionTaken = item.actionTaken {
+                result("Action", actionTaken)
+            }
+            if let ownerNote = item.ownerNote {
+                result("Your note", ownerNote)
+            }
+            FlowLayout(spacing: 6) {
+                CowtailStatusBadge(title: item.kind.rawValue.capitalized)
+                if item.urgency != .whenever {
+                    CowtailStatusBadge(title: item.urgency == .now ? "Urgent" : "Today", tint: item.urgency.tint(palette))
+                }
+                if item.state != .open {
+                    CowtailStatusBadge(title: item.state.rawValue.capitalized, tint: item.state.tint(palette))
+                }
                 if item.occurrenceCount > 1 {
-                    CowtailStatusBadge(title: "×\(item.occurrenceCount)")
+                    CowtailStatusBadge(title: "\(item.occurrenceCount) times")
                 }
                 if let incident = item.incident {
                     CowtailRouteLink(value: AppRoute.incident(incident.id)) {
@@ -145,40 +278,8 @@ struct ItemDetailView: View {
                     .accessibilityIdentifier("chip.item.incident")
                 }
             }
-            .padding(.top, 4)
         }
-        .padding(.top, 8)
-    }
-
-    @ViewBuilder
-    private var details: some View {
-        CowtailSectionHeader(title: "Details")
-        if !item.body.isEmpty {
-            Text(markdown(item.body))
-                .font(.cowtailSans(14, relativeTo: .body))
-                .foregroundStyle(palette.ink)
-                .padding(.vertical, 8)
-        }
-        if let rootCause = item.rootCause {
-            result("Root cause", rootCause)
-        }
-        if let actionTaken = item.actionTaken {
-            result("Action", actionTaken)
-        }
-        if let ownerNote = item.ownerNote {
-            result("Your note", ownerNote)
-        }
-        if !item.context.isEmpty {
-            FlowLayout(spacing: 6) {
-                ForEach(item.contextOrder, id: \.self) { key in
-                    CowtailStatusBadge(title: "\(key)=\(item.context[key] ?? "")")
-                }
-            }
-            .padding(.vertical, 6)
-        }
-        ForEach(links, id: \.self) { link in
-            CowtailLinkRow(title: link.label, url: link.url)
-        }
+        .padding(.top, 18)
     }
 
     /// The item's links, and for an alert its page on Cowtail Web, as the alert screen had.
@@ -198,14 +299,15 @@ struct ItemDetailView: View {
                         CowtailStatusBadge(title: fix.scope.rawValue, tint: fix.scope.tint)
                         Spacer()
                         Text(fix.timestamp.formatted(date: .abbreviated, time: .shortened))
-                            .font(.cowtailMono(11, relativeTo: .caption))
+                            .font(.cowtailSans(13, relativeTo: .footnote))
+                            .monospacedDigit()
                             .foregroundStyle(palette.mutedInk)
                     }
                     Text(fix.description)
-                        .font(.cowtailSans(14, relativeTo: .body))
+                        .font(.cowtailSans(15, relativeTo: .body))
                         .foregroundStyle(palette.ink)
                     Text(fix.rootCause)
-                        .font(.cowtailSans(12, relativeTo: .caption))
+                        .font(.cowtailSans(13, relativeTo: .footnote))
                         .foregroundStyle(palette.mutedInk)
                 }
                 .cowtailRow()
@@ -222,15 +324,16 @@ struct ItemDetailView: View {
             ForEach(detail.priorOccurrences) { prior in
                 HStack(alignment: .firstTextBaseline, spacing: 10) {
                     Text(ItemFormat.day(prior.firedAt))
-                        .font(.cowtailMono(11, relativeTo: .caption))
+                        .font(.cowtailSans(13, relativeTo: .footnote))
+                        .monospacedDigit()
                         .foregroundStyle(palette.mutedInk)
                     CowtailStatusBadge(title: prior.outcome.label, tint: prior.outcome.tint(palette))
                     Text(prior.cause)
-                        .font(.cowtailSans(13, relativeTo: .footnote))
+                        .font(.cowtailSans(14, relativeTo: .subheadline))
                         .foregroundStyle(palette.ink)
                         .frame(maxWidth: .infinity, alignment: .leading)
                     Text(prior.fixCommitText)
-                        .font(.cowtailMono(11, relativeTo: .caption))
+                        .font(.cowtailMono(12, relativeTo: .caption))
                         .foregroundStyle(palette.mutedInk)
                 }
                 .cowtailRow()
@@ -242,12 +345,11 @@ struct ItemDetailView: View {
 
     private func result(_ title: String, _ text: String) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            CowtailMonoLabel(text: title)
+            CowtailCaption(text: title)
             Text(text)
-                .font(.cowtailSans(14, relativeTo: .body))
+                .font(.cowtailSans(15, relativeTo: .body))
                 .foregroundStyle(palette.ink)
         }
-        .cowtailRow()
     }
 
     private func markdown(_ text: String) -> AttributedString {
@@ -322,31 +424,32 @@ struct ItemTimeline: View {
                     HStack(alignment: .top, spacing: 10) {
                         Circle()
                             .fill(event.tint(palette))
-                            .frame(width: 7, height: 7)
-                            .padding(.top, 5)
+                            .frame(width: 8, height: 8)
+                            .padding(.top, 6)
                         VStack(alignment: .leading, spacing: 2) {
                             Text(event.heading)
-                                .font(.cowtailMono(11, weight: .medium, relativeTo: .caption))
-                                .foregroundStyle(event.tint(palette))
+                                .font(.cowtailSans(13, weight: .semibold, relativeTo: .footnote))
+                                .foregroundStyle(palette.ink)
                             if !event.text.isEmpty {
                                 Text(event.text)
-                                    .font(.cowtailSans(13, relativeTo: .footnote))
-                                    .foregroundStyle(palette.ink)
+                                    .font(.cowtailSans(15, relativeTo: .subheadline))
+                                    .foregroundStyle(palette.mutedInk)
                             }
                         }
                         Spacer(minLength: 8)
                         Text(ItemFormat.time(event.at))
-                            .font(.cowtailMono(11, relativeTo: .caption))
+                            .font(.cowtailSans(13, relativeTo: .footnote))
+                            .monospacedDigit()
                             .foregroundStyle(palette.mutedInk)
                     }
                     .accessibilityElement(children: .combine)
                     .accessibilityIdentifier("event.\(event.type.rawValue)")
                     if !event.evidence.isEmpty {
                         evidence(event)
-                            .padding(.leading, 17)
+                            .padding(.leading, 18)
                     }
                 }
-                .padding(.vertical, 6)
+                .padding(.vertical, 8)
             }
         }
     }
@@ -359,19 +462,15 @@ struct ItemTimeline: View {
                 ForEach(Array(event.evidence.enumerated()), id: \.offset) { index, step in
                     VStack(alignment: .leading, spacing: 4) {
                         Text(step.line(index + 1))
-                            .font(.cowtailSans(12, relativeTo: .caption))
+                            .font(.cowtailSans(13, relativeTo: .footnote))
                             .foregroundStyle(palette.mutedInk)
                         if let block = step.block {
                             Text(block)
-                                .font(.cowtailMono(11, relativeTo: .caption))
+                                .font(.cowtailMono(12, relativeTo: .caption))
                                 .foregroundStyle(palette.ink)
                                 .frame(maxWidth: .infinity, alignment: .leading)
-                                .padding(.horizontal, 9)
-                                .padding(.vertical, 7)
-                                .background(palette.surface)
-                                .overlay(alignment: .leading) {
-                                    Rectangle().fill(palette.border).frame(width: 2)
-                                }
+                                .padding(10)
+                                .background(palette.surfaceRaised, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                                 .textSelection(.enabled)
                         }
                     }
@@ -380,7 +479,7 @@ struct ItemTimeline: View {
             .padding(.top, 6)
         } label: {
             Text(event.evidenceTitle)
-                .font(.cowtailSans(12, relativeTo: .caption))
+                .font(.cowtailSans(13, relativeTo: .footnote))
                 .foregroundStyle(palette.mutedInk)
         }
         .tint(palette.mutedInk)

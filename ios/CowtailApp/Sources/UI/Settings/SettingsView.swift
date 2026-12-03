@@ -346,7 +346,7 @@ struct SettingsView: View {
             Text(title)
                 .foregroundStyle(.secondary)
             Text(value)
-                .font(.cowtailMono(12, relativeTo: .footnote))
+                .font(.cowtailSans(13, relativeTo: .footnote).monospacedDigit())
                 .textSelection(.enabled)
         }
     }

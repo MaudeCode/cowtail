@@ -19,7 +19,7 @@ struct MuteSenderButton: View {
     }
 }
 
-/// Says what the last quick mute did and offers to undo it, above the tab bar. It goes after a
+/// Says what the last quick mute did and offers to undo it, floating above the tab bar. It goes after a
 /// few seconds, or once the service changes again.
 struct SenderUndoBar: View {
     @Environment(MailboxStore.self) private var mailbox
@@ -40,10 +40,11 @@ struct SenderUndoBar: View {
                 }
                 .accessibilityIdentifier("button.sender.undo-dismiss")
             }
-            .padding(.leading, CowtailDesignGuide.pageHorizontalPadding)
+            .padding(.leading, 18)
             .padding(.trailing, 4)
-            .background(.bar)
-            .overlay(alignment: .top) { Divider() }
+            .glassEffect(.regular, in: .capsule)
+            .padding(.horizontal, 12)
+            .padding(.bottom, 8)
             .accessibilityElement(children: .contain)
             .task(id: undo) {
                 try? await Task.sleep(for: .seconds(8))
@@ -107,7 +108,7 @@ struct ServicePreferenceRows: View {
 
     private func note(_ text: String) -> some View {
         Text(text)
-            .font(.cowtailSans(12, relativeTo: .footnote))
+            .font(.cowtailSans(13, relativeTo: .footnote))
             .foregroundStyle(palette.accent)
     }
 }

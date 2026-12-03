@@ -92,7 +92,7 @@ struct HermesView: View {
             TimelineView(.periodic(from: .now, by: 1)) { context in
                 CowtailSectionHeader(title: "Run · \(run.scriptName)") {
                     Text([run.status.rawValue, run.elapsed(now: context.date)].joined(separator: " · "))
-                        .font(.cowtailMono(11, relativeTo: .caption))
+                        .font(.cowtailSans(12, relativeTo: .caption).monospacedDigit())
                         .foregroundStyle(run.tint(palette))
                         .accessibilityIdentifier("text.run.status")
                 }
@@ -120,7 +120,7 @@ struct HermesView: View {
                             .lineLimit(1)
                         Spacer()
                         Text("\(Text(entry.result).foregroundStyle(entry.tint(palette))) · \(ItemFormat.when(entry.createdAt))")
-                            .font(.cowtailMono(12, relativeTo: .caption))
+                            .font(.cowtailSans(13, relativeTo: .caption).monospacedDigit())
                             .foregroundStyle(palette.mutedInk)
                     }
                     .cowtailRow()

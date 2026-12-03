@@ -48,7 +48,7 @@ struct ClusterView: View {
                     Text(node.name).font(.cowtailMono(13, relativeTo: .footnote))
                     Spacer()
                     Text(node.isReady ? "Ready" : "Not ready")
-                        .font(.cowtailMono(12, relativeTo: .caption))
+                        .font(.cowtailSans(13, relativeTo: .caption).monospacedDigit())
                         .foregroundStyle(node.isReady ? palette.success : palette.accent)
                 }
                 UsageBar(label: "CPU", fraction: Double(node.cpu) / 100, value: "\(node.cpu)%")
@@ -60,7 +60,7 @@ struct ClusterView: View {
 
     @ViewBuilder
     private func ceph(_ health: HealthSummary) -> some View {
-        CowtailSectionHeader(title: "Ceph", detail: health.cephStatus)
+        CowtailSectionHeader(title: "Ceph", detail: health.cephLabel)
         Text(health.cephMessage)
             .font(.cowtailSans(13, relativeTo: .footnote))
             .cowtailRow()
@@ -99,7 +99,7 @@ struct ClusterView: View {
                     .symbolSize(0)
                     .annotation(position: .top) {
                         Text("\(day.total)")
-                            .font(.cowtailMono(10, relativeTo: .caption))
+                            .font(.cowtailSans(12, relativeTo: .caption).monospacedDigit())
                             .foregroundStyle(palette.mutedInk)
                     }
             }
@@ -145,7 +145,7 @@ struct UsageBar: View {
     var body: some View {
         HStack(spacing: 8) {
             Text(label)
-                .font(.cowtailMono(11, relativeTo: .caption))
+                .font(.cowtailSans(12, relativeTo: .caption).monospacedDigit())
                 .foregroundStyle(palette.mutedInk)
                 .frame(width: 54, alignment: .leading)
             GeometryReader { geometry in
@@ -158,7 +158,7 @@ struct UsageBar: View {
             }
             .frame(height: 5)
             Text(value)
-                .font(.cowtailMono(11, relativeTo: .caption))
+                .font(.cowtailSans(12, relativeTo: .caption).monospacedDigit())
                 .foregroundStyle(palette.ink)
                 .lineLimit(1)
         }

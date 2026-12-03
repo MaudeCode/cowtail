@@ -35,9 +35,9 @@ struct RoundupOutcomeSectionCard: View {
                     .foregroundStyle(palette.ink)
                     .lineLimit(1)
                 Spacer(minLength: 8)
-                CowtailMonoLabel(text: alert.timestamp.formatted(.relative(presentation: .named)))
+                CowtailCaption(text: alert.timestamp.formatted(.relative(presentation: .named)))
             }
-            CowtailMonoLabel(text: [alert.namespace, alert.node].filter { !$0.isEmpty }.joined(separator: " / "))
+            CowtailCaption(text: [alert.namespace, alert.node].filter { !$0.isEmpty }.joined(separator: " / "))
                 .lineLimit(1)
         }
         .frame(maxWidth: .infinity, alignment: .leading)

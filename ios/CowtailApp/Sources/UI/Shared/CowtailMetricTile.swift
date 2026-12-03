@@ -14,7 +14,7 @@ struct CowtailMetricTile: View {
                 .font(.cowtailSans(24, weight: .bold, relativeTo: .title2))
                 .foregroundStyle(tint)
 
-            CowtailMonoLabel(text: title)
+            CowtailCaption(text: title)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, 14)

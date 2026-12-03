@@ -28,7 +28,7 @@ struct RoundupView: View {
     var body: some View {
         CowtailCanvas {
             ScrollView {
-                VStack(spacing: CowtailDesignGuide.topLevelSpacing) {
+                VStack(spacing: 14) {
                     RoundupHeroCard(dateRangeText: dateRangeText)
                     RoundupSummaryCard(stats: stats)
 
@@ -47,7 +47,7 @@ struct RoundupView: View {
                     }
                 }
                 .padding(.horizontal, 14)
-                .padding(.top, CowtailDesignGuide.pageTopPadding)
+                .padding(.top, 10)
                 .padding(.bottom, 14)
             }
         }

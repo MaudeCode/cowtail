@@ -24,6 +24,57 @@ extension ItemState {
     }
 }
 
+/// Where an item stands, in a word, for the top of its page: how it ended, else what Hermes is
+/// doing, else whether it waits on the owner, else its state.
+struct ItemStanding: Equatable {
+    enum Tone: Equatable { case handled, working, waiting, failed, quiet }
+
+    let title: String
+    let symbol: String
+    let tone: Tone
+
+    func tint(_ palette: ThemePalette) -> Color {
+        switch tone {
+        case .handled: palette.success
+        case .working: palette.info
+        case .waiting: palette.warning
+        case .failed: palette.accent
+        case .quiet: palette.mutedInk
+        }
+    }
+}
+
+extension Item {
+    var standing: ItemStanding {
+        if let outcome {
+            switch outcome {
+            case .fixed: return ItemStanding(title: "Fixed", symbol: "checkmark.circle.fill", tone: .handled)
+            case .selfResolved: return ItemStanding(title: "Resolved on its own", symbol: "checkmark.circle.fill", tone: .handled)
+            case .escalated: return ItemStanding(title: "Escalated to you", symbol: "exclamationmark.circle.fill", tone: .waiting)
+            case .noise: return ItemStanding(title: "Marked as noise", symbol: "speaker.slash.circle.fill", tone: .quiet)
+            case .other: break
+            }
+        }
+        if let investigationStep {
+            switch investigationStep {
+            case .queued: return ItemStanding(title: "Waiting for Hermes", symbol: "clock.fill", tone: .working)
+            case .investigating: return ItemStanding(title: "Hermes is investigating", symbol: "sparkle.magnifyingglass", tone: .working)
+            case .failed: return ItemStanding(title: "Investigation failed", symbol: "xmark.circle.fill", tone: .failed)
+            }
+        }
+        if needsOwner {
+            return ItemStanding(title: "Needs you", symbol: "hand.raised.circle.fill", tone: .waiting)
+        }
+        switch state {
+        case .open: return ItemStanding(title: "Open", symbol: "circle.dotted", tone: .quiet)
+        case .acked: return ItemStanding(title: "Acknowledged", symbol: "checkmark.circle", tone: .working)
+        case .resolved: return ItemStanding(title: "Resolved", symbol: "checkmark.circle.fill", tone: .handled)
+        case .snoozed: return ItemStanding(title: "Snoozed", symbol: "moon.circle.fill", tone: .quiet)
+        case .expired: return ItemStanding(title: "Expired", symbol: "clock.badge.xmark", tone: .quiet)
+        }
+    }
+}
+
 /// The symbol shown while a source has no uploaded icon, or while it loads.
 private func symbolName(forSource slug: String) -> String {
     switch slug {
@@ -103,7 +154,35 @@ extension HealthSummary.PipelineState {
     }
 }
 
+extension HealthSummary {
+    /// Ceph's own status word, in the owner's.
+    var cephLabel: String {
+        switch cephStatus {
+        case "HEALTH_OK": "Healthy"
+        case "HEALTH_WARN": "Warning"
+        case "HEALTH_ERR": "Error"
+        default: cephStatus
+        }
+    }
+
+    func cephTint(_ palette: ThemePalette) -> Color {
+        switch cephStatus {
+        case "HEALTH_OK": palette.success
+        case "HEALTH_WARN": palette.warning
+        default: palette.accent
+        }
+    }
+}
+
 extension HermesStatus.Level {
+    var label: String {
+        switch self {
+        case .green: "Healthy"
+        case .amber: "Degraded"
+        case .red: "Failing"
+        }
+    }
+
     func tint(_ palette: ThemePalette) -> Color {
         switch self {
         case .green: palette.success
@@ -310,12 +389,11 @@ extension ItemEvent {
     /// What happened, in the owner's words, from the event's payload.
     var text: String {
         switch type {
-        case .created:
-            return payload["state"].map { "Created, \($0)" } ?? "Created"
+        // The heading says it; the line under it adds only what the heading cannot.
+        case .created, .dispatched:
+            return ""
         case .repeated:
-            return payload["occurrenceCount"].map { "Happened again, ×\($0)" } ?? "Happened again"
-        case .dispatched:
-            return "Investigation sent to Hermes"
+            return payload["occurrenceCount"].map { "\($0) times so far" } ?? ""
         case .hermesUpdate:
             return payload["text"] ?? ""
         case .notified:
@@ -358,9 +436,27 @@ extension ItemEvent {
         }
     }
 
-    /// The event's label: its type, and in an incident's timeline the member it concerns.
+    /// The event's label: what happened, and in an incident's timeline the member it concerns.
     var heading: String {
-        [type.rawValue, itemTitle].compactMap { $0 }.joined(separator: " · ")
+        [title, itemTitle].compactMap { $0 }.joined(separator: " · ")
+    }
+
+    private var title: String {
+        switch type {
+        case .created: "Arrived"
+        case .repeated: "Happened again"
+        case .dispatched: "Sent to Hermes"
+        case .hermesUpdate: "Hermes"
+        case .notified: "Notification"
+        case .actionTaken: "Answer"
+        case .runStarted: "Script started"
+        case .runFinished: "Script finished"
+        case .itemAdded: "Added to incident"
+        case .itemRemoved: "Removed from incident"
+        case .postmortemWritten: "Postmortem"
+        case .stateChanged: "State changed"
+        case .resolved: "Resolved"
+        }
     }
 }
 

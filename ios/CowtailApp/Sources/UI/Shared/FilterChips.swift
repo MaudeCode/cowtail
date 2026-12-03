@@ -26,11 +26,11 @@ struct FilterChips: View {
                             Text(chip.title)
                             Image(systemName: "xmark").font(.system(.caption2, weight: .bold))
                         }
-                        .font(.cowtailMono(11, weight: .medium, relativeTo: .caption))
+                        .font(.cowtailSans(12, weight: .medium, relativeTo: .caption).monospacedDigit())
                         .foregroundStyle(palette.ink)
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 4)
-                        .overlay(Capsule().stroke(palette.border, lineWidth: 1))
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 6)
+                        .background(palette.surfaceRaised, in: Capsule())
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel("Remove filter \(chip.title)")
@@ -38,7 +38,8 @@ struct FilterChips: View {
                 }
             }
             .listRowBackground(Color.clear)
-            .listRowInsets(EdgeInsets(top: 0, leading: 4, bottom: 0, trailing: 4))
+            .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16))
+            .listRowSeparator(.hidden)
         }
     }
 }

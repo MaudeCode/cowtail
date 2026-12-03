@@ -105,7 +105,7 @@ struct HistoryView: View {
                         HStack(spacing: 4) {
                             Circle().fill(outcome.tint(palette)).frame(width: 7, height: 7)
                             Text("\(outcome.label) \(stats.outcomeMix[outcome] ?? 0)")
-                                .font(.cowtailMono(11, relativeTo: .caption))
+                                .font(.cowtailSans(12, relativeTo: .caption).monospacedDigit())
                                 .foregroundStyle(palette.mutedInk)
                         }
                     }
@@ -135,7 +135,7 @@ struct HistoryView: View {
                     .font(.cowtailSans(14, weight: .medium, relativeTo: .body))
                 Spacer()
                 Text(router.roundupRoute.from)
-                    .font(.cowtailMono(12, relativeTo: .caption))
+                    .font(.cowtailSans(13, relativeTo: .caption).monospacedDigit())
                     .foregroundStyle(palette.mutedInk)
             }
         }
@@ -193,7 +193,7 @@ struct HistoryView: View {
             Text(key).font(.cowtailSans(14, relativeTo: .body))
             Spacer()
             Text(value)
-                .font(.cowtailMono(12, relativeTo: .caption))
+                .font(.cowtailSans(13, relativeTo: .caption).monospacedDigit())
                 .foregroundStyle(palette.ink)
         }
     }

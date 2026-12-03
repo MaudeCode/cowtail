@@ -37,6 +37,27 @@ final class ItemPresentationTests: XCTestCase {
         XCTAssertEqual(ItemButton.leadingSwipe(ItemButton.buttons(for: item([.ack, .snooze]))), [])
     }
 
+    /// The top of an item's page: how it ended wins over what Hermes is doing, which wins over
+    /// waiting on the owner, which wins over the bare state.
+    func testAnItemsStandingLeadsWithItsOutcomeThenHermesThenTheOwner() {
+        func standing(
+            state: ItemState = .open, needsOwner: Bool = false,
+            step: ItemInvestigationStep? = nil, outcome: ItemOutcome? = nil
+        ) -> ItemStanding {
+            Item(
+                id: "item", source: "alertmanager", kind: .alert, urgency: .today, state: state,
+                needsOwner: needsOwner, title: "Disk", createdAt: .now, investigationStep: step, outcome: outcome
+            ).standing
+        }
+
+        XCTAssertEqual(standing(state: .resolved, step: .investigating, outcome: .fixed).title, "Fixed")
+        XCTAssertEqual(standing(needsOwner: true, step: .failed).tone, .failed)
+        XCTAssertEqual(standing(needsOwner: true).title, "Needs you")
+        XCTAssertEqual(standing(state: .resolved).tone, .handled)
+        // An outcome with no word of its own falls through to the state.
+        XCTAssertEqual(standing(state: .resolved, outcome: .other).title, "Resolved")
+    }
+
     func testANotifiedEventNamesTheDecisionTheServerRecorded() {
         let text = { (payload: [String: String]) in
             ItemEvent(id: "event", at: .now, type: .notified, actor: "cowtail", payload: payload).text

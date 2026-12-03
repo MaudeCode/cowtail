@@ -265,7 +265,7 @@ struct AddIncidentItemSheet: View {
                                         .foregroundStyle(palette.ink)
                                         .frame(maxWidth: .infinity, alignment: .leading)
                                     Text(ItemFormat.time(item.createdAt))
-                                        .font(.cowtailMono(11, relativeTo: .caption))
+                                        .font(.cowtailSans(12, relativeTo: .caption).monospacedDigit())
                                         .foregroundStyle(palette.mutedInk)
                                 }
                                 .contentShape(Rectangle())

@@ -1,6 +1,7 @@
 import SwiftUI
 
-struct CowtailMonoLabel: View {
+/// A small muted label over a value or a block.
+struct CowtailCaption: View {
     @Environment(\.cowtailPalette) private var palette
 
     let text: String
@@ -8,9 +9,7 @@ struct CowtailMonoLabel: View {
 
     var body: some View {
         Text(text)
-            .font(.cowtailMono(10, weight: .medium, relativeTo: .caption))
-            .tracking(1.2)
-            .textCase(.uppercase)
+            .font(.cowtailSans(13, weight: .medium, relativeTo: .footnote))
             .foregroundStyle(tint ?? palette.mutedInk)
     }
 }

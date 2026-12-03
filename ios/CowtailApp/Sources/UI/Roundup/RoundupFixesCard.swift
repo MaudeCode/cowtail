@@ -5,7 +5,7 @@ private struct RoundupScopeBadge: View {
 
     var body: some View {
         Text(scope.label)
-            .font(.cowtailMono(10, weight: .medium, relativeTo: .caption))
+            .font(.cowtailSans(12, weight: .medium, relativeTo: .caption).monospacedDigit())
             .foregroundStyle(scope.tint)
             .padding(.horizontal, 10)
             .padding(.vertical, 5)
@@ -28,7 +28,7 @@ struct RoundupFixesCard: View {
 
                         Spacer()
 
-                        CowtailMonoLabel(text: fix.timestamp.formatted(date: .abbreviated, time: .shortened))
+                        CowtailCaption(text: fix.timestamp.formatted(date: .abbreviated, time: .shortened))
                     }
 
                     Text(fix.description)

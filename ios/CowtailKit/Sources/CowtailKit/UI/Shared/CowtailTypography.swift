@@ -1,40 +1,17 @@
 import SwiftUI
+#if canImport(UIKit)
+import UIKit
+#endif
 
+/// The app's type: the system face for text, its monospaced design for commands, output and
+/// identifiers. A size grows with the reader's text size through its text style.
 enum CowtailTypography {
-    static let bundledFontFiles = [
-        "SpaceGrotesk-Regular.ttf",
-        "SpaceGrotesk-Medium.ttf",
-        "SpaceGrotesk-Bold.ttf",
-        "DMMono-Regular.ttf",
-        "DMMono-Medium.ttf",
-    ]
-
-    static func sansFontName(for weight: Font.Weight) -> String {
-        switch weight {
-        case .medium:
-            return "SpaceGrotesk-Medium"
-        case .semibold, .bold, .heavy, .black:
-            return "SpaceGrotesk-Bold"
-        default:
-            return "SpaceGrotesk-Regular"
-        }
-    }
-
-    static func monoFontName(for weight: Font.Weight) -> String {
-        switch weight {
-        case .medium, .semibold, .bold, .heavy, .black:
-            return "DMMono-Medium"
-        default:
-            return "DMMono-Regular"
-        }
-    }
-
     static func sans(
         _ size: CGFloat,
         weight: Font.Weight = .regular,
         relativeTo textStyle: Font.TextStyle = .body
     ) -> Font {
-        .custom(sansFontName(for: weight), size: size, relativeTo: textStyle)
+        .system(size: scaled(size, relativeTo: textStyle), weight: weight)
     }
 
     static func mono(
@@ -42,9 +19,38 @@ enum CowtailTypography {
         weight: Font.Weight = .regular,
         relativeTo textStyle: Font.TextStyle = .caption
     ) -> Font {
-        .custom(monoFontName(for: weight), size: size, relativeTo: textStyle)
+        .system(size: scaled(size, relativeTo: textStyle), weight: weight, design: .monospaced)
+    }
+
+    /// The size at the reader's text size. `ThemedRoot` redraws the app when that changes.
+    private static func scaled(_ size: CGFloat, relativeTo textStyle: Font.TextStyle) -> CGFloat {
+        #if canImport(UIKit)
+        UIFontMetrics(forTextStyle: textStyle.uiKit).scaledValue(for: size)
+        #else
+        size
+        #endif
     }
 }
+
+#if canImport(UIKit)
+private extension Font.TextStyle {
+    var uiKit: UIFont.TextStyle {
+        switch self {
+        case .largeTitle: .largeTitle
+        case .title: .title1
+        case .title2: .title2
+        case .title3: .title3
+        case .headline: .headline
+        case .subheadline: .subheadline
+        case .callout: .callout
+        case .footnote: .footnote
+        case .caption: .caption1
+        case .caption2: .caption2
+        default: .body
+        }
+    }
+}
+#endif
 
 extension Font {
     static func cowtailSans(

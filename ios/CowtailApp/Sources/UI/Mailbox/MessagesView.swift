@@ -9,7 +9,7 @@ struct MessagesView: View {
     @State private var isFiltering = false
 
     var body: some View {
-        CowtailScreen(title: "Inbox", identifier: "screen.inbox", isList: true) {
+        CowtailScreen(title: "Inbox", subtitle: subtitle, identifier: "screen.inbox", isList: true) {
             EmptyView()
         } actions: {
             if mailbox.messages.contains(where: \.unread) {
@@ -68,6 +68,12 @@ struct MessagesView: View {
         .refreshable { await mailbox.load(filter) }
     }
 
+    /// How many are unread, under the title.
+    private var subtitle: String {
+        guard let unread = mailbox.unreadCount, mailbox.receivedAt != nil else { return "" }
+        return unread > 0 ? "\(unread) unread" : "All read"
+    }
+
     private var chips: some View {
         var chips: [FilterChip] = []
         if let slug = filter.senderSlug {
@@ -109,16 +115,13 @@ struct MessagesView: View {
 
     @ViewBuilder
     private var messages: some View {
-        let unread = mailbox.unreadCount ?? 0
-        Section(filter.isActive ? "Matching" : "Messages", detail: unread > 0 ? "\(unread) unread" : nil) {
-            ForEach(mailbox.messages) { message in
-                MessageRow(message: message) { filter.senderSlug = message.sender.slug }
-                    .onAppear {
-                        if message.id == mailbox.messages.last?.id, mailbox.hasMore {
-                            Task { await mailbox.loadMore() }
-                        }
+        ForEach(mailbox.messages) { message in
+            MessageRow(message: message) { filter.senderSlug = message.sender.slug }
+                .onAppear {
+                    if message.id == mailbox.messages.last?.id, mailbox.hasMore {
+                        Task { await mailbox.loadMore() }
                     }
-            }
+                }
         }
         if mailbox.hasMore {
             CowtailIconButton(title: "Load older messages", systemImage: "arrow.down") {
@@ -150,44 +153,49 @@ struct MessageRow: View {
 
     var body: some View {
         CowtailRouteLink(value: AppRoute.message(message.id)) {
-            HStack(alignment: .top, spacing: 10) {
-                Circle()
-                    .fill(message.unread ? palette.accent : .clear)
-                    .frame(width: 8, height: 8)
-                    .padding(.top, 7)
-                    .accessibilityLabel("Unread")
-                    .accessibilityHidden(!message.unread)
+            HStack(alignment: .top, spacing: 12) {
                 ItemSourceIcon(iconURL: sender.iconURL, symbol: sender.symbol, name: sender.name)
-                VStack(alignment: .leading, spacing: 3) {
+                    .overlay(alignment: .topLeading) {
+                        Circle()
+                            .fill(message.unread ? palette.accent : .clear)
+                            .frame(width: 10, height: 10)
+                            .offset(x: -3, y: -3)
+                            .accessibilityLabel("Unread")
+                            .accessibilityHidden(!message.unread)
+                    }
+                VStack(alignment: .leading, spacing: 2) {
                     HStack(alignment: .firstTextBaseline) {
                         // The icon already reads as the sender's name.
                         Text(sender.name)
-                            .font(.cowtailSans(12, weight: message.unread ? .semibold : .regular, relativeTo: .caption))
+                            .font(.cowtailSans(13, weight: .medium, relativeTo: .footnote))
+                            .foregroundStyle(message.unread ? palette.ink : palette.mutedInk)
                             .lineLimit(1)
                             .accessibilityHidden(true)
                         Spacer()
                         Text(ItemFormat.when(message.receivedAt))
-                            .font(.cowtailMono(11, relativeTo: .caption2))
+                            .font(.cowtailSans(13, relativeTo: .footnote))
+                            .monospacedDigit()
+                            .foregroundStyle(palette.mutedInk)
                     }
-                    .foregroundStyle(palette.mutedInk)
                     Text(message.hasTitle ? message.title : message.bodyPreview)
-                        .font(.cowtailSans(15, weight: message.unread ? .semibold : .regular, relativeTo: .subheadline))
+                        .font(.cowtailSans(16, weight: message.unread ? .semibold : .regular, relativeTo: .body))
                         .foregroundStyle(palette.ink)
                         .lineLimit(2)
                     if message.hasTitle, !message.bodyPreview.isEmpty {
                         Text(message.bodyPreview)
-                            .font(.cowtailSans(13, relativeTo: .footnote))
+                            .font(.cowtailSans(14, relativeTo: .subheadline))
                             .foregroundStyle(palette.mutedInk)
                             .lineLimit(2)
                     }
                     if let error = mailbox.readErrors[message.id] {
                         Text(error)
-                            .font(.cowtailSans(12, relativeTo: .footnote))
+                            .font(.cowtailSans(13, relativeTo: .footnote))
                             .foregroundStyle(palette.accent)
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
+            .padding(.vertical, 4)
         }
         .accessibilityIdentifier("row.message.\(message.id)")
         .swipeActions(edge: .trailing, allowsFullSwipe: true) {

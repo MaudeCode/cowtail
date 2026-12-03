@@ -8,7 +8,7 @@ struct ActivityView: View {
     @State private var isStartingMaintenance = false
 
     var body: some View {
-        CowtailScreen(title: "Activity", identifier: "screen.activity", isList: true) {
+        CowtailScreen(title: "Activity", subtitle: subtitle, identifier: "screen.activity", isList: true) {
             EmptyView()
         } actions: {
             CowtailIconButton(title: "Start a maintenance window", systemImage: "wrench.adjustable", style: .borderless) {
@@ -19,16 +19,16 @@ struct ActivityView: View {
             Section {
                 page("Cluster", systemImage: "server.rack", route: .cluster) {
                     if let health = store.health {
-                        CowtailStatusBadge(title: health.cephStatus, tint: clusterTint(health), showsDot: true)
-                            .accessibilityLabel(health.cephStatus)
+                        CowtailStatusBadge(title: health.cephLabel, tint: health.cephTint(palette), showsDot: true)
+                            .accessibilityLabel(health.cephLabel)
                             .accessibilityIdentifier("chip.activity.cluster")
                     }
                 }
                 page("Hermes", systemImage: "sparkles", route: .hermes) {
                     if let hermes = store.hermes {
                         let level = hermes.heartbeat?.level
-                        CowtailStatusBadge(title: level?.rawValue ?? "not reporting", tint: level?.tint(palette), showsDot: true)
-                            .accessibilityLabel(level?.rawValue ?? "not reporting")
+                        CowtailStatusBadge(title: level?.label ?? "Not reporting", tint: level?.tint(palette), showsDot: true)
+                            .accessibilityLabel(level?.label ?? "Not reporting")
                             .accessibilityIdentifier("chip.activity.hermes")
                     }
                 }
@@ -91,12 +91,11 @@ struct ActivityView: View {
     ) -> some View {
         let status = status()
         return CowtailRouteLink(value: route) {
-            HStack(spacing: 10) {
-                Image(systemName: systemImage)
-                    .foregroundStyle(palette.mutedInk)
-                    .frame(width: 22)
+            HStack(spacing: 12) {
+                // The same icon tile an item's source has, so the page rows line up with the items.
+                ItemSourceIcon(symbol: systemImage, name: title)
                     .accessibilityHidden(true)
-                Text(title).font(.cowtailSans(15, weight: .medium, relativeTo: .subheadline))
+                Text(title).font(.cowtailSans(16, weight: .medium, relativeTo: .body))
                 Spacer()
                 status
             }
@@ -115,13 +114,13 @@ struct ActivityView: View {
             }
         }
     }
+}
 
-    private func clusterTint(_ health: HealthSummary) -> Color {
-        switch health.cephStatus {
-        case "HEALTH_OK": palette.success
-        case "HEALTH_WARN": palette.warning
-        default: palette.accent
-        }
+private extension ActivityView {
+    /// How many items wait on the owner, under the title.
+    var subtitle: String {
+        guard let inbox = store.inbox else { return "" }
+        return inbox.counts.needsYou > 0 ? "\(inbox.counts.needsYou) need you" : "Nothing needs you"
     }
 }
 
@@ -153,31 +152,36 @@ struct RefreshFailureBanner: View {
     }
 }
 
-/// Every tab's page and the pages pushed onto it: the navigation bar's title, large on a tab's
-/// root and inline once pushed, the page's actions as its toolbar items, then a row of status
-/// chips under the title and the sections, on the Cowtail canvas. A list page's content is
-/// the sections of an inset-grouped `List`.
+/// Every tab's page and the pages pushed onto it: the title, leading and large on a tab's root
+/// and inline once pushed, the page's actions as its toolbar items, then a row of status chips
+/// under the title and the sections. A list page is a plain `List` on the canvas; any other
+/// page is the lighter surface a page is read on.
 struct CowtailScreen<Header: View, Actions: View, Content: View>: View {
     let title: String
+    /// One short line under a tab root's title, such as how many are unread.
+    var subtitle = ""
     let identifier: String
     var titleDisplayMode: NavigationBarItem.TitleDisplayMode = .large
     var isList = false
-    var contentMaxWidth: CGFloat = .infinity
+    var contentMaxWidth: CGFloat = CowtailDesignGuide.readingWidth
+    @Environment(\.cowtailPalette) private var palette
     @ViewBuilder let header: () -> Header
     @ViewBuilder let actions: () -> Actions
     @ViewBuilder let content: () -> Content
 
     init(
         title: String,
+        subtitle: String = "",
         identifier: String,
         titleDisplayMode: NavigationBarItem.TitleDisplayMode = .large,
         isList: Bool = false,
-        contentMaxWidth: CGFloat = .infinity,
+        contentMaxWidth: CGFloat = CowtailDesignGuide.readingWidth,
         @ViewBuilder header: @escaping () -> Header = { EmptyView() },
         @ViewBuilder actions: @escaping () -> Actions = { EmptyView() },
         @ViewBuilder content: @escaping () -> Content
     ) {
         self.title = title
+        self.subtitle = subtitle
         self.identifier = identifier
         self.titleDisplayMode = titleDisplayMode
         self.isList = isList
@@ -188,18 +192,24 @@ struct CowtailScreen<Header: View, Actions: View, Content: View>: View {
     }
 
     var body: some View {
-        CowtailCanvas {
+        CowtailCanvas(isPage: !isList) {
             if isList {
                 List {
-                    if Header.self != EmptyView.self {
-                        HStack(spacing: 6) { header() }
-                            .listRowBackground(Color.clear)
-                            .listRowSeparator(.hidden)
-                            .listRowInsets(EdgeInsets(top: 0, leading: 4, bottom: 0, trailing: 4))
+                    Group {
+                        if Header.self != EmptyView.self {
+                            HStack(spacing: 6) { header() }
+                                .listRowSeparator(.hidden)
+                                .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
+                        }
+                        content()
                     }
-                    content()
+                    // Rows sit on the canvas, split by hairlines; nothing boxes a section.
+                    .listRowBackground(Color.clear)
+                    .listRowSeparatorTint(palette.border)
+                    // No rule between the title and the first row.
+                    .listSectionSeparator(.hidden, edges: .top)
                 }
-                .listStyle(.insetGrouped)
+                .listStyle(.plain)
                 .scrollContentBackground(.hidden)
             } else {
                 ScrollView {
@@ -209,7 +219,7 @@ struct CowtailScreen<Header: View, Actions: View, Content: View>: View {
                     }
                     .padding(.horizontal, CowtailDesignGuide.pageHorizontalPadding)
                     .padding(.bottom, 28)
-                    .frame(maxWidth: contentMaxWidth)
+                    .frame(maxWidth: contentMaxWidth, alignment: .leading)
                     .frame(maxWidth: .infinity)
                 }
             }
@@ -217,8 +227,30 @@ struct CowtailScreen<Header: View, Actions: View, Content: View>: View {
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier(identifier)
         .navigationTitle(title)
-        .navigationBarTitleDisplayMode(titleDisplayMode)
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar(removing: titleDisplayMode == .large ? .title : nil)
         .toolbar {
+            // The system draws a root's title large in one column and small and centred in the
+            // next. This one is the same on every root: leading, beside the page's actions.
+            if titleDisplayMode == .large {
+                ToolbarItem(placement: .topBarLeading) {
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text(title)
+                            .font(.cowtailSans(CowtailDesignGuide.pageHeaderFontSize - 8, weight: .bold, relativeTo: .title2))
+                            .foregroundStyle(palette.ink)
+                        if !subtitle.isEmpty {
+                            Text(subtitle)
+                                .font(.cowtailSans(13, relativeTo: .footnote))
+                                .foregroundStyle(palette.mutedInk)
+                        }
+                    }
+                    .lineLimit(1)
+                    .fixedSize()
+                    .accessibilityElement(children: .combine)
+                    .accessibilityAddTraits(.isHeader)
+                }
+                .sharedBackgroundVisibility(.hidden)
+            }
             if Actions.self != EmptyView.self {
                 ToolbarItemGroup(placement: .topBarTrailing) { actions() }
             }

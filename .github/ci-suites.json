@@ -61,7 +61,6 @@
         "ios/CowtailKit/Sources/CowtailKit/Model/**",
         "ios/CowtailKit/Sources/CowtailKit/Notifications/**",
         "ios/CowtailKit/Sources/CowtailKit/UI/**",
-        "ios/CowtailApp/Resources/Fonts/**",
         "ios/CowtailApp/Resources/Info.plist",
         "ios/project.yml",
         "ios/scripts/test.sh"

@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// A section's small uppercase mono label, with a count or a control at its trailing edge.
+/// A section's heading, with a count or a control at its trailing edge.
 struct CowtailSectionHeader<Accessory: View>: View {
     @Environment(\.cowtailPalette) private var palette
 
@@ -19,17 +19,21 @@ struct CowtailSectionHeader<Accessory: View>: View {
 
     var body: some View {
         HStack(alignment: .firstTextBaseline) {
-            CowtailMonoLabel(text: title)
+            Text(title)
+                .font(.cowtailSans(15, weight: .semibold, relativeTo: .subheadline))
+                .foregroundStyle(palette.ink)
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityIdentifier("section.\(title)")
             Spacer()
             if let detail, !detail.isEmpty {
-                CowtailMonoLabel(text: detail, tint: palette.ink)
+                Text(detail)
+                    .font(.cowtailSans(13, relativeTo: .footnote))
+                    .foregroundStyle(palette.mutedInk)
             }
             accessory
         }
-        .padding(.top, isInList ? 0 : 18)
-        .padding(.bottom, isInList ? 0 : 4)
+        .padding(.top, isInList ? 0 : 24)
+        .padding(.bottom, isInList ? 0 : 6)
     }
 }
 
@@ -54,7 +58,7 @@ private struct CowtailRowModifier: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .padding(.vertical, 9)
+            .padding(.vertical, 11)
             .frame(maxWidth: .infinity, alignment: .leading)
             .overlay(alignment: .bottom) {
                 Rectangle()
@@ -70,7 +74,7 @@ extension View {
     }
 }
 
-/// One label and its value on a row, the value muted and mono unless tinted.
+/// One label and its value on a row, the value muted unless tinted.
 struct CowtailKeyValueRow: View {
     @Environment(\.cowtailPalette) private var palette
 
@@ -80,17 +84,19 @@ struct CowtailKeyValueRow: View {
 
     var body: some View {
         HStack {
-            Text(key).font(.cowtailSans(14, relativeTo: .body)).lineLimit(1)
+            Text(key).font(.cowtailSans(15, relativeTo: .body)).lineLimit(1)
             Spacer()
             Text(value)
-                .font(.cowtailMono(12, relativeTo: .caption))
+                .font(.cowtailSans(15, relativeTo: .body))
+                .monospacedDigit()
                 .foregroundStyle(tint ?? palette.mutedInk)
         }
         .cowtailRow()
     }
 }
 
-/// A row that opens a page outside the app, its whole 44 pt height tappable.
+/// A link to a page outside the app: a row in a form, a chip on a page, where several sit side
+/// by side. Either is at least 44 pt tall.
 struct CowtailLinkRow: View {
     @Environment(\.cowtailPalette) private var palette
 
@@ -99,23 +105,27 @@ struct CowtailLinkRow: View {
     var isInForm = false
 
     var body: some View {
-        if isInForm {
-            link
-        } else {
-            link.cowtailRow()
-        }
-    }
-
-    private var link: some View {
         Link(destination: url) {
-            HStack {
-                Text(title).font(isInForm ? .body : .cowtailSans(14, relativeTo: .body))
-                Spacer()
-                Image(systemName: "arrow.up.right").font(.footnote.weight(.semibold))
+            if isInForm {
+                HStack {
+                    Text(title).font(.body)
+                    Spacer()
+                    Image(systemName: "arrow.up.right").font(.footnote.weight(.semibold))
+                }
+                .foregroundStyle(palette.ink)
+                .frame(minHeight: 44)
+                .contentShape(.rect)
+            } else {
+                HStack(spacing: 6) {
+                    Text(title).font(.cowtailSans(15, weight: .medium, relativeTo: .subheadline))
+                    Image(systemName: "arrow.up.right").font(.caption.weight(.semibold))
+                }
+                .foregroundStyle(palette.ink)
+                .padding(.horizontal, 14)
+                .frame(minHeight: 44)
+                .background(palette.surfaceRaised, in: Capsule())
+                .contentShape(.capsule)
             }
-            .foregroundStyle(palette.ink)
-            .frame(minHeight: 44)
-            .contentShape(.rect)
         }
     }
 }
@@ -124,9 +134,9 @@ struct CowtailLinkRow: View {
 /// area of at least 44 × 44 pt. The glyph follows the body text style, so Dynamic Type scales it.
 struct CowtailIconButton: View {
     enum Style {
-        /// A filled circle: the item action area, a row's control.
+        /// A glass circle: the item action area, a row's control.
         case bordered
-        /// The accent-filled circle, for the one answer a screen leads with, such as Approve.
+        /// The ink-filled circle, for the one answer a screen leads with, such as Approve.
         case prominent
         /// A bare glyph, inline with a header or in a navigation bar.
         case borderless
@@ -174,21 +184,23 @@ struct CowtailIconButton: View {
         .help(title)
     }
 
-    /// A prominent control fills with the app's accent. A bordered or bare one draws in ink, or in
-    /// the system red for a destructive role, which these styles do not colour on their own.
+    /// A prominent control fills with ink. A glass or bare one draws in ink, or in the accent for
+    /// a destructive role, which these styles do not colour on their own.
     @ViewBuilder
     private func styled(_ button: Button<some View>) -> some View {
-        let tint = role == .destructive ? Color.red : palette.ink
+        let tint = role == .destructive ? palette.accent : palette.ink
         switch style {
         case .bordered:
             button
-                .buttonStyle(.bordered)
+                .buttonStyle(.glass)
                 .buttonBorderShape(.circle)
-                .tint(tint)
+                .foregroundStyle(tint)
         case .prominent:
             button
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.glassProminent)
                 .buttonBorderShape(.circle)
+                .tint(palette.ink)
+                .foregroundStyle(palette.canvas)
         case .borderless:
             button
                 .buttonStyle(.borderless)

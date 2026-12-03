@@ -80,7 +80,7 @@ struct SnoozeSheet: View {
                     .font(.cowtailSans(14, relativeTo: .body))
                 Spacer()
                 Text(ItemFormat.returnTime(option.until))
-                    .font(.cowtailMono(12, relativeTo: .caption))
+                    .font(.cowtailSans(13, relativeTo: .caption).monospacedDigit())
                     .foregroundStyle(palette.mutedInk)
             }
             .foregroundStyle(palette.ink)

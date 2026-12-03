@@ -23,14 +23,13 @@ struct CowtailStatusBadge: View {
                     .accessibilityHidden(true)
             }
             Text(title)
-                .font(.cowtailMono(11, weight: .medium, relativeTo: .caption))
+                .font(.cowtailSans(12, weight: .medium, relativeTo: .caption))
                 .lineLimit(1)
         }
         .foregroundStyle(color)
-        .padding(.horizontal, 7)
-        .padding(.vertical, 3)
-        .background(color.opacity(0.12), in: Capsule())
-        .overlay(Capsule().stroke(color.opacity(0.28), lineWidth: 0.5))
+        .padding(.horizontal, 8)
+        .padding(.vertical, 4)
+        .background(color.opacity(0.14), in: Capsule())
     }
 
     private var color: Color {
