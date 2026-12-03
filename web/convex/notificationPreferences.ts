@@ -14,6 +14,7 @@ import { localTimeOn } from "./itemModel";
 import { resolveRoundupTimeZone } from "./roundup";
 import { sourceBySlug, registeredSourceInfo, sourceInfoValidator } from "./sources";
 import { cowtailOwnerUserId } from "./owner";
+import { parseWorkloadKey, WORKLOAD_SOURCE, type WorkloadName } from "./workloads";
 
 export async function effectiveUserUrgency(
   ctx: QueryCtx,
@@ -29,6 +30,8 @@ type Switches = typeof defaults & { mutedUntil?: number };
 type Stored = Pick<Switches, "notificationsEnabled" | "allowUrgentWhileMuted" | "mutedUntil"> & {
   alertOnce?: boolean;
   revision?: number;
+  // Workload keys (`workloads.ts`) muted inside the service.
+  mutedWorkloads?: string[];
 };
 
 // A mute past its end reads as notifications on, so every device agrees and nothing is
@@ -144,6 +147,11 @@ function senderRow(
 ) {
   const switches = effectiveSwitches(stored, now);
   const resendCount = counts?.resends ?? 0;
+  const mutedWorkloads = (stored?.mutedWorkloads ?? [])
+    .map(parseWorkloadKey)
+    .filter((workload): workload is WorkloadName => workload !== undefined)
+    .sort((a, b) => a.name.localeCompare(b.name))
+    .map((workload) => ({ ...workload, notificationsEnabled: false }));
   return {
     ...registeredSourceInfo(source),
     revision: stored?.revision ?? 0,
@@ -153,18 +161,39 @@ function senderRow(
     notificationCount: counts?.notifications ?? 0,
     resendCount,
     muteOptions: options,
+    // Only a service whose messages can name a workload carries the list.
+    ...(source.slug === WORKLOAD_SOURCE ? { mutedWorkloads } : {}),
   };
 }
 
+/**
+ * Why the owner's settings keep this push quiet, if they do. The service's own mute decides
+ * first; a workload muted inside the service then silences that workload alone.
+ */
 export async function senderMutes(
   ctx: QueryCtx,
   userId: string,
   source: string,
   urgency: Doc<"items">["urgency"],
+  workloadKey?: string,
 ) {
   const stored = await senderPreferences(ctx, userId, source);
   const mode = senderMode(effectiveSwitches(stored, Date.now()));
-  return mode === "muted" || (mode === "urgent_only" && urgency !== "now");
+  if (mode === "muted" || (mode === "urgent_only" && urgency !== "now")) return "source_muted";
+  if (workloadKey && stored?.mutedWorkloads?.includes(workloadKey)) return "workload_muted";
+  return undefined;
+}
+
+export const workloadValidator = v.object({
+  key: v.string(),
+  name: v.string(),
+  notificationsEnabled: v.boolean(),
+});
+
+/** The workload with whether the owner left it unmuted inside its service. */
+export async function workloadState(ctx: QueryCtx, userId: string, workload: WorkloadName) {
+  const muted = (await senderPreferences(ctx, userId, WORKLOAD_SOURCE))?.mutedWorkloads ?? [];
+  return { ...workload, notificationsEnabled: !muted.includes(workload.key) };
 }
 
 const muteDurationValidator = v.union(
@@ -191,6 +220,7 @@ const senderRowValidator = v.object({
   muteOptions: v.array(
     v.object({ duration: muteDurationValidator, until: v.optional(v.number()) }),
   ),
+  mutedWorkloads: v.optional(v.array(workloadValidator)),
 });
 const senderFieldValidator = v.union(
   v.literal("notificationsEnabled"),
@@ -244,24 +274,33 @@ export const listServices = internalQuery({
   },
 });
 
+// With `workload`, the switch is that workload's notifications inside the service.
 export const updateService = internalMutation({
   args: {
     userId: v.string(),
     source: v.string(),
     field: senderFieldValidator,
     enabled: v.boolean(),
+    workload: v.optional(v.string()),
     expectedRevision: v.optional(v.number()),
     duration: v.optional(muteDurationValidator),
     // The end an Undo puts back, in place of a duration.
     mutedUntil: v.optional(v.number()),
   },
-  returns: v.union(v.null(), v.literal("conflict"), senderRowValidator),
+  returns: v.union(v.null(), v.literal("conflict"), v.literal("invalid"), senderRowValidator),
   handler: async (
     ctx,
-    { userId, source, field, enabled, expectedRevision, duration, mutedUntil: restored },
+    { userId, source, field, enabled, workload, expectedRevision, duration, mutedUntil: restored },
   ) => {
     const registered = await sourceBySlug(ctx, source);
     if (!registered) return null;
+    if (
+      workload !== undefined &&
+      (source !== WORKLOAD_SOURCE ||
+        field !== "notificationsEnabled" ||
+        !parseWorkloadKey(workload))
+    )
+      return "invalid" as const;
     const row = await senderPreferences(ctx, userId, source);
     const revision = row?.revision ?? 0;
     if (expectedRevision !== undefined && expectedRevision !== revision) return "conflict" as const;
@@ -269,6 +308,24 @@ export const updateService = internalMutation({
     const now = Date.now();
     const options = await muteOptions(ctx, userId, now);
     const current = effectiveSwitches(row, now);
+    if (workload !== undefined) {
+      const muted = row?.mutedWorkloads ?? [];
+      if (muted.includes(workload) !== enabled)
+        return senderRow(registered, row, now, options, counts);
+      const change = {
+        mutedWorkloads: enabled ? muted.filter((key) => key !== workload) : [...muted, workload],
+        revision: revision + 1,
+      };
+      if (row) await ctx.db.patch(row._id, change);
+      else
+        await ctx.db.insert("serviceNotificationPreferences", {
+          userId,
+          source,
+          ...current,
+          ...change,
+        });
+      return senderRow(registered, { ...(row ?? current), ...change }, now, options, counts);
+    }
     // A write of the main switch replaces any earlier end.
     const mutedUntil =
       field !== "notificationsEnabled"
@@ -285,7 +342,7 @@ export const updateService = internalMutation({
       next.mutedUntil === current.mutedUntil
     )
       return senderRow(registered, row, now, options, counts);
-    const stored = { ...next, revision: revision + 1 };
+    const stored = { ...next, mutedWorkloads: row?.mutedWorkloads, revision: revision + 1 };
     if (row) await ctx.db.patch(row._id, stored);
     else await ctx.db.insert("serviceNotificationPreferences", { userId, source, ...stored });
     return senderRow(registered, stored, now, options, counts);

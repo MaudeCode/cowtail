@@ -24,6 +24,17 @@ export const serviceModeSchema = z.enum(["all", "urgent_only", "muted"]);
 // The window the Services list counts notifications over.
 export const SERVICE_COUNT_WINDOW_DAYS = 7;
 
+// One workload inside a service, as the server derives it from an alert's producer labels:
+// `key` is stable across alerts, `name` is what a screen shows, and `notificationsEnabled` is
+// whether the owner left the workload unmuted.
+export const workloadSchema = z
+  .object({
+    key: nonEmptyStringSchema,
+    name: nonEmptyStringSchema,
+    notificationsEnabled: z.boolean(),
+  })
+  .meta({ id: "Workload" });
+
 export const serviceNotificationPreferenceSchema = sourceInfoSchema
   .extend({
     revision: z.number().int().nonnegative().optional(),
@@ -42,6 +53,9 @@ export const serviceNotificationPreferenceSchema = sourceInfoSchema
     mutedUntil: timestampSchema.optional(),
     // The mute menu's choices, in order.
     muteOptions: z.array(muteOptionSchema),
+    // The workloads muted inside the service. Present only on a service whose messages can
+    // name a workload.
+    mutedWorkloads: z.array(workloadSchema).optional(),
   })
   .meta({ id: "ServiceNotificationPreference" });
 export const serviceSortSchema = z.enum(["name", "notifications"]);
@@ -60,13 +74,19 @@ export const servicePreferencesPageSchema = z.object({
 export const servicePreferenceResponseSchema = z.object({
   ok: z.literal(true),
   service: serviceNotificationPreferenceSchema,
+  // After a workload write, that workload as the service now holds it.
+  workload: workloadSchema.optional(),
 });
 // A write of `notificationsEnabled` replaces any earlier end: a mute without a `duration`
 // lasts until it is turned off. An Undo sends back the end it replaced as `mutedUntil`.
+// With `workload`, a key from a message or the service's `mutedWorkloads`, the change is that
+// workload's notifications inside the service: only `notificationsEnabled` applies, and a
+// workload mute has no end.
 export const servicePreferenceUpdateSchema = z
   .strictObject({
     field: z.enum(["notificationsEnabled", "allowUrgentWhileMuted", "alertOnce"]),
     enabled: z.boolean(),
+    workload: nonEmptyStringSchema.optional(),
     expectedRevision: z.number().int().nonnegative().optional(),
     duration: muteDurationSchema.optional(),
     mutedUntil: timestampSchema.optional(),
@@ -74,8 +94,8 @@ export const servicePreferenceUpdateSchema = z
   .refine(
     (update) =>
       (update.duration === undefined && update.mutedUntil === undefined) ||
-      (update.field === "notificationsEnabled" && !update.enabled),
-    { message: "An end applies only to a mute", path: ["duration"] },
+      (update.field === "notificationsEnabled" && !update.enabled && !update.workload),
+    { message: "An end applies only to a service mute", path: ["duration"] },
   )
   .refine((update) => update.duration === undefined || update.mutedUntil === undefined, {
     message: "Send a duration or an end, not both",
@@ -183,6 +203,7 @@ export const roundupTestResultSchema = z.object({
   results: z.array(jsonObjectSchema),
 });
 
+export type Workload = z.infer<typeof workloadSchema>;
 export type ServiceNotificationPreference = z.infer<typeof serviceNotificationPreferenceSchema>;
 export type MuteDuration = z.infer<typeof muteDurationSchema>;
 export type MuteOption = z.infer<typeof muteOptionSchema>;

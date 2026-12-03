@@ -57,6 +57,7 @@ export const acceptDirectSend = internalMutation({
       kind: "fyi",
       urgency: priority === "urgent" ? "now" : "today",
     });
+    // A direct message names no workload, so only the service's own mute applies.
     const suppressedReason = (await senderMutes(ctx, args.userId, slug, urgency))
       ? "source_muted"
       : urgency === "whenever"

@@ -362,6 +362,191 @@ test("Alert once shows only where the server offers it and saves as its own swit
   );
 });
 
+describe("workload mutes", () => {
+  const SERVICES = SERVICES_ROUTE.replace("GET ", "");
+  const workload = { key: "/media/deployment/transcoder", name: "media/transcoder" };
+  const muted = { ...workload, notificationsEnabled: false };
+  const alertmanager = {
+    slug: "alertmanager",
+    displayName: "Alertmanager",
+    notificationsEnabled: true,
+    allowUrgentWhileMuted: true,
+    mode: "all",
+    ...uncounted,
+    muteOptions: [{ duration: "indefinite" }],
+  };
+
+  // Each PUT answers with the service as the request leaves it, one revision on, and a message
+  // about the workload reads its state from the service.
+  function stubServices(mutedWorkloads: (typeof muted)[], message?: Record<string, unknown>) {
+    let service = { ...alertmanager, revision: 1, mutedWorkloads };
+    const state = () => ({ ...workload, notificationsEnabled: !service.mutedWorkloads.length });
+    const stub = stubApi({
+      ...signedIn(),
+      get [`GET ${SERVICES}`]() {
+        return { ok: true, services: [service] };
+      },
+      get [`PUT ${SERVICES}/alertmanager`]() {
+        const { enabled } = stub.calls.at(-1)!.body as { enabled: boolean };
+        service = {
+          ...service,
+          revision: service.revision + 1,
+          mutedWorkloads: enabled ? [] : [muted],
+        };
+        return { ok: true, service, workload: state() };
+      },
+      get "GET /actions/api/me/messages/crash"() {
+        return { ok: true, message: { ...message, workload: state() } };
+      },
+      get "PUT /actions/api/me/messages/crash/read"() {
+        return { ok: true, message: { ...message, workload: state() }, badge: 0 };
+      },
+    });
+    return () =>
+      stub.calls
+        .filter((c) => `${c.method} ${c.path}` === `PUT ${SERVICES}/alertmanager`)
+        .map((c) => c.body);
+  }
+
+  test("a message mutes its workload alone, and Undo unmutes it", async () => {
+    const detail = {
+      id: "crash",
+      source: { slug: "alertmanager", displayName: "Alertmanager" },
+      title: "KubeDeploymentReplicasMismatch",
+      hasTitle: true,
+      bodyPreview: "Replicas",
+      body: "Replicas",
+      links: [],
+      receivedAt: NOW,
+      unread: false,
+      delivery: { outcome: "sent" },
+    };
+    const writes = stubServices([], detail);
+    renderApp("/messages/crash");
+    await userEvent.click(await screen.findByRole("button", { name: "Mute media/transcoder" }));
+    expect(
+      await screen.findByRole("button", { name: "Unmute media/transcoder" }),
+    ).toBeInTheDocument();
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Undo change to media/transcoder" }),
+    );
+
+    expect(
+      await screen.findByRole("button", { name: "Mute media/transcoder" }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Mute Alertmanager" })).toBeInTheDocument();
+    expect(writes()).toEqual([
+      { field: "notificationsEnabled", enabled: false, workload: workload.key },
+      { field: "notificationsEnabled", enabled: true, workload: workload.key, expectedRevision: 2 },
+    ]);
+  });
+
+  test("a workload mute with no answer keeps showing until a read confirms it", async () => {
+    const message = {
+      id: "crash",
+      source: { slug: "alertmanager", displayName: "Alertmanager" },
+      title: "KubeDeploymentReplicasMismatch",
+      hasTitle: true,
+      bodyPreview: "Replicas",
+      body: "Replicas",
+      links: [],
+      receivedAt: NOW,
+      unread: false,
+      delivery: { outcome: "sent" },
+      workload: { ...workload, notificationsEnabled: true },
+    };
+    const unavailable = { status: 503, body: { ok: false, error: "Unavailable" } };
+    // Once the mute is sent, nothing answers.
+    let sent = false;
+    stubApi({
+      ...signedIn(),
+      [`GET ${SERVICES}`]: { ok: true, services: [{ ...alertmanager, revision: 1 }] },
+      get [`PUT ${SERVICES}/alertmanager`]() {
+        sent = true;
+        return unavailable;
+      },
+      get "GET /actions/api/me/messages/crash"() {
+        return sent ? unavailable : { ok: true, message };
+      },
+      "PUT /actions/api/me/messages/crash/read": { ok: true, message, badge: 0 },
+    });
+    const { queryClient } = renderApp("/messages/crash");
+    await userEvent.click(await screen.findByRole("button", { name: "Mute media/transcoder" }));
+
+    await waitFor(() => expect(queryClient.isMutating()).toBe(0));
+    expect(screen.getByRole("button", { name: "Unmute media/transcoder" })).toBeInTheDocument();
+  });
+
+  test("a mark-read answer from before a workload mute cannot bring the old state back", async () => {
+    const message = {
+      id: "crash",
+      source: { slug: "alertmanager", displayName: "Alertmanager" },
+      title: "KubeDeploymentReplicasMismatch",
+      hasTitle: true,
+      bodyPreview: "Replicas",
+      body: "Replicas",
+      links: [],
+      receivedAt: NOW,
+      unread: true,
+      delivery: { outcome: "sent" },
+      workload: { ...workload, notificationsEnabled: true },
+    };
+    let answerRead: (answer: unknown) => void = () => {};
+    const readAnswer = new Promise((resolve) => (answerRead = resolve));
+    let sent = false;
+    stubApi({
+      ...signedIn(),
+      [`GET ${SERVICES}`]: { ok: true, services: [{ ...alertmanager, revision: 1 }] },
+      get [`PUT ${SERVICES}/alertmanager`]() {
+        sent = true;
+        return {
+          ok: true,
+          service: { ...alertmanager, revision: 2, mutedWorkloads: [muted] },
+          workload: muted,
+        };
+      },
+      // After the mute, the page cannot be read again.
+      get "GET /actions/api/me/messages/crash"() {
+        return sent
+          ? { status: 503, body: { ok: false, error: "Unavailable" } }
+          : { ok: true, message };
+      },
+      "PUT /actions/api/me/messages/crash/read": readAnswer,
+    });
+    const { queryClient } = renderApp("/messages/crash");
+    await userEvent.click(await screen.findByRole("button", { name: "Mute media/transcoder" }));
+    await screen.findByRole("button", { name: "Unmute media/transcoder" });
+    answerRead({ ok: true, message: { ...message, unread: false }, badge: 0 });
+
+    await waitFor(() => expect(queryClient.isMutating()).toBe(0));
+    expect(screen.getByRole("button", { name: "Unmute media/transcoder" })).toBeInTheDocument();
+  });
+
+  test("Settings unmutes a muted workload under its service, and Undo mutes it again", async () => {
+    const writes = stubServices([muted]);
+    renderApp("/settings");
+    await userEvent.click(
+      await screen.findByRole("switch", { name: "Notifications for media/transcoder" }),
+    );
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Undo change to media/transcoder" }),
+    );
+
+    expect(
+      await screen.findByRole("switch", { name: "Notifications for media/transcoder" }),
+    ).not.toBeChecked();
+    expect(writes()).toEqual([
+      { field: "notificationsEnabled", enabled: true, workload: workload.key },
+      {
+        field: "notificationsEnabled",
+        enabled: false,
+        workload: workload.key,
+        expectedRevision: 2,
+      },
+    ]);
+  });
+});
+
 test("a refused sender mute restores the confirmed switch and shows its error", async () => {
   let refuse: ((r: unknown) => void) | undefined;
   const { calls } = stubApi({

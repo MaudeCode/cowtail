@@ -16,6 +16,7 @@ extension CowtailPreviewFixtures {
         minutesAgo: Double,
         unread: Bool = false,
         itemID: String? = nil,
+        workload: Workload? = nil,
         links: [ItemLink] = []
     ) -> MailboxMessageDetail {
         // Backups is muted, so its messages were saved quietly.
@@ -31,7 +32,8 @@ extension CowtailPreviewFixtures {
                 bodyPreview: body,
                 receivedAt: .now.addingTimeInterval(-minutesAgo * 60),
                 unread: unread,
-                itemID: itemID
+                itemID: itemID,
+                workload: workload
             ),
             body: body,
             links: links,
@@ -66,7 +68,8 @@ extension CowtailPreviewFixtures {
             title: crashLoop.title,
             body: "The pod restarted 6 times in 10 minutes.",
             minutesAgo: 95,
-            itemID: crashLoop.id
+            itemID: crashLoop.id,
+            workload: Workload(key: "/media/deployment/transcoder", name: "media/transcoder")
         ),
         message(
             "message-backup",
@@ -114,7 +117,8 @@ extension CowtailPreviewFixtures {
             notificationCount: notifications,
             resendCount: resends,
             mutedUntil: sender.slug == "backups" ? options[1].until : nil,
-            muteOptions: options
+            muteOptions: options,
+            mutedWorkloads: sender.slug == "alertmanager" ? [Workload(key: "/edge/deployment/ingress", name: "edge/ingress", notificationsEnabled: false)] : []
         )
     }
 }

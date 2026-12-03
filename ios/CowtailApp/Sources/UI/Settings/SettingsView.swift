@@ -54,6 +54,7 @@ struct SettingsView: View {
                 .padding(.top, 28)
                 .accessibilityIdentifier("text.settings.version")
         }
+        .safeAreaInset(edge: .bottom, spacing: 0) { SenderUndoBar() }
         .sheet(isPresented: $isAddingOverride) {
             UrgencyOverrideSheet { key, urgency in
                 var overrides = notificationManager.preferences.urgencyOverrides

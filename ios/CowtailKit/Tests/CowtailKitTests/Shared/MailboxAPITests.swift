@@ -55,6 +55,7 @@ final class MailboxAPITests: XCTestCase {
             field: .notificationsEnabled,
             enabled: true,
             end: nil,
+            workload: nil,
             expectedRevision: 4,
             sessionToken: "session"
         )
@@ -89,6 +90,7 @@ final class MailboxAPITests: XCTestCase {
             field: .notificationsEnabled,
             enabled: false,
             end: .after(.morning),
+            workload: nil,
             expectedRevision: nil,
             sessionToken: "session"
         )
@@ -118,6 +120,7 @@ final class MailboxAPITests: XCTestCase {
             field: .notificationsEnabled,
             enabled: false,
             end: .at(Date(timeIntervalSince1970: 1_795_561_200)),
+            workload: nil,
             expectedRevision: 6,
             sessionToken: "session"
         )
@@ -190,6 +193,7 @@ final class MailboxAPITests: XCTestCase {
             field: .alertOnce,
             enabled: true,
             end: nil,
+            workload: nil,
             expectedRevision: nil,
             sessionToken: "session"
         )
@@ -200,6 +204,37 @@ final class MailboxAPITests: XCTestCase {
             ["field": "alertOnce", "enabled": true]
         )
         XCTAssertTrue(saved.alertOnce)
+    }
+
+    func testAWorkloadMuteSendsItsKeyAndReadsTheWorkloadTheServerSaved() async throws {
+        let transport = RecordingTransport(routes: ["PUT /api/me/notification-preferences/services/alertmanager": .init(json: """
+        {"ok": true, "service": {
+          "slug": "alertmanager", "displayName": "Alertmanager", "revision": 2,
+          "notificationsEnabled": true, "allowUrgentWhileMuted": true, "mode": "all",
+          "alertOnce": false, "alertOnceOffered": false, "notificationCount": 0, "resendCount": 0,
+          "muteOptions": [{"duration": "indefinite"}],
+          "mutedWorkloads": [{"key": "/media/deployment/transcoder", "name": "media/transcoder", "notificationsEnabled": false}]
+        }, "workload": {"key": "/media/deployment/transcoder", "name": "media/transcoder", "notificationsEnabled": false}}
+        """)])
+
+        let saved = try await CowtailAPI(transport: transport).setSenderPreference(
+            slug: "alertmanager",
+            field: .notificationsEnabled,
+            enabled: false,
+            end: nil,
+            workload: "/media/deployment/transcoder",
+            expectedRevision: nil,
+            sessionToken: "session"
+        )
+
+        let sent = try XCTUnwrap(transport.requests("PUT /api/me/notification-preferences/services/alertmanager").first)
+        XCTAssertEqual(
+            try JSONSerialization.jsonObject(with: sent.body) as? [String: AnyHashable],
+            ["field": "notificationsEnabled", "enabled": false, "workload": "/media/deployment/transcoder"]
+        )
+        let media = Workload(key: "/media/deployment/transcoder", name: "media/transcoder", notificationsEnabled: false)
+        XCTAssertEqual(saved.mutedWorkloads, [media])
+        XCTAssertEqual(saved.savedWorkload, media)
     }
 
     /// A refusal rolls the switch back; anything else makes the store ask the server what it saved.
@@ -215,6 +250,7 @@ final class MailboxAPITests: XCTestCase {
                 field: .notificationsEnabled,
                 enabled: true,
                 end: nil,
+                workload: nil,
                 expectedRevision: 4,
                 sessionToken: "session"
             )

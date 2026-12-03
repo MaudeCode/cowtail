@@ -7,6 +7,15 @@ struct MessageSender: Hashable, Sendable {
     var iconURL: URL?
 }
 
+/// One workload inside a service, as the server names it from an alert's producer labels.
+struct Workload: Hashable, Sendable {
+    /// Stable across alerts; the server's key for the workload's mute.
+    let key: String
+    let name: String
+    /// Whether the owner left the workload unmuted, as the server last said.
+    var notificationsEnabled = true
+}
+
 /// One row of All messages. The server decides every field; `unread` also shows the owner's own write.
 struct MailboxMessage: Identifiable, Hashable, Sendable {
     let id: String
@@ -19,6 +28,9 @@ struct MailboxMessage: Identifiable, Hashable, Sendable {
     var unread: Bool
     /// The item behind the message, when a richer integration sent it.
     var itemID: String?
+    /// The workload the message is about, when its producer named one: the message offers to
+    /// mute that workload alone.
+    var workload: Workload?
 }
 
 struct MailboxMessageDetail: Hashable, Sendable {
@@ -37,6 +49,7 @@ struct MailboxDelivery: Hashable, Sendable {
     /// Why a suppressed notification was held back.
     enum Reason: String, Sendable {
         case sourceMuted = "source_muted"
+        case workloadMuted = "workload_muted"
         case whenever, maintenance, handled
     }
 
@@ -134,13 +147,27 @@ struct SenderPreference: Identifiable, Hashable, Sendable {
     var mutedUntil: Date?
     /// The mute menu's choices, in the server's order.
     var muteOptions: [MuteOption] = []
+    /// The workloads muted inside the service.
+    var mutedWorkloads: [Workload] = []
+    /// After a workload write, that workload as the service now holds it; nil from a read.
+    var savedWorkload: Workload?
 
     var id: String { sender.slug }
 
     /// The preference as the owner's own write leaves it, until the server answers. A write of the
     /// main switch replaces the end of any mute with the chosen one; without one, the mute has no end.
-    func showing(_ field: Field, _ enabled: Bool, end: MuteEnd? = nil) -> SenderPreference {
+    /// With a workload, `enabled` is that workload's notifications, and a workload mute has no end.
+    func showing(_ field: Field, _ enabled: Bool, end: MuteEnd? = nil, workload: Workload? = nil) -> SenderPreference {
         var shown = self
+        if let workload {
+            shown.mutedWorkloads.removeAll { $0.key == workload.key }
+            if !enabled {
+                var muted = workload
+                muted.notificationsEnabled = false
+                shown.mutedWorkloads.append(muted)
+            }
+            return shown
+        }
         switch field {
         case .notificationsEnabled:
             shown.notificationsEnabled = enabled
@@ -160,6 +187,8 @@ struct SenderPreference: Identifiable, Hashable, Sendable {
 /// The offer to reverse the quick mute or unmute the owner just made.
 struct SenderUndo: Equatable, Sendable {
     let slug: String
+    /// The workload the change was to, or nil for the service's own switch.
+    var workload: Workload?
     /// The setting Undo puts back.
     let notificationsEnabled: Bool
     /// When the mute Undo puts back was to end.

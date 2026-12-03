@@ -217,6 +217,9 @@ struct MessageRow: View {
         .contextMenu {
             readButton
             MuteSenderButton(sender: sender, style: .menu)
+            if let workload = message.workload {
+                MuteWorkloadButton(sender: sender, workload: workload)
+            }
             if let showSender {
                 Button("Messages from \(sender.name)", systemImage: "line.3.horizontal.decrease", action: showSender)
                     .accessibilityIdentifier("button.message.from-sender.\(message.id)")

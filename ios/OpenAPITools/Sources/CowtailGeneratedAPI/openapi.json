@@ -875,6 +875,12 @@
             "items": {
               "$ref": "#/components/schemas/MuteOption"
             }
+          },
+          "mutedWorkloads": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Workload"
+            }
           }
         },
         "required": [
@@ -913,6 +919,27 @@
           "indefinite"
         ]
       },
+      "Workload": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "minLength": 1
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "notificationsEnabled": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "key",
+          "name",
+          "notificationsEnabled"
+        ]
+      },
       "ServicePreferenceResponse": {
         "type": "object",
         "properties": {
@@ -924,6 +951,9 @@
           },
           "service": {
             "$ref": "#/components/schemas/ServiceNotificationPreference"
+          },
+          "workload": {
+            "$ref": "#/components/schemas/Workload"
           }
         },
         "required": [
@@ -944,6 +974,10 @@
           },
           "enabled": {
             "type": "boolean"
+          },
+          "workload": {
+            "type": "string",
+            "minLength": 1
           },
           "expectedRevision": {
             "type": "integer",
@@ -1770,6 +1804,9 @@
           "itemId": {
             "type": "string",
             "minLength": 1
+          },
+          "workload": {
+            "$ref": "#/components/schemas/Workload"
           }
         },
         "required": [
@@ -1854,6 +1891,9 @@
             "type": "string",
             "minLength": 1
           },
+          "workload": {
+            "$ref": "#/components/schemas/Workload"
+          },
           "body": {
             "type": "string"
           },
@@ -1916,6 +1956,7 @@
             "type": "string",
             "enum": [
               "source_muted",
+              "workload_muted",
               "whenever",
               "maintenance",
               "handled"
