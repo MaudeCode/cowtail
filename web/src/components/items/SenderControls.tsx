@@ -3,14 +3,49 @@ import { useQuery } from "@tanstack/react-query";
 import { useSearchParams } from "react-router-dom";
 import {
   SERVICE_COUNT_WINDOW_DAYS,
+  type MuteDuration,
   type ServiceNotificationPreference,
 } from "@maudecode/cowtail-protocol";
+import { formatReturnTime } from "../../lib/format";
+import { muteDurationLabel } from "../../lib/itemPresentation";
 import { senderList, useSenderSwitch } from "../../lib/mailbox";
-import { ActionError, Empty, Help, IconButton, Section, Switch, QueryError } from "../ui";
+import { ActionError, Empty, Help, IconButton, Section, Switch, QueryError, TimeMenu } from "../ui";
 import ListFilter from "../ui/ListFilter";
 import SourceIcon from "./SourceIcon";
 
 const modes = { all: "Notifications on", urgent_only: "Urgent only", muted: "Muted" } as const;
+
+// A temporary mute's short status is when it ends; any other mute's is its mode.
+function muteStatus(source: ServiceNotificationPreference) {
+  return source.mutedUntil === undefined
+    ? modes[source.mode]
+    : `Until ${formatReturnTime(source.mutedUntil)}`;
+}
+
+// The mute control's menu: the server's durations with the time each would end.
+function MuteMenu({
+  source,
+  onPick,
+  onClose,
+}: {
+  source: ServiceNotificationPreference;
+  onPick: (duration: MuteDuration) => void;
+  onClose: () => void;
+}) {
+  return (
+    <TimeMenu
+      label={`Mute ${source.displayName}`}
+      choices={source.muteOptions.map((option) => ({
+        key: option.duration,
+        label: muteDurationLabel[option.duration],
+        at: option.until,
+      }))}
+      onPick={(key) => onPick(key as MuteDuration)}
+      onClose={onClose}
+    />
+  );
+}
+
 const sorts = { notifications: "Most notifications" } as const;
 const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? "" : "s"}`;
 export function SenderControls({
@@ -21,29 +56,47 @@ export function SenderControls({
   quick?: boolean;
 }) {
   const { shown, mutation, error } = useSenderSwitch(source);
-  const [undo, setUndo] = useState<{ enabled: boolean; revision: number } | null>(null);
+  const [undo, setUndo] = useState<{
+    enabled: boolean;
+    mutedUntil?: number;
+    revision: number;
+  } | null>(null);
+  const [menu, setMenu] = useState(false);
   const name = source.displayName;
-  function flip() {
-    const enabled = shown.notificationsEnabled;
+  // Muting asks how long first; unmuting saves at once.
+  function setEnabled(enabled: boolean, duration?: MuteDuration) {
+    setMenu(false);
+    const { notificationsEnabled: was, mutedUntil } = shown;
     setUndo(null);
     mutation.mutate(
-      { field: "notificationsEnabled", enabled: !enabled },
+      { field: "notificationsEnabled", enabled, duration },
       {
         onSuccess: ({ service }) => {
-          if (service.revision !== undefined) setUndo({ enabled, revision: service.revision });
+          if (quick && service.revision !== undefined)
+            setUndo({ enabled: was, mutedUntil, revision: service.revision });
         },
       },
     );
   }
+  const toggle = () => (shown.notificationsEnabled ? setMenu(!menu) : setEnabled(true));
+  const muteMenu = menu && (
+    <MuteMenu
+      source={shown}
+      onPick={(duration) => setEnabled(false, duration)}
+      onClose={() => setMenu(false)}
+    />
+  );
   if (quick)
     return (
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="relative flex flex-wrap items-center gap-2">
         <IconButton
           icon={shown.notificationsEnabled ? "mute" : "bell"}
           label={`${shown.notificationsEnabled ? "Mute" : "Unmute"} ${name}`}
-          onClick={flip}
+          aria-haspopup={shown.notificationsEnabled ? "dialog" : undefined}
+          aria-expanded={shown.notificationsEnabled ? menu : undefined}
+          onClick={toggle}
         />
-        {(!shown.notificationsEnabled || undo) && <output>{modes[shown.mode]}</output>}
+        {(!shown.notificationsEnabled || undo) && <output>{muteStatus(shown)}</output>}
         {undo && undo.revision === shown.revision && (
           <IconButton
             icon="reply"
@@ -52,22 +105,24 @@ export function SenderControls({
               mutation.mutate({
                 field: "notificationsEnabled",
                 enabled: undo.enabled,
+                mutedUntil: undo.mutedUntil,
                 expectedRevision: undo.revision,
               });
               setUndo(null);
             }}
           />
         )}
+        {muteMenu}
         <ActionError error={error} />
       </div>
     );
   return (
     <div className="border-b border-line py-3">
-      <div className="flex items-center gap-2.5">
+      <div className="relative flex items-center gap-2.5">
         <SourceIcon source={shown} />
         <span className="min-w-0 flex-1 font-medium">{name}</span>
         {!shown.notificationsEnabled && (
-          <span className="text-xs text-gray-600">{modes[shown.mode]}</span>
+          <span className="text-xs text-gray-600">{muteStatus(shown)}</span>
         )}
         <span
           className="font-mono text-xs text-gray-600"
@@ -81,8 +136,9 @@ export function SenderControls({
         <Switch
           label={`Notifications for ${name}`}
           checked={shown.notificationsEnabled}
-          onChange={(enabled) => mutation.mutate({ field: "notificationsEnabled", enabled })}
+          onChange={toggle}
         />
+        {muteMenu}
       </div>
       {!shown.notificationsEnabled && (
         <div className="ml-8 mt-2 flex items-center justify-between gap-2 text-xs">

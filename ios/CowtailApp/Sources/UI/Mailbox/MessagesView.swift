@@ -212,11 +212,11 @@ struct MessageRow: View {
         }
         .swipeActions(edge: .trailing, allowsFullSwipe: true) {
             readButton.tint(palette.accent)
-            MuteSenderButton(sender: sender)
+            MuteSenderButton(sender: sender, style: .swipe)
         }
         .contextMenu {
             readButton
-            MuteSenderButton(sender: sender)
+            MuteSenderButton(sender: sender, style: .menu)
             if let showSender {
                 Button("Messages from \(sender.name)", systemImage: "line.3.horizontal.decrease", action: showSender)
                     .accessibilityIdentifier("button.message.from-sender.\(message.id)")

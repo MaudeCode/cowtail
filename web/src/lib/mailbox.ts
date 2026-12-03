@@ -150,8 +150,14 @@ export function useReadSwitch(id: string, message: ReadState | undefined) {
 type SenderUpdate = ServicePreferenceUpdate;
 type ShownSender = ServiceNotificationPreference & { confirmationPending?: boolean };
 
+// A write of the main switch replaces the end of any mute with the chosen option's.
 function applySenderUpdate(source: ShownSender, update: SenderUpdate): ShownSender {
   const shown = { ...source, [update.field]: update.enabled };
+  if (update.field === "notificationsEnabled")
+    shown.mutedUntil = update.enabled
+      ? undefined
+      : (update.mutedUntil ??
+        source.muteOptions.find((o) => o.duration === (update.duration ?? "indefinite"))?.until);
   shown.mode = shown.notificationsEnabled
     ? "all"
     : shown.allowUrgentWhileMuted

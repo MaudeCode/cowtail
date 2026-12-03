@@ -7,7 +7,17 @@ import {
   jsonObjectSchema,
   nonEmptyStringSchema,
   timeZoneSchema,
+  timestampSchema,
 } from "./shared.ts";
+
+// How long a mute lasts: an hour, until the next morning (the end of quiet hours when they
+// are set, else 08:00, in the account's time zone), or until it is turned off.
+export const muteDurations = ["hour", "morning", "indefinite"] as const;
+export const muteDurationSchema = z.enum(muteDurations).meta({ id: "MuteDuration" });
+// One choice of the mute menu with the time the server would end it; `indefinite` has none.
+export const muteOptionSchema = z
+  .object({ duration: muteDurationSchema, until: timestampSchema.optional() })
+  .meta({ id: "MuteOption" });
 
 export const serviceModeSchema = z.enum(["all", "urgent_only", "muted"]);
 
@@ -27,6 +37,11 @@ export const serviceNotificationPreferenceSchema = sourceInfoSchema
     // Visible pushes that reached a device in the window, and how many of them were re-sends.
     notificationCount: z.number().int().nonnegative(),
     resendCount: z.number().int().nonnegative(),
+    // When the current mute ends. Absent while notifications are on or the mute has no end;
+    // a mute past its end reads as notifications on.
+    mutedUntil: timestampSchema.optional(),
+    // The mute menu's choices, in order.
+    muteOptions: z.array(muteOptionSchema),
   })
   .meta({ id: "ServiceNotificationPreference" });
 export const serviceSortSchema = z.enum(["name", "notifications"]);
@@ -46,11 +61,26 @@ export const servicePreferenceResponseSchema = z.object({
   ok: z.literal(true),
   service: serviceNotificationPreferenceSchema,
 });
-export const servicePreferenceUpdateSchema = z.strictObject({
-  field: z.enum(["notificationsEnabled", "allowUrgentWhileMuted", "alertOnce"]),
-  enabled: z.boolean(),
-  expectedRevision: z.number().int().nonnegative().optional(),
-});
+// A write of `notificationsEnabled` replaces any earlier end: a mute without a `duration`
+// lasts until it is turned off. An Undo sends back the end it replaced as `mutedUntil`.
+export const servicePreferenceUpdateSchema = z
+  .strictObject({
+    field: z.enum(["notificationsEnabled", "allowUrgentWhileMuted", "alertOnce"]),
+    enabled: z.boolean(),
+    expectedRevision: z.number().int().nonnegative().optional(),
+    duration: muteDurationSchema.optional(),
+    mutedUntil: timestampSchema.optional(),
+  })
+  .refine(
+    (update) =>
+      (update.duration === undefined && update.mutedUntil === undefined) ||
+      (update.field === "notificationsEnabled" && !update.enabled),
+    { message: "An end applies only to a mute", path: ["duration"] },
+  )
+  .refine((update) => update.duration === undefined || update.mutedUntil === undefined, {
+    message: "Send a duration or an end, not both",
+    path: ["mutedUntil"],
+  });
 
 const clockTimeSchema = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Expected HH:MM");
 
@@ -154,6 +184,8 @@ export const roundupTestResultSchema = z.object({
 });
 
 export type ServiceNotificationPreference = z.infer<typeof serviceNotificationPreferenceSchema>;
+export type MuteDuration = z.infer<typeof muteDurationSchema>;
+export type MuteOption = z.infer<typeof muteOptionSchema>;
 export type ServiceSort = z.infer<typeof serviceSortSchema>;
 export type ServicePreferenceUpdate = z.infer<typeof servicePreferenceUpdateSchema>;
 export type QuietHours = z.infer<typeof quietHoursSchema>;

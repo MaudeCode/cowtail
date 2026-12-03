@@ -45,7 +45,8 @@ final class MailboxAPITests: XCTestCase {
         {"ok": true, "service": {
           "slug": "backups", "displayName": "Backups", "revision": 5,
           "notificationsEnabled": true, "allowUrgentWhileMuted": true, "mode": "all",
-          "alertOnce": false, "alertOnceOffered": false, "notificationCount": 0, "resendCount": 0
+          "alertOnce": false, "alertOnceOffered": false, "notificationCount": 0, "resendCount": 0,
+          "muteOptions": []
         }}
         """)])
 
@@ -53,6 +54,7 @@ final class MailboxAPITests: XCTestCase {
             slug: "backups",
             field: .notificationsEnabled,
             enabled: true,
+            end: nil,
             expectedRevision: 4,
             sessionToken: "session"
         )
@@ -71,12 +73,84 @@ final class MailboxAPITests: XCTestCase {
         ))
     }
 
+    func testATimedMuteSendsHowLongAndKeepsTheServersEndAndChoices() async throws {
+        let transport = RecordingTransport(routes: ["PUT /api/me/notification-preferences/services/backups": .init(json: """
+        {"ok": true, "service": {
+          "slug": "backups", "displayName": "Backups", "revision": 6,
+          "notificationsEnabled": false, "allowUrgentWhileMuted": true, "mode": "urgent_only",
+          "alertOnce": false, "alertOnceOffered": false, "notificationCount": 0, "resendCount": 0,
+          "mutedUntil": 1795561200000,
+          "muteOptions": [{"duration": "morning", "until": 1795561200000}, {"duration": "indefinite"}]
+        }}
+        """)])
+
+        let saved = try await CowtailAPI(transport: transport).setSenderPreference(
+            slug: "backups",
+            field: .notificationsEnabled,
+            enabled: false,
+            end: .after(.morning),
+            expectedRevision: nil,
+            sessionToken: "session"
+        )
+
+        let sent = try XCTUnwrap(transport.requests("PUT /api/me/notification-preferences/services/backups").first)
+        XCTAssertEqual(
+            try JSONSerialization.jsonObject(with: sent.body) as? [String: AnyHashable],
+            ["field": "notificationsEnabled", "enabled": false, "duration": "morning"]
+        )
+        let morning = Date(timeIntervalSince1970: 1_795_561_200)
+        XCTAssertEqual(saved.mutedUntil, morning)
+        XCTAssertEqual(saved.muteOptions, [MuteOption(duration: .morning, until: morning), MuteOption(duration: .indefinite)])
+    }
+
+    func testAnUndoneUnmuteSendsTheEndItPutsBack() async throws {
+        let transport = RecordingTransport(routes: ["PUT /api/me/notification-preferences/services/backups": .init(json: """
+        {"ok": true, "service": {
+          "slug": "backups", "displayName": "Backups", "revision": 7,
+          "notificationsEnabled": false, "allowUrgentWhileMuted": true, "mode": "urgent_only",
+          "alertOnce": false, "alertOnceOffered": false, "notificationCount": 0, "resendCount": 0,
+          "mutedUntil": 1795561200000, "muteOptions": []
+        }}
+        """)])
+
+        _ = try await CowtailAPI(transport: transport).setSenderPreference(
+            slug: "backups",
+            field: .notificationsEnabled,
+            enabled: false,
+            end: .at(Date(timeIntervalSince1970: 1_795_561_200)),
+            expectedRevision: 6,
+            sessionToken: "session"
+        )
+
+        let sent = try XCTUnwrap(transport.requests("PUT /api/me/notification-preferences/services/backups").first)
+        XCTAssertEqual(
+            try JSONSerialization.jsonObject(with: sent.body) as? [String: AnyHashable],
+            ["field": "notificationsEnabled", "enabled": false, "mutedUntil": 1_795_561_200_000, "expectedRevision": 6]
+        )
+    }
+
+    func testAMessagePageKeepsHowTheServerSaysItWasDelivered() async throws {
+        let transport = RecordingTransport(routes: ["GET /api/me/messages/m1": .init(json: """
+        {"ok": true, "message": {
+          "id": "m1", "source": {"slug": "backups", "displayName": "Backups"},
+          "title": "Done", "hasTitle": true, "bodyPreview": "Done", "receivedAt": 1795521600000,
+          "unread": false, "body": "Done", "links": [],
+          "delivery": {"outcome": "suppressed", "reason": "source_muted"}
+        }}
+        """)])
+
+        let detail = try await CowtailAPI(transport: transport).fetchMessage(id: "m1", sessionToken: "session")
+
+        XCTAssertEqual(detail?.delivery, MailboxDelivery(outcome: .suppressed, reason: .sourceMuted))
+    }
+
     func testTheServiceListAsksTheServerToSortAndKeepsItsCounts() async throws {
         let transport = RecordingTransport(routes: ["GET /api/me/notification-preferences/services": .init(json: """
         {"ok": true, "services": [{
           "slug": "alertmanager", "displayName": "Alertmanager", "revision": 2,
           "notificationsEnabled": true, "allowUrgentWhileMuted": true, "mode": "all",
-          "alertOnce": true, "alertOnceOffered": true, "notificationCount": 14, "resendCount": 6
+          "alertOnce": true, "alertOnceOffered": true, "notificationCount": 14, "resendCount": 6,
+          "muteOptions": []
         }]}
         """)])
 
@@ -106,7 +180,8 @@ final class MailboxAPITests: XCTestCase {
         {"ok": true, "service": {
           "slug": "alertmanager", "displayName": "Alertmanager", "revision": 3,
           "notificationsEnabled": true, "allowUrgentWhileMuted": true, "mode": "all",
-          "alertOnce": true, "alertOnceOffered": true, "notificationCount": 14, "resendCount": 6
+          "alertOnce": true, "alertOnceOffered": true, "notificationCount": 14, "resendCount": 6,
+          "muteOptions": []
         }}
         """)])
 
@@ -114,6 +189,7 @@ final class MailboxAPITests: XCTestCase {
             slug: "alertmanager",
             field: .alertOnce,
             enabled: true,
+            end: nil,
             expectedRevision: nil,
             sessionToken: "session"
         )
@@ -138,6 +214,7 @@ final class MailboxAPITests: XCTestCase {
                 slug: "backups",
                 field: .notificationsEnabled,
                 enabled: true,
+                end: nil,
                 expectedRevision: 4,
                 sessionToken: "session"
             )

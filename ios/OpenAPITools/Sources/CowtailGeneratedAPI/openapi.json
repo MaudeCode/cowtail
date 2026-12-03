@@ -865,6 +865,16 @@
           "resendCount": {
             "type": "integer",
             "minimum": 0
+          },
+          "mutedUntil": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "muteOptions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MuteOption"
+            }
           }
         },
         "required": [
@@ -876,7 +886,31 @@
           "alertOnceOffered",
           "mode",
           "notificationCount",
-          "resendCount"
+          "resendCount",
+          "muteOptions"
+        ]
+      },
+      "MuteOption": {
+        "type": "object",
+        "properties": {
+          "duration": {
+            "$ref": "#/components/schemas/MuteDuration"
+          },
+          "until": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "duration"
+        ]
+      },
+      "MuteDuration": {
+        "type": "string",
+        "enum": [
+          "hour",
+          "morning",
+          "indefinite"
         ]
       },
       "ServicePreferenceResponse": {
@@ -912,6 +946,13 @@
             "type": "boolean"
           },
           "expectedRevision": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "duration": {
+            "$ref": "#/components/schemas/MuteDuration"
+          },
+          "mutedUntil": {
             "type": "integer",
             "minimum": 0
           }
@@ -1841,6 +1882,9 @@
             "additionalProperties": {
               "nullable": true
             }
+          },
+          "delivery": {
+            "$ref": "#/components/schemas/MailboxDelivery"
           }
         },
         "required": [
@@ -1852,7 +1896,34 @@
           "receivedAt",
           "unread",
           "body",
-          "links"
+          "links",
+          "delivery"
+        ]
+      },
+      "MailboxDelivery": {
+        "type": "object",
+        "properties": {
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "sent",
+              "suppressed",
+              "failed",
+              "pending"
+            ]
+          },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "source_muted",
+              "whenever",
+              "maintenance",
+              "handled"
+            ]
+          }
+        },
+        "required": [
+          "outcome"
         ]
       },
       "MailboxReadRequest": {

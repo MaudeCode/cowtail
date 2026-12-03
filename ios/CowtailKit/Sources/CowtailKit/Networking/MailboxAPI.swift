@@ -19,10 +19,12 @@ protocol MailboxAPIClient: Sendable {
     func fetchSenderPreferences(sort: SenderPreference.Sort, sessionToken: String) async throws -> [SenderPreference]
     /// Changes one switch of one service. With `expectedRevision`, the server refuses the change
     /// unless the service still holds that revision.
+    /// A mute's `end` sets when it ends; a write of the main switch without one has no end.
     func setSenderPreference(
         slug: String,
         field: SenderPreference.Field,
         enabled: Bool,
+        end: MuteEnd?,
         expectedRevision: Int?,
         sessionToken: String
     ) async throws -> SenderPreference
@@ -123,13 +125,23 @@ extension CowtailAPI: MailboxAPIClient {
         slug: String,
         field: SenderPreference.Field,
         enabled: Bool,
+        end: MuteEnd?,
         expectedRevision: Int?,
         sessionToken: String
     ) async throws -> SenderPreference {
+        var duration: Components.Schemas.MuteDuration?
+        var mutedUntil: Int?
+        switch end {
+        case .after(let chosen): duration = Components.Schemas.MuteDuration(rawValue: chosen.rawValue)
+        case .at(let date): mutedUntil = Int((date.timeIntervalSince1970 * 1000).rounded())
+        case nil: break
+        }
         let update = Components.Schemas.ServicePreferenceUpdate(
             field: Components.Schemas.ServicePreferenceUpdate.FieldPayload(rawValue: field.rawValue) ?? .notificationsEnabled,
             enabled: enabled,
-            expectedRevision: expectedRevision
+            expectedRevision: expectedRevision,
+            duration: duration,
+            mutedUntil: mutedUntil
         )
         let output = try await sessionClient(sessionToken: sessionToken).setServiceNotificationPreference(
             path: .init(source: slug),
@@ -192,6 +204,12 @@ extension CowtailAPI: MailboxAPIClient {
             body: detail.body,
             links: detail.links.compactMap { link in
                 URL(string: link.url).map { ItemLink(label: link.label, url: $0) }
+            },
+            delivery: MailboxDelivery.Outcome(rawValue: detail.delivery.outcome.rawValue).map { outcome in
+                MailboxDelivery(
+                    outcome: outcome,
+                    reason: detail.delivery.reason.flatMap { MailboxDelivery.Reason(rawValue: $0.rawValue) }
+                )
             }
         )
     }
@@ -208,7 +226,13 @@ extension CowtailAPI: MailboxAPIClient {
             alertOnce: service.alertOnce,
             alertOnceOffered: service.alertOnceOffered,
             notificationCount: service.notificationCount,
-            resendCount: service.resendCount
+            resendCount: service.resendCount,
+            mutedUntil: service.mutedUntil.map(date),
+            muteOptions: service.muteOptions.compactMap { option in
+                MuteOption.Duration(rawValue: option.duration.rawValue).map {
+                    MuteOption(duration: $0, until: option.until.map(date))
+                }
+            }
         )
     }
 }

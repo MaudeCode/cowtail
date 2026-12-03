@@ -88,6 +88,7 @@ final class MailboxStore {
     private struct SenderEdit {
         let field: SenderPreference.Field
         let enabled: Bool
+        var end: MuteEnd?
     }
 
     private enum WriteOutcome<Value> {
@@ -565,12 +566,14 @@ final class MailboxStore {
     }
 
     /// Flips one switch of one service: shown at once, then sent after any earlier change to the
-    /// same service. The saved service when the server confirmed this change.
+    /// same service. A mute's `end` sets when it ends. The saved service when the server
+    /// confirmed this change.
     @discardableResult
     func setSender(
         _ field: SenderPreference.Field,
         _ enabled: Bool,
         slug: String,
+        end: MuteEnd? = nil,
         expectedRevision: Int? = nil
     ) async -> SenderPreference? {
         guard let current = sender(slug) else { return nil }
@@ -578,17 +581,17 @@ final class MailboxStore {
         if senderEdits[slug, default: []].isEmpty {
             confirmedSenders[slug] = current
         }
-        senderEdits[slug, default: []].append(SenderEdit(field: field, enabled: enabled))
+        let edit = SenderEdit(field: field, enabled: enabled, end: end)
+        senderEdits[slug, default: []].append(edit)
         showEdits(slug)
         let session = session
         return await inLine("sender:\(slug)") {
-            await self.sendSender(field, enabled, slug: slug, expectedRevision: expectedRevision, session: session)
+            await self.sendSender(edit, slug: slug, expectedRevision: expectedRevision, session: session)
         }
     }
 
     private func sendSender(
-        _ field: SenderPreference.Field,
-        _ enabled: Bool,
+        _ edit: SenderEdit,
         slug: String,
         expectedRevision: Int?,
         session: Int
@@ -606,8 +609,9 @@ final class MailboxStore {
         do {
             let saved = try await api.setSenderPreference(
                 slug: slug,
-                field: field,
-                enabled: enabled,
+                field: edit.field,
+                enabled: edit.enabled,
+                end: edit.end,
                 expectedRevision: expectedRevision,
                 sessionToken: token
             )
@@ -645,7 +649,11 @@ final class MailboxStore {
         case .refused:
             break
         case .unknown:
-            confirmedSenders[slug] = confirmedSenders[slug]?.showing(answered.field, answered.enabled)
+            confirmedSenders[slug] = confirmedSenders[slug]?.showing(
+                answered.field,
+                answered.enabled,
+                end: answered.end
+            )
         }
         senderEdits[slug] = edits
         showEdits(slug)
@@ -658,13 +666,16 @@ final class MailboxStore {
 
     private func showEdits(_ slug: String) {
         guard let confirmed = confirmedSenders[slug] else { return }
-        let shown = senderEdits[slug, default: []].reduce(confirmed) { $0.showing($1.field, $1.enabled) }
+        let shown = senderEdits[slug, default: []].reduce(confirmed) {
+            $0.showing($1.field, $1.enabled, end: $1.end)
+        }
         pendingSenders[slug] = shown
         replace(shown)
     }
 
-    /// Mutes or unmutes a service from one of its messages, and offers to undo it.
-    func toggleMute(slug: String) async {
+    /// Mutes or unmutes a service from one of its messages, and offers to undo it. A mute's
+    /// `duration` sets when it ends.
+    func toggleMute(slug: String, duration: MuteOption.Duration? = nil) async {
         if sender(slug) == nil {
             await loadSenders()
         }
@@ -674,8 +685,19 @@ final class MailboxStore {
         }
         undo = nil
         let wasEnabled = current.notificationsEnabled
-        if let saved = await setSender(.notificationsEnabled, !wasEnabled, slug: slug), let revision = saved.revision {
-            undo = SenderUndo(slug: slug, notificationsEnabled: wasEnabled, revision: revision)
+        let saved = await setSender(
+            .notificationsEnabled,
+            !wasEnabled,
+            slug: slug,
+            end: wasEnabled ? duration.map(MuteEnd.after) : nil
+        )
+        if let saved, let revision = saved.revision {
+            undo = SenderUndo(
+                slug: slug,
+                notificationsEnabled: wasEnabled,
+                mutedUntil: current.mutedUntil,
+                revision: revision
+            )
         }
     }
 
@@ -688,6 +710,7 @@ final class MailboxStore {
             .notificationsEnabled,
             offered.notificationsEnabled,
             slug: offered.slug,
+            end: offered.mutedUntil.map(MuteEnd.at),
             expectedRevision: offered.revision
         )
     }

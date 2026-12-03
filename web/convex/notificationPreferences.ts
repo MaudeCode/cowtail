@@ -1,5 +1,6 @@
 import {
   SERVICE_COUNT_WINDOW_DAYS,
+  type MuteOption,
   type NotificationPreferences,
   type ServiceNotificationPreference,
 } from "@maudecode/cowtail-protocol";
@@ -9,6 +10,8 @@ import type { Doc, Id } from "./_generated/dataModel";
 import { internalMutation, internalQuery } from "./_generated/server";
 import type { QueryCtx } from "./_generated/server";
 import { itemUrgencyValidator, quietHoursValidator } from "./itemValidators";
+import { localTimeOn } from "./itemModel";
+import { resolveRoundupTimeZone } from "./roundup";
 import { sourceBySlug, registeredSourceInfo, sourceInfoValidator } from "./sources";
 import { cowtailOwnerUserId } from "./owner";
 
@@ -22,14 +25,26 @@ export async function effectiveUserUrgency(
 }
 
 const defaults = { notificationsEnabled: true, allowUrgentWhileMuted: true, alertOnce: false };
-type SenderSwitches = typeof defaults;
-type StoredSwitches = Pick<SenderSwitches, "notificationsEnabled" | "allowUrgentWhileMuted"> & {
+type Switches = typeof defaults & { mutedUntil?: number };
+type Stored = Pick<Switches, "notificationsEnabled" | "allowUrgentWhileMuted" | "mutedUntil"> & {
   alertOnce?: boolean;
   revision?: number;
 };
 
+// A mute past its end reads as notifications on, so every device agrees and nothing is
+// replayed. The urgent exception keeps its value for the next mute.
+function effectiveSwitches(stored: Stored | null, now: number): Switches {
+  const notificationsEnabled = stored?.notificationsEnabled ?? defaults.notificationsEnabled;
+  const allowUrgentWhileMuted = stored?.allowUrgentWhileMuted ?? defaults.allowUrgentWhileMuted;
+  const alertOnce = stored?.alertOnce ?? defaults.alertOnce;
+  const mutedUntil = stored?.mutedUntil;
+  return notificationsEnabled || (mutedUntil !== undefined && mutedUntil <= now)
+    ? { notificationsEnabled: true, allowUrgentWhileMuted, alertOnce }
+    : { notificationsEnabled, allowUrgentWhileMuted, alertOnce, mutedUntil };
+}
+
 function senderMode(
-  prefs: Pick<SenderSwitches, "notificationsEnabled" | "allowUrgentWhileMuted">,
+  prefs: Pick<Switches, "notificationsEnabled" | "allowUrgentWhileMuted">,
 ): ServiceNotificationPreference["mode"] {
   if (prefs.notificationsEnabled) return "all";
   return prefs.allowUrgentWhileMuted ? "urgent_only" : "muted";
@@ -40,6 +55,25 @@ function senderPreferences(ctx: QueryCtx, userId: string, source: string) {
     .query("serviceNotificationPreferences")
     .withIndex("by_user_source", (q) => q.eq("userId", userId).eq("source", source))
     .unique();
+}
+
+const HOUR_MS = 60 * 60 * 1000;
+
+// The mute menu's choices with when each would end: an hour from now, the next morning (the
+// end of quiet hours when they are set, else 08:00, in the account's time zone), or never.
+async function muteOptions(ctx: QueryCtx, userId: string, now: number): Promise<MuteOption[]> {
+  const { quietHours } = effectivePreferences(await preferencesRow(ctx, userId));
+  const timeZone = quietHours?.timeZone ?? resolveRoundupTimeZone();
+  const [hour, minute] = (quietHours?.end ?? "08:00").split(":").map(Number);
+  const today = localTimeOn(now, timeZone, 0, hour, minute);
+  return [
+    { duration: "hour", until: now + HOUR_MS },
+    {
+      duration: "morning",
+      until: today > now ? today : localTimeOn(now, timeZone, 1, hour, minute),
+    },
+    { duration: "indefinite" },
+  ];
 }
 
 type ServiceCounts = { notifications: number; resends: number };
@@ -103,23 +137,22 @@ const countWindowStart = () => Date.now() - SERVICE_COUNT_WINDOW_DAYS * 24 * 60 
 
 function senderRow(
   source: Doc<"sources">,
-  stored: StoredSwitches | null,
+  stored: Stored | null,
+  now: number,
+  options: MuteOption[],
   counts: ServiceCounts | undefined,
 ) {
-  const notificationsEnabled = stored?.notificationsEnabled ?? defaults.notificationsEnabled;
-  const allowUrgentWhileMuted = stored?.allowUrgentWhileMuted ?? defaults.allowUrgentWhileMuted;
-  const alertOnce = stored?.alertOnce ?? defaults.alertOnce;
+  const switches = effectiveSwitches(stored, now);
   const resendCount = counts?.resends ?? 0;
   return {
     ...registeredSourceInfo(source),
     revision: stored?.revision ?? 0,
-    notificationsEnabled,
-    allowUrgentWhileMuted,
-    alertOnce,
-    alertOnceOffered: alertOnce || resendCount > 0,
-    mode: senderMode({ notificationsEnabled, allowUrgentWhileMuted }),
+    ...switches,
+    alertOnceOffered: switches.alertOnce || resendCount > 0,
+    mode: senderMode(switches),
     notificationCount: counts?.notifications ?? 0,
     resendCount,
+    muteOptions: options,
   };
 }
 
@@ -129,10 +162,16 @@ export async function senderMutes(
   source: string,
   urgency: Doc<"items">["urgency"],
 ) {
-  const mode = senderMode((await senderPreferences(ctx, userId, source)) ?? defaults);
+  const stored = await senderPreferences(ctx, userId, source);
+  const mode = senderMode(effectiveSwitches(stored, Date.now()));
   return mode === "muted" || (mode === "urgent_only" && urgency !== "now");
 }
 
+const muteDurationValidator = v.union(
+  v.literal("hour"),
+  v.literal("morning"),
+  v.literal("indefinite"),
+);
 /** Whether the owner limited this service to one alert, with no re-sends. */
 export async function senderAlertsOnce(ctx: QueryCtx, userId: string, source: string) {
   return (await senderPreferences(ctx, userId, source))?.alertOnce ?? defaults.alertOnce;
@@ -145,9 +184,13 @@ const senderRowValidator = v.object({
   allowUrgentWhileMuted: v.boolean(),
   alertOnce: v.boolean(),
   alertOnceOffered: v.boolean(),
+  mutedUntil: v.optional(v.number()),
   mode: v.union(v.literal("all"), v.literal("urgent_only"), v.literal("muted")),
   notificationCount: v.number(),
   resendCount: v.number(),
+  muteOptions: v.array(
+    v.object({ duration: muteDurationValidator, until: v.optional(v.number()) }),
+  ),
 });
 const senderFieldValidator = v.union(
   v.literal("notificationsEnabled"),
@@ -165,6 +208,8 @@ export const listServices = internalQuery({
   },
   returns: v.object({ services: v.array(senderRowValidator), nextCursor: v.optional(v.string()) }),
   handler: async (ctx, { userId, cursor, q, mode, sort }) => {
+    const now = Date.now();
+    const options = await muteOptions(ctx, userId, now);
     const counts = await serviceCounts(ctx, userId, countWindowStart());
     const sources = ctx.db.query("sources").withIndex("by_slug");
     // ponytail: the notifications order reads every source into one page; fine for a
@@ -175,7 +220,13 @@ export const listServices = internalQuery({
         : await sources.paginate({ numItems: 100, cursor: cursor ?? null });
     const services = await Promise.all(
       page.page.map(async (s) =>
-        senderRow(s, await senderPreferences(ctx, userId, s.slug), counts.get(s.slug)),
+        senderRow(
+          s,
+          await senderPreferences(ctx, userId, s.slug),
+          now,
+          options,
+          counts.get(s.slug),
+        ),
       ),
     );
     // A stable sort, so services that sent as many stay in name order.
@@ -200,26 +251,44 @@ export const updateService = internalMutation({
     field: senderFieldValidator,
     enabled: v.boolean(),
     expectedRevision: v.optional(v.number()),
+    duration: v.optional(muteDurationValidator),
+    // The end an Undo puts back, in place of a duration.
+    mutedUntil: v.optional(v.number()),
   },
   returns: v.union(v.null(), v.literal("conflict"), senderRowValidator),
-  handler: async (ctx, { userId, source, field, enabled, expectedRevision }) => {
+  handler: async (
+    ctx,
+    { userId, source, field, enabled, expectedRevision, duration, mutedUntil: restored },
+  ) => {
     const registered = await sourceBySlug(ctx, source);
     if (!registered) return null;
     const row = await senderPreferences(ctx, userId, source);
     const revision = row?.revision ?? 0;
     if (expectedRevision !== undefined && expectedRevision !== revision) return "conflict" as const;
     const counts = (await serviceCounts(ctx, userId, countWindowStart())).get(source);
-    if ((row?.[field] ?? defaults[field]) === enabled) return senderRow(registered, row, counts);
-    const next = {
-      notificationsEnabled: row?.notificationsEnabled ?? defaults.notificationsEnabled,
-      allowUrgentWhileMuted: row?.allowUrgentWhileMuted ?? defaults.allowUrgentWhileMuted,
-      alertOnce: row?.alertOnce ?? defaults.alertOnce,
-      [field]: enabled,
-      revision: revision + 1,
-    };
-    if (row) await ctx.db.patch(row._id, { [field]: enabled, revision: next.revision });
-    else await ctx.db.insert("serviceNotificationPreferences", { userId, source, ...next });
-    return senderRow(registered, next, counts);
+    const now = Date.now();
+    const options = await muteOptions(ctx, userId, now);
+    const current = effectiveSwitches(row, now);
+    // A write of the main switch replaces any earlier end.
+    const mutedUntil =
+      field !== "notificationsEnabled"
+        ? current.mutedUntil
+        : enabled
+          ? undefined
+          : (restored ??
+            options.find((option) => option.duration === (duration ?? "indefinite"))?.until);
+    const next = { ...current, [field]: enabled, mutedUntil };
+    if (
+      next.notificationsEnabled === current.notificationsEnabled &&
+      next.allowUrgentWhileMuted === current.allowUrgentWhileMuted &&
+      next.alertOnce === current.alertOnce &&
+      next.mutedUntil === current.mutedUntil
+    )
+      return senderRow(registered, row, now, options, counts);
+    const stored = { ...next, revision: revision + 1 };
+    if (row) await ctx.db.patch(row._id, stored);
+    else await ctx.db.insert("serviceNotificationPreferences", { userId, source, ...stored });
+    return senderRow(registered, stored, now, options, counts);
   },
 });
 

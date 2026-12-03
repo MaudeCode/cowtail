@@ -25,6 +25,40 @@ struct MailboxMessageDetail: Hashable, Sendable {
     var message: MailboxMessage
     let body: String
     var links: [ItemLink] = []
+    var delivery: MailboxDelivery?
+}
+
+/// What became of a message's notification, as the server recorded it.
+struct MailboxDelivery: Hashable, Sendable {
+    enum Outcome: String, Sendable {
+        case sent, suppressed, failed, pending
+    }
+
+    /// Why a suppressed notification was held back.
+    enum Reason: String, Sendable {
+        case sourceMuted = "source_muted"
+        case whenever, maintenance, handled
+    }
+
+    let outcome: Outcome
+    var reason: Reason?
+}
+
+/// One choice of a service's mute menu, with when the server would end it.
+struct MuteOption: Hashable, Sendable {
+    enum Duration: String, Sendable {
+        case hour, morning, indefinite
+    }
+
+    let duration: Duration
+    /// Nil for a mute with no end.
+    var until: Date?
+}
+
+/// How a mute ends: after one of the menu's durations, or at the end an Undo puts back.
+enum MuteEnd: Hashable, Sendable {
+    case after(MuteOption.Duration)
+    case at(Date)
 }
 
 /// The filter behind the Inbox's filter button. The server applies all of it.
@@ -96,14 +130,25 @@ struct SenderPreference: Identifiable, Hashable, Sendable {
     /// Pushes that reached a device over the server's counting window, and the re-sends among them.
     var notificationCount = 0
     var resendCount = 0
+    /// When the current mute ends. Nil while notifications are on or the mute has no end.
+    var mutedUntil: Date?
+    /// The mute menu's choices, in the server's order.
+    var muteOptions: [MuteOption] = []
 
     var id: String { sender.slug }
 
-    /// The preference as the owner's own write leaves it, until the server answers.
-    func showing(_ field: Field, _ enabled: Bool) -> SenderPreference {
+    /// The preference as the owner's own write leaves it, until the server answers. A write of the
+    /// main switch replaces the end of any mute with the chosen one; without one, the mute has no end.
+    func showing(_ field: Field, _ enabled: Bool, end: MuteEnd? = nil) -> SenderPreference {
         var shown = self
         switch field {
-        case .notificationsEnabled: shown.notificationsEnabled = enabled
+        case .notificationsEnabled:
+            shown.notificationsEnabled = enabled
+            shown.mutedUntil = switch end {
+            case _ where enabled, nil: nil
+            case .at(let date): date
+            case .after(let duration): muteOptions.first { $0.duration == duration }?.until
+            }
         case .allowUrgentWhileMuted: shown.allowUrgentWhileMuted = enabled
         case .alertOnce: shown.alertOnce = enabled
         }
@@ -117,6 +162,8 @@ struct SenderUndo: Equatable, Sendable {
     let slug: String
     /// The setting Undo puts back.
     let notificationsEnabled: Bool
+    /// When the mute Undo puts back was to end.
+    var mutedUntil: Date?
     /// The revision the change produced; Undo is offered while the service still holds it.
     let revision: Int
 }

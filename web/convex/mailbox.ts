@@ -1,3 +1,4 @@
+import type { MailboxDelivery } from "@maudecode/cowtail-protocol";
 import { makeFunctionReference, type WithoutSystemFields } from "convex/server";
 import { v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
@@ -160,6 +161,22 @@ const mailboxDetail = v.object({
   body: v.string(),
   links: v.array(v.object({ label: v.string(), url: v.string() })),
   dataJson: v.optional(v.string()),
+  delivery: v.object({
+    outcome: v.union(
+      v.literal("sent"),
+      v.literal("suppressed"),
+      v.literal("failed"),
+      v.literal("pending"),
+    ),
+    reason: v.optional(
+      v.union(
+        v.literal("source_muted"),
+        v.literal("whenever"),
+        v.literal("maintenance"),
+        v.literal("handled"),
+      ),
+    ),
+  }),
 });
 
 const mailboxPageArgs = {
@@ -235,12 +252,49 @@ async function findMessage(ctx: MutationCtx, userId: string, id: string) {
   return message?.userId === userId ? message : null;
 }
 
+// Why a skipped item push was left out, as the message page names it.
+const skipReasons: Record<string, MailboxDelivery["reason"]> = {
+  source_muted: "source_muted",
+  whenever: "whenever",
+  // Only an item lowered to `whenever` leaves a batch unpushed while open.
+  not_today: "whenever",
+  maintenance: "maintenance",
+  not_open: "handled",
+};
+
+// What became of the message's notification. A direct send records its own outcome; an item
+// message reads its item's delivery decisions, where any push a device took counts as sent.
+async function delivery(ctx: QueryCtx, message: Doc<"mailboxMessages">): Promise<MailboxDelivery> {
+  if (!message.itemId) {
+    if (message.suppressedReason)
+      return { outcome: "suppressed", reason: message.suppressedReason };
+    if (!message.deliveryResultJson) return { outcome: "pending" };
+    const receipt = JSON.parse(message.deliveryResultJson) as { sent?: number };
+    return { outcome: (receipt.sent ?? 0) > 0 ? "sent" : "failed" };
+  }
+  const itemId = message.itemId;
+  const decisions = (
+    await ctx.db
+      .query("itemEvents")
+      .withIndex("by_item_type_at", (q) => q.eq("itemId", itemId).eq("type", "notified"))
+      .collect()
+  ).map((event) => event.payload as { decision?: string; why?: string; sent?: number });
+  const pushes = decisions.filter((decision) => decision.decision === "pushed");
+  if (pushes.some((push) => (push.sent ?? 0) > 0)) return { outcome: "sent" };
+  if (pushes.length > 0) return { outcome: "failed" };
+  const last = decisions.at(-1);
+  if (last?.decision !== "skipped") return { outcome: "pending" };
+  const reason = skipReasons[last.why ?? ""];
+  return reason ? { outcome: "suppressed", reason } : { outcome: "suppressed" };
+}
+
 async function detail(ctx: QueryCtx, message: Doc<"mailboxMessages">) {
   return {
     ...(await row(ctx, message)),
     body: message.body,
     links: message.links ?? [],
     dataJson: message.dataJson,
+    delivery: await delivery(ctx, message),
   };
 }
 

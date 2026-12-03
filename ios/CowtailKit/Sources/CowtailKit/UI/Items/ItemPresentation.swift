@@ -112,6 +112,43 @@ extension SenderPreference.Mode {
     }
 }
 
+extension SenderPreference {
+    /// The service's short status: a temporary mute's end, else its mode.
+    func status(now: Date = .now) -> String {
+        mutedUntil.map { "Until \(ItemFormat.returnTime($0, now: now))" } ?? mode.label
+    }
+}
+
+extension MuteOption.Duration {
+    var label: String {
+        switch self {
+        case .hour: "For 1 hour"
+        case .morning: "Until tomorrow morning"
+        case .indefinite: "Until I turn it back on"
+        }
+    }
+}
+
+extension MailboxDelivery {
+    /// The message page's line on what became of its notification.
+    func line(sender: String) -> String {
+        switch outcome {
+        case .sent: return "Notified"
+        case .failed: return "Notification failed"
+        case .pending: return "Notification pending"
+        case .suppressed:
+            let why: String? = switch reason {
+            case .sourceMuted: "\(sender) is muted"
+            case .whenever: "low urgency"
+            case .maintenance: "maintenance window"
+            case .handled: "handled before it was sent"
+            case nil: nil
+            }
+            return why.map { "Saved quietly · \($0)" } ?? "Saved quietly"
+        }
+    }
+}
+
 extension ItemOutcome {
     var label: String { rawValue }
 

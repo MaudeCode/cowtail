@@ -449,6 +449,7 @@ extension SeededCowtailAPI: MailboxAPIClient {
         slug: String,
         field: SenderPreference.Field,
         enabled: Bool,
+        end: MuteEnd?,
         expectedRevision: Int?,
         sessionToken _: String
     ) async throws -> SenderPreference {
@@ -458,7 +459,7 @@ extension SeededCowtailAPI: MailboxAPIClient {
         if let expectedRevision, seed.senders[index].revision != expectedRevision {
             throw CowtailAPIError.refused("This service changed since then.")
         }
-        var saved = seed.senders[index].showing(field, enabled)
+        var saved = seed.senders[index].showing(field, enabled, end: end)
         saved.revision = (saved.revision ?? 0) + 1
         seed.senders[index] = saved
         return saved

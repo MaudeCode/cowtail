@@ -57,11 +57,28 @@ export const mailboxRowSchema = z
     itemId: nonEmptyStringSchema.optional(),
   })
   .meta({ id: "MailboxRow" });
+// What became of a message's notification, as the server recorded it. A suppressed one says
+// why when the server knows: its sender was muted, it was low urgency (`whenever`), a
+// maintenance window held it, or it was handled before it went out.
+export const mailboxDeliveryOutcomes = ["sent", "suppressed", "failed", "pending"] as const;
+export const mailboxSuppressedReasons = [
+  "source_muted",
+  "whenever",
+  "maintenance",
+  "handled",
+] as const;
+export const mailboxDeliverySchema = z
+  .object({
+    outcome: z.enum(mailboxDeliveryOutcomes),
+    reason: z.enum(mailboxSuppressedReasons).optional(),
+  })
+  .meta({ id: "MailboxDelivery" });
 const mailboxDetailSchema = mailboxRowSchema
   .extend({
     body: z.string(),
     links: z.array(itemLinkSchema),
     data: jsonObjectSchema.optional(),
+    delivery: mailboxDeliverySchema,
   })
   .meta({ id: "MailboxDetail" });
 export const mailboxMessageResponseSchema = z.object({
@@ -99,6 +116,7 @@ export const mailboxBatchResponseSchema = z.object({
 });
 export type MailboxRow = z.infer<typeof mailboxRowSchema>;
 export type MailboxDetail = z.infer<typeof mailboxDetailSchema>;
+export type MailboxDelivery = z.infer<typeof mailboxDeliverySchema>;
 
 export const pushTestRequestSchema = z.object({
   userId: nonEmptyStringSchema,

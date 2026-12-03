@@ -407,6 +407,8 @@ export default defineSchema({
     source: v.string(),
     notificationsEnabled: v.boolean(),
     allowUrgentWhileMuted: v.boolean(),
+    // When a temporary mute ends; past it the service reads as notifications on.
+    mutedUntil: v.optional(v.number()),
     // Absent until the owner first sets it: the service keeps re-sending urgent items.
     alertOnce: v.optional(v.boolean()),
   }).index("by_user_source", ["userId", "source"]),
