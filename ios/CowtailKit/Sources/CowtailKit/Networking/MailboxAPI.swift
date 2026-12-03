@@ -19,12 +19,12 @@ protocol MailboxAPIClient: Sendable {
     func fetchSenderPreferences(sessionToken: String) async throws -> [SenderPreference]
     /// Changes one switch of one service. With `expectedRevision`, the server refuses the change
     /// unless the service still holds that revision.
-    /// A mute's `duration` sets when it ends; a write of the main switch without one has no end.
+    /// A mute's `end` sets when it ends; a write of the main switch without one has no end.
     func setSenderPreference(
         slug: String,
         field: SenderPreference.Field,
         enabled: Bool,
-        duration: MuteOption.Duration?,
+        end: MuteEnd?,
         expectedRevision: Int?,
         sessionToken: String
     ) async throws -> SenderPreference
@@ -124,15 +124,23 @@ extension CowtailAPI: MailboxAPIClient {
         slug: String,
         field: SenderPreference.Field,
         enabled: Bool,
-        duration: MuteOption.Duration?,
+        end: MuteEnd?,
         expectedRevision: Int?,
         sessionToken: String
     ) async throws -> SenderPreference {
+        var duration: Components.Schemas.MuteDuration?
+        var mutedUntil: Int?
+        switch end {
+        case .after(let chosen): duration = Components.Schemas.MuteDuration(rawValue: chosen.rawValue)
+        case .at(let date): mutedUntil = Int((date.timeIntervalSince1970 * 1000).rounded())
+        case nil: break
+        }
         let update = Components.Schemas.ServicePreferenceUpdate(
             field: field == .notificationsEnabled ? .notificationsEnabled : .allowUrgentWhileMuted,
             enabled: enabled,
             expectedRevision: expectedRevision,
-            duration: duration.flatMap { Components.Schemas.MuteDuration(rawValue: $0.rawValue) }
+            duration: duration,
+            mutedUntil: mutedUntil
         )
         let output = try await sessionClient(sessionToken: sessionToken).setServiceNotificationPreference(
             path: .init(source: slug),

@@ -170,7 +170,7 @@ struct ServicePreferenceRows: View {
         if service.notificationsEnabled, !service.muteOptions.isEmpty {
             Menu {
                 MuteDurationItems(slug: service.id, options: service.muteOptions) { duration in
-                    Task { await mailbox.setSender(.notificationsEnabled, false, slug: service.id, duration: duration) }
+                    Task { await mailbox.setSender(.notificationsEnabled, false, slug: service.id, end: .after(duration)) }
                 }
             } label: {
                 Toggle(service.sender.name, isOn: .constant(true))

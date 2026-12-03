@@ -151,9 +151,14 @@ export const updateService = internalMutation({
     enabled: v.boolean(),
     expectedRevision: v.optional(v.number()),
     duration: v.optional(muteDurationValidator),
+    // The end an Undo puts back, in place of a duration.
+    mutedUntil: v.optional(v.number()),
   },
   returns: v.union(v.null(), v.literal("conflict"), senderRowValidator),
-  handler: async (ctx, { userId, source, field, enabled, expectedRevision, duration }) => {
+  handler: async (
+    ctx,
+    { userId, source, field, enabled, expectedRevision, duration, mutedUntil: restored },
+  ) => {
     const registered = await sourceBySlug(ctx, source);
     if (!registered) return null;
     const row = await senderPreferences(ctx, userId, source);
@@ -168,7 +173,8 @@ export const updateService = internalMutation({
         ? current.mutedUntil
         : enabled
           ? undefined
-          : options.find((option) => option.duration === (duration ?? "indefinite"))?.until;
+          : (restored ??
+            options.find((option) => option.duration === (duration ?? "indefinite"))?.until);
     const next = { ...current, [field]: enabled, mutedUntil };
     if (
       next.notificationsEnabled === current.notificationsEnabled &&

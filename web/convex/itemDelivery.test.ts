@@ -1004,6 +1004,20 @@ describe("temporary sender mutes", () => {
     expect((await send(t, "Still quiet")).sent).toBe(0);
   });
 
+  test("an undone unmute puts back the earlier end", async () => {
+    const t = await newBackendWithSources();
+    const { mutedUntil } = await muteFor(t, "hour");
+    await setSenderSwitch(t, "notificationsEnabled", true);
+    const restored = await request(t, "/api/me/notification-preferences/services/hermes", {
+      method: "PUT",
+      bearer: await ownerSession(t),
+      body: { field: "notificationsEnabled", enabled: false, mutedUntil },
+    });
+    expect(restored.json).toMatchObject({ service: { notificationsEnabled: false, mutedUntil } });
+    await advance(t, 2 * HOUR, { only: [] });
+    expect(await hermes(t)).toMatchObject({ notificationsEnabled: true, mode: "all" });
+  });
+
   test("muting an expired mute again starts a new one", async () => {
     const t = await newBackendWithSources();
     await muteFor(t, "hour");

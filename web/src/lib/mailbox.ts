@@ -156,7 +156,8 @@ function applySenderUpdate(source: ShownSender, update: SenderUpdate): ShownSend
   if (update.field === "notificationsEnabled")
     shown.mutedUntil = update.enabled
       ? undefined
-      : source.muteOptions.find((o) => o.duration === (update.duration ?? "indefinite"))?.until;
+      : (update.mutedUntil ??
+        source.muteOptions.find((o) => o.duration === (update.duration ?? "indefinite"))?.until);
   shown.mode = shown.notificationsEnabled
     ? "all"
     : shown.allowUrgentWhileMuted

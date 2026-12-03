@@ -42,19 +42,25 @@ export const servicePreferenceResponseSchema = z.object({
   service: serviceNotificationPreferenceSchema,
 });
 // A write of `notificationsEnabled` replaces any earlier end: a mute without a `duration`
-// lasts until it is turned off.
+// lasts until it is turned off. An Undo sends back the end it replaced as `mutedUntil`.
 export const servicePreferenceUpdateSchema = z
   .strictObject({
     field: z.enum(["notificationsEnabled", "allowUrgentWhileMuted"]),
     enabled: z.boolean(),
     expectedRevision: z.number().int().nonnegative().optional(),
     duration: muteDurationSchema.optional(),
+    mutedUntil: timestampSchema.optional(),
   })
   .refine(
     (update) =>
-      update.duration === undefined || (update.field === "notificationsEnabled" && !update.enabled),
-    { message: "A duration applies only to a mute", path: ["duration"] },
-  );
+      (update.duration === undefined && update.mutedUntil === undefined) ||
+      (update.field === "notificationsEnabled" && !update.enabled),
+    { message: "An end applies only to a mute", path: ["duration"] },
+  )
+  .refine((update) => update.duration === undefined || update.mutedUntil === undefined, {
+    message: "Send a duration or an end, not both",
+    path: ["mutedUntil"],
+  });
 
 const clockTimeSchema = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Expected HH:MM");
 

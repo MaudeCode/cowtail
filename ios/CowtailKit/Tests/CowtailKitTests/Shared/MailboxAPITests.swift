@@ -53,7 +53,7 @@ final class MailboxAPITests: XCTestCase {
             slug: "backups",
             field: .notificationsEnabled,
             enabled: true,
-            duration: nil,
+            end: nil,
             expectedRevision: 4,
             sessionToken: "session"
         )
@@ -86,7 +86,7 @@ final class MailboxAPITests: XCTestCase {
             slug: "backups",
             field: .notificationsEnabled,
             enabled: false,
-            duration: .morning,
+            end: .after(.morning),
             expectedRevision: nil,
             sessionToken: "session"
         )
@@ -99,6 +99,31 @@ final class MailboxAPITests: XCTestCase {
         let morning = Date(timeIntervalSince1970: 1_795_561_200)
         XCTAssertEqual(saved.mutedUntil, morning)
         XCTAssertEqual(saved.muteOptions, [MuteOption(duration: .morning, until: morning), MuteOption(duration: .indefinite)])
+    }
+
+    func testAnUndoneUnmuteSendsTheEndItPutsBack() async throws {
+        let transport = RecordingTransport(routes: ["PUT /api/me/notification-preferences/services/backups": .init(json: """
+        {"ok": true, "service": {
+          "slug": "backups", "displayName": "Backups", "revision": 7,
+          "notificationsEnabled": false, "allowUrgentWhileMuted": true, "mode": "urgent_only",
+          "mutedUntil": 1795561200000, "muteOptions": []
+        }}
+        """)])
+
+        _ = try await CowtailAPI(transport: transport).setSenderPreference(
+            slug: "backups",
+            field: .notificationsEnabled,
+            enabled: false,
+            end: .at(Date(timeIntervalSince1970: 1_795_561_200)),
+            expectedRevision: 6,
+            sessionToken: "session"
+        )
+
+        let sent = try XCTUnwrap(transport.requests("PUT /api/me/notification-preferences/services/backups").first)
+        XCTAssertEqual(
+            try JSONSerialization.jsonObject(with: sent.body) as? [String: AnyHashable],
+            ["field": "notificationsEnabled", "enabled": false, "mutedUntil": 1_795_561_200_000, "expectedRevision": 6]
+        )
     }
 
     func testAMessagePageKeepsHowTheServerSaysItWasDelivered() async throws {
@@ -128,7 +153,7 @@ final class MailboxAPITests: XCTestCase {
                 slug: "backups",
                 field: .notificationsEnabled,
                 enabled: true,
-                duration: nil,
+                end: nil,
                 expectedRevision: 4,
                 sessionToken: "session"
             )

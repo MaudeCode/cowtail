@@ -58,7 +58,7 @@ describe("notification preferences", () => {
 });
 
 describe("sender mutes", () => {
-  test("a duration names only a mute", () => {
+  test("a duration or an end names only a mute, and not both", () => {
     const update = (body: Record<string, unknown>) =>
       servicePreferenceUpdateSchema.safeParse({ field: "notificationsEnabled", ...body }).success;
     expect(update({ enabled: false, duration: "morning" })).toBe(true);
@@ -66,5 +66,8 @@ describe("sender mutes", () => {
     expect(update({ field: "allowUrgentWhileMuted", enabled: false, duration: "hour" })).toBe(
       false,
     );
+    expect(update({ enabled: false, mutedUntil: 1_800_000_000_000 })).toBe(true);
+    expect(update({ enabled: true, mutedUntil: 1_800_000_000_000 })).toBe(false);
+    expect(update({ enabled: false, duration: "hour", mutedUntil: 1_800_000_000_000 })).toBe(false);
   });
 });

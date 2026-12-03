@@ -1266,6 +1266,8 @@ extension Components {
             internal var expectedRevision: Swift.Int?
             /// - Remark: Generated from `#/components/schemas/ServicePreferenceUpdate/duration`.
             internal var duration: Components.Schemas.MuteDuration?
+            /// - Remark: Generated from `#/components/schemas/ServicePreferenceUpdate/mutedUntil`.
+            internal var mutedUntil: Swift.Int?
             /// Creates a new `ServicePreferenceUpdate`.
             ///
             /// - Parameters:
@@ -1273,22 +1275,26 @@ extension Components {
             ///   - enabled:
             ///   - expectedRevision:
             ///   - duration:
+            ///   - mutedUntil:
             internal init(
                 field: Components.Schemas.ServicePreferenceUpdate.FieldPayload,
                 enabled: Swift.Bool,
                 expectedRevision: Swift.Int? = nil,
-                duration: Components.Schemas.MuteDuration? = nil
+                duration: Components.Schemas.MuteDuration? = nil,
+                mutedUntil: Swift.Int? = nil
             ) {
                 self.field = field
                 self.enabled = enabled
                 self.expectedRevision = expectedRevision
                 self.duration = duration
+                self.mutedUntil = mutedUntil
             }
             internal enum CodingKeys: String, CodingKey {
                 case field
                 case enabled
                 case expectedRevision
                 case duration
+                case mutedUntil
             }
             internal init(from decoder: any Swift.Decoder) throws {
                 let container = try decoder.container(keyedBy: CodingKeys.self)
@@ -1308,11 +1314,16 @@ extension Components {
                     Components.Schemas.MuteDuration.self,
                     forKey: .duration
                 )
+                self.mutedUntil = try container.decodeIfPresent(
+                    Swift.Int.self,
+                    forKey: .mutedUntil
+                )
                 try decoder.ensureNoAdditionalProperties(knownKeys: [
                     "field",
                     "enabled",
                     "expectedRevision",
-                    "duration"
+                    "duration",
+                    "mutedUntil"
                 ])
             }
         }

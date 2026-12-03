@@ -417,6 +417,40 @@ describe("the message page", () => {
       duration: "morning",
     });
   });
+  test("puts back a timed mute's end when an unmute is undone", async () => {
+    const morning = new Date(2026, 10, 26, 8).getTime();
+    let service: object = {
+      ...libraryService(),
+      notificationsEnabled: false,
+      mode: "urgent_only",
+      mutedUntil: morning,
+    };
+    let saves = 0;
+    const { calls } = stubApi({
+      ...signedIn({
+        "GET /actions/api/me/messages/hold": { ok: true, message },
+        "PUT /actions/api/me/messages/hold/read": { ok: true, message, badge: 0 },
+      }),
+      get [SERVICES_ROUTE]() {
+        return { ok: true, services: [service] };
+      },
+      get [LIBRARY_ROUTE]() {
+        if (saves++) return new Promise(() => {});
+        service = { ...libraryService(), revision: 1 };
+        return { ok: true, service };
+      },
+    });
+    renderApp("/messages/hold");
+    await userEvent.click(await screen.findByRole("button", { name: "Unmute Library" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Undo change to Library" }));
+    expect(screen.getByText("Until Thu 08:00")).toBeInTheDocument();
+    expect(calls.filter((c) => c.path.endsWith("/services/library")).at(-1)?.body).toEqual({
+      field: "notificationsEnabled",
+      enabled: false,
+      mutedUntil: morning,
+      expectedRevision: 1,
+    });
+  });
 });
 
 test("an uncertain read marker survives a failed mailbox refresh", async () => {

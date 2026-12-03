@@ -55,6 +55,12 @@ struct MuteOption: Hashable, Sendable {
     var until: Date?
 }
 
+/// How a mute ends: after one of the menu's durations, or at the end an Undo puts back.
+enum MuteEnd: Hashable, Sendable {
+    case after(MuteOption.Duration)
+    case at(Date)
+}
+
 /// The filter behind the Inbox's filter button. The server applies all of it.
 struct MailboxFilter: Hashable, Sendable {
     var senderSlug: String?
@@ -118,13 +124,17 @@ struct SenderPreference: Identifiable, Hashable, Sendable {
     var id: String { sender.slug }
 
     /// The preference as the owner's own write leaves it, until the server answers. A write of the
-    /// main switch replaces the end of any mute with the chosen option's.
-    func showing(_ field: Field, _ enabled: Bool, duration: MuteOption.Duration? = nil) -> SenderPreference {
+    /// main switch replaces the end of any mute with the chosen one; without one, the mute has no end.
+    func showing(_ field: Field, _ enabled: Bool, end: MuteEnd? = nil) -> SenderPreference {
         var shown = self
         switch field {
         case .notificationsEnabled:
             shown.notificationsEnabled = enabled
-            shown.mutedUntil = enabled ? nil : muteOptions.first { $0.duration == duration ?? .indefinite }?.until
+            shown.mutedUntil = switch end {
+            case _ where enabled, nil: nil
+            case .at(let date): date
+            case .after(let duration): muteOptions.first { $0.duration == duration }?.until
+            }
         case .allowUrgentWhileMuted: shown.allowUrgentWhileMuted = enabled
         }
         shown.mode = shown.notificationsEnabled ? .all : shown.allowUrgentWhileMuted ? .urgentOnly : .muted
@@ -137,6 +147,8 @@ struct SenderUndo: Equatable, Sendable {
     let slug: String
     /// The setting Undo puts back.
     let notificationsEnabled: Bool
+    /// When the mute Undo puts back was to end.
+    var mutedUntil: Date?
     /// The revision the change produced; Undo is offered while the service still holds it.
     let revision: Int
 }

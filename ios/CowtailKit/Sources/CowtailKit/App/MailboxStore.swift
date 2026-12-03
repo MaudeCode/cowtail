@@ -86,7 +86,7 @@ final class MailboxStore {
     private struct SenderEdit {
         let field: SenderPreference.Field
         let enabled: Bool
-        var duration: MuteOption.Duration?
+        var end: MuteEnd?
     }
 
     private enum WriteOutcome<Value> {
@@ -556,14 +556,14 @@ final class MailboxStore {
     }
 
     /// Flips one switch of one service: shown at once, then sent after any earlier change to the
-    /// same service. A mute's `duration` sets when it ends. The saved service when the server
+    /// same service. A mute's `end` sets when it ends. The saved service when the server
     /// confirmed this change.
     @discardableResult
     func setSender(
         _ field: SenderPreference.Field,
         _ enabled: Bool,
         slug: String,
-        duration: MuteOption.Duration? = nil,
+        end: MuteEnd? = nil,
         expectedRevision: Int? = nil
     ) async -> SenderPreference? {
         guard let current = sender(slug) else { return nil }
@@ -571,7 +571,7 @@ final class MailboxStore {
         if senderEdits[slug, default: []].isEmpty {
             confirmedSenders[slug] = current
         }
-        let edit = SenderEdit(field: field, enabled: enabled, duration: duration)
+        let edit = SenderEdit(field: field, enabled: enabled, end: end)
         senderEdits[slug, default: []].append(edit)
         showEdits(slug)
         let session = session
@@ -601,7 +601,7 @@ final class MailboxStore {
                 slug: slug,
                 field: edit.field,
                 enabled: edit.enabled,
-                duration: edit.duration,
+                end: edit.end,
                 expectedRevision: expectedRevision,
                 sessionToken: token
             )
@@ -642,7 +642,7 @@ final class MailboxStore {
             confirmedSenders[slug] = confirmedSenders[slug]?.showing(
                 answered.field,
                 answered.enabled,
-                duration: answered.duration
+                end: answered.end
             )
         }
         senderEdits[slug] = edits
@@ -657,7 +657,7 @@ final class MailboxStore {
     private func showEdits(_ slug: String) {
         guard let confirmed = confirmedSenders[slug] else { return }
         let shown = senderEdits[slug, default: []].reduce(confirmed) {
-            $0.showing($1.field, $1.enabled, duration: $1.duration)
+            $0.showing($1.field, $1.enabled, end: $1.end)
         }
         pendingSenders[slug] = shown
         replace(shown)
@@ -679,10 +679,15 @@ final class MailboxStore {
             .notificationsEnabled,
             !wasEnabled,
             slug: slug,
-            duration: wasEnabled ? duration : nil
+            end: wasEnabled ? duration.map(MuteEnd.after) : nil
         )
         if let saved, let revision = saved.revision {
-            undo = SenderUndo(slug: slug, notificationsEnabled: wasEnabled, revision: revision)
+            undo = SenderUndo(
+                slug: slug,
+                notificationsEnabled: wasEnabled,
+                mutedUntil: current.mutedUntil,
+                revision: revision
+            )
         }
     }
 
@@ -695,6 +700,7 @@ final class MailboxStore {
             .notificationsEnabled,
             offered.notificationsEnabled,
             slug: offered.slug,
+            end: offered.mutedUntil.map(MuteEnd.at),
             expectedRevision: offered.revision
         )
     }

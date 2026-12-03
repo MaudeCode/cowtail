@@ -50,20 +50,24 @@ export function SenderControls({
   quick?: boolean;
 }) {
   const { shown, mutation, error } = useSenderSwitch(source);
-  const [undo, setUndo] = useState<{ enabled: boolean; revision: number } | null>(null);
+  const [undo, setUndo] = useState<{
+    enabled: boolean;
+    mutedUntil?: number;
+    revision: number;
+  } | null>(null);
   const [menu, setMenu] = useState(false);
   const name = source.displayName;
   // Muting asks how long first; unmuting saves at once.
   function setEnabled(enabled: boolean, duration?: MuteDuration) {
     setMenu(false);
-    const was = shown.notificationsEnabled;
+    const { notificationsEnabled: was, mutedUntil } = shown;
     setUndo(null);
     mutation.mutate(
       { field: "notificationsEnabled", enabled, duration },
       {
         onSuccess: ({ service }) => {
           if (quick && service.revision !== undefined)
-            setUndo({ enabled: was, revision: service.revision });
+            setUndo({ enabled: was, mutedUntil, revision: service.revision });
         },
       },
     );
@@ -95,6 +99,7 @@ export function SenderControls({
               mutation.mutate({
                 field: "notificationsEnabled",
                 enabled: undo.enabled,
+                mutedUntil: undo.mutedUntil,
                 expectedRevision: undo.revision,
               });
               setUndo(null);

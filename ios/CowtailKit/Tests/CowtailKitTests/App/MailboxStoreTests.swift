@@ -259,7 +259,7 @@ final class MailboxStoreTests: XCTestCase {
         await store.loadSenders()
         await api.holdWrites()
 
-        let write = Task { await store.setSender(.notificationsEnabled, false, slug: "backups", duration: .hour) }
+        let write = Task { await store.setSender(.notificationsEnabled, false, slug: "backups", end: .after(.hour)) }
         await api.waitUntilHeld()
         XCTAssertEqual(store.sender("backups")?.mutedUntil, SenderPreference.inAnHour)
         await api.releaseHeld(with: CowtailAPIError.refused("This service changed since then."))
@@ -283,8 +283,29 @@ final class MailboxStoreTests: XCTestCase {
             field: .notificationsEnabled,
             enabled: false,
             expectedRevision: nil,
-            duration: .hour
+            end: .after(.hour)
         )])
+        XCTAssertEqual(store.sender("backups")?.mutedUntil, SenderPreference.inAnHour)
+    }
+
+    func testUndoingAnUnmutePutsBackWhenTheMuteWasToEnd() async {
+        let muted = SenderPreference.fixture("backups", revision: 3)
+            .showing(.notificationsEnabled, false, end: .after(.hour))
+        let api = FakeMailboxAPI(senders: [muted])
+        let store = store(api: api)
+        await store.loadSenders()
+
+        await store.toggleMute(slug: "backups")
+        await store.undoMute()
+
+        let writes = await api.senderWrites
+        XCTAssertEqual(writes.last, SenderWrite(
+            slug: "backups",
+            field: .notificationsEnabled,
+            enabled: false,
+            expectedRevision: 4,
+            end: .at(SenderPreference.inAnHour)
+        ))
         XCTAssertEqual(store.sender("backups")?.mutedUntil, SenderPreference.inAnHour)
     }
 
@@ -360,7 +381,7 @@ private struct SenderWrite: Equatable {
     let field: SenderPreference.Field
     let enabled: Bool
     let expectedRevision: Int?
-    var duration: MuteOption.Duration?
+    var end: MuteEnd?
 }
 
 /// Answers like the server: the messages and services it holds, with the owner's writes applied.
@@ -492,7 +513,7 @@ private actor FakeMailboxAPI: MailboxAPIClient {
         slug: String,
         field: SenderPreference.Field,
         enabled: Bool,
-        duration: MuteOption.Duration?,
+        end: MuteEnd?,
         expectedRevision: Int?,
         sessionToken _: String
     ) async throws -> SenderPreference {
@@ -505,9 +526,9 @@ private actor FakeMailboxAPI: MailboxAPIClient {
             field: field,
             enabled: enabled,
             expectedRevision: expectedRevision,
-            duration: duration
+            end: end
         ))
-        var saved = senders[index].showing(field, enabled, duration: duration)
+        var saved = senders[index].showing(field, enabled, end: end)
         saved.revision = (saved.revision ?? 0) + 1
         senders[index] = saved
         try reply()
