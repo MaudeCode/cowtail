@@ -41,6 +41,14 @@
       "patterns": ["\\bXCTNSPredicateExpectation\\("],
       "message": "test-audit snapshot: wait for a hosted screen through HostedScreen.waitUntil, which checks between run-loop turns; an NSPredicate expectation can miss a true condition while the main thread is busy (docs/testing.md)"
     },
+    "hosted-read-after-action": {
+      "paths": ["ios/CowtailTests/"],
+      "multiline": true,
+      "patterns": [
+        "^    func test(?:(?!^    \\})[\\s\\S])*?\\b(?:activate|activateButton|confirmAlert)\\((?:(?!^    \\})[\\s\\S])*?^ +(?:XCTAssert\\w*\\(|let \\w+ = (?:try XCTUnwrap\\()?)screen\\.element\\([^\\n]*\\)\\?\\.accessibility(?:Label|Value)"
+      ],
+      "message": "test-audit snapshot: after an action, wait for an element's label or value with assertLabel or assertValue; an element can show before the content the action loads, so one read races it (docs/testing.md)"
+    },
     "clock-unscoped-crons": {
       "paths": ["web/"],
       "patterns": [

@@ -114,7 +114,7 @@ final class HostedActivityTests: XCTestCase {
         try screen.activate("button.maintenance.start")
         let banner = "text.maintenance.seeded-window-1"
         screen.assertVisible([banner])
-        XCTAssertTrue(screen.element(banner)?.accessibilityLabel?.contains("Disk swap") == true)
+        screen.assertLabel(containing: "Disk swap", for: banner)
     }
 
     private func hostActivity(_ scenario: UITestScenario.Name) throws -> HostedScreen {

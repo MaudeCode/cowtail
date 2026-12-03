@@ -49,7 +49,7 @@ final class HostedIncidentTests: XCTestCase {
         defer { screen.close() }
         try screen.activate("row.item.alert-osddown")
         screen.assertVisible(["chip.item.incident"])
-        XCTAssertEqual(screen.element("chip.item.incident")?.accessibilityLabel, "Open incident Storage outage")
+        screen.assertLabel("Open incident Storage outage", for: "chip.item.incident")
     }
 
     private func host(route: AppRoute? = nil) throws -> HostedScreen {

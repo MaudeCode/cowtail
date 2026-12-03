@@ -28,7 +28,8 @@ final class HostedHermesTests: XCTestCase {
         try screen.activate("button.runbook.gateway-restart")
         try screen.confirmAlert(title: "Restart Hermes gateway", message: "Restart the Hermes gateway?", action: "Run")
         screen.assertVisible(["section.Run · Restart Hermes gateway", "text.run.output", "row.hermes.run.run-3"])
-        XCTAssertTrue(screen.element("text.run.output")?.accessibilityLabel?.contains("/dev/nvme0n1p2  916G") == true)
+        // The box shows from the run list, and its output only once the run's detail has loaded.
+        screen.assertLabel(containing: "/dev/nvme0n1p2  916G", for: "text.run.output")
     }
 
     func testCronIncidentOpensItsItem() throws {
@@ -41,6 +42,6 @@ final class HostedHermesTests: XCTestCase {
         defer { screen.close() }
         try screen.activate("row.hermes.incident.backup-verify-sig")
         screen.assertVisible(["screen.item-detail", "text.item.title"])
-        XCTAssertEqual(screen.element("text.item.title")?.accessibilityLabel, "Nightly backup verify failed")
+        screen.assertLabel("Nightly backup verify failed", for: "text.item.title")
     }
 }
