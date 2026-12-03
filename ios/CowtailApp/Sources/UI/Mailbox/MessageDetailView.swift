@@ -84,6 +84,9 @@ struct MessageDetailView: View {
                 title: message.hasTitle ? message.title : nil,
                 titleIdentifier: "text.message.title"
             ) {
+                if let status = message.itemStatus {
+                    ItemStatusMark(status: status)
+                }
                 if let sender = mailbox.sender(message.sender.slug), sender.mode != .all {
                     CowtailStatusBadge(title: sender.status(), systemImage: "bell.slash")
                         .accessibilityIdentifier("chip.message.sender-mode")

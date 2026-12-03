@@ -10,7 +10,7 @@ final class MailboxAPITests: XCTestCase {
             "id": "m1", "source": {"slug": "doorbell", "displayName": "Doorbell"},
             "title": "Someone is at the front door.", "hasTitle": false,
             "bodyPreview": "Someone is at the front door.", "receivedAt": 1795521600000,
-            "unread": true, "itemId": "item-1"
+            "unread": true, "itemId": "item-1", "itemStatus": "needs_you"
           }]
         }
         """)])
@@ -33,7 +33,8 @@ final class MailboxAPITests: XCTestCase {
             bodyPreview: "Someone is at the front door.",
             receivedAt: Date(timeIntervalSince1970: 1_795_521_600),
             unread: true,
-            itemID: "item-1"
+            itemID: "item-1",
+            itemStatus: .needsYou
         )])
         XCTAssertEqual(page.unreadCount, 4)
         XCTAssertTrue(page.historyPending)
@@ -260,5 +261,28 @@ final class MailboxAPITests: XCTestCase {
         } catch {
             XCTFail("The stale undo was not a refusal: \(error)")
         }
+    }
+}
+
+extension MailboxAPITests {
+    func testAMessagePageKeepsItsItemsStatusAndAMessageWithoutAnItemHasNone() async throws {
+        let message = { (id: String, item: String) in """
+        {"ok": true, "message": {
+          "id": "\(id)", "source": {"slug": "hermes", "displayName": "Hermes"},
+          "title": "Done", "hasTitle": true, "bodyPreview": "Done", "receivedAt": 1795521600000,
+          "unread": false, "body": "Done", "links": [], "delivery": {"outcome": "sent"}\(item)
+        }}
+        """ }
+        let transport = RecordingTransport(routes: [
+            "GET /api/me/messages/m1": .init(json: message("m1", #", "itemId": "i1", "itemStatus": "handled""#)),
+            "GET /api/me/messages/m2": .init(json: message("m2", "")),
+        ])
+        let api = CowtailAPI(transport: transport)
+
+        let handled = try await api.fetchMessage(id: "m1", sessionToken: "session")
+        let direct = try await api.fetchMessage(id: "m2", sessionToken: "session")
+
+        XCTAssertEqual(handled?.message.itemStatus, .handled)
+        XCTAssertNil(direct?.message.itemStatus)
     }
 }

@@ -1,7 +1,7 @@
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
-import type { MailboxRow } from "@maudecode/cowtail-protocol";
+import type { ItemStatus, MailboxRow } from "@maudecode/cowtail-protocol";
 import {
   mailDetail,
   mailPages,
@@ -17,7 +17,7 @@ import SourceIcon from "../components/items/SourceIcon";
 import { QuickMute } from "../components/items/SenderControls";
 import ItemDetailContent, { LinkButtons } from "../components/items/ItemDetailContent";
 import SenderTitle, { MessageTime, senderURL } from "../components/items/SenderTitle";
-import { deliveryLine } from "../lib/itemPresentation";
+import { deliveryLine, itemStatusMark, toneText } from "../lib/itemPresentation";
 import { itemQuery } from "../lib/queries";
 
 const listScrollPositions = new Map<string, number>();
@@ -25,6 +25,11 @@ const listScrollPositions = new Map<string, number>();
 function messageURL(id: string) {
   return "/messages/" + encodeURIComponent(id);
 }
+function StatusMark({ status }: { status: ItemStatus }) {
+  const mark = itemStatusMark[status];
+  return <Icon name={mark.icon} label={mark.label} className={`size-3.5 ${toneText[mark.tone]}`} />;
+}
+
 function MessageRow({ message }: { message: MailboxRow }) {
   const read = useReadSwitch(message.id, message);
   const [menu, setMenu] = useState(false);
@@ -57,7 +62,10 @@ function MessageRow({ message }: { message: MailboxRow }) {
           >
             {message.source.displayName}
           </Link>
-          <MessageTime at={message.receivedAt} />
+          <span className="flex items-center gap-1.5">
+            <StatusMark status={message.itemStatus} />
+            <MessageTime at={message.receivedAt} />
+          </span>
         </div>
         <Link
           to={messageURL(message.id)}
@@ -282,6 +290,7 @@ export function MessageDetail() {
         source={detail.source}
         at={detail.receivedAt}
         title={detail.hasTitle ? detail.title : undefined}
+        accessory={detail.itemStatus && <StatusMark status={detail.itemStatus} />}
       >
         <p className="mt-1 text-xs text-gray-600">
           {deliveryLine(detail.delivery, detail.source.displayName)}

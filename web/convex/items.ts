@@ -11,18 +11,16 @@ import { makeFunctionReference, type WithoutSystemFields } from "convex/server";
 import type { Doc, Id } from "./_generated/dataModel";
 import { internalMutation, internalQuery } from "./_generated/server";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
-import { newestInvestigationJob } from "./alertLifecycle";
 import {
+  alertContext,
   alertItemState,
   alertItemUrgency,
   alertOwnerActions,
   alertWorkflowState,
   itemAvailableActions,
-  itemInvestigationStep,
   itemIsLive,
   itemNeedsOwner,
-  itemOutcome,
-  itemStanding,
+  itemStandingOf,
   itemSubtitle,
   terminalItemStates,
 } from "./itemModel";
@@ -38,7 +36,7 @@ import { findPriorOccurrences } from "./priorOccurrences";
 import { withRunbookCalls } from "./runbookModel";
 import { approvalsNeedAuth, effectiveUserUrgency } from "./notificationPreferences";
 import { dateOnlyForInstant, resolveRoundupWindow } from "./roundup";
-import { accountFor, saveItemMessage, removeItemMessage } from "./mailbox";
+import { accountFor, followItem, saveItemMessage, removeItemMessage } from "./mailbox";
 import { cowtailOwnerUserId } from "./owner";
 import { sourceByTokenHash, sourceInfo } from "./sources";
 import { groupAlertItem, incidentMembers, incidentSummary, settleIncident } from "./incidents";
@@ -172,6 +170,7 @@ export async function transitionItem(
     await appendItemEvent(ctx, id, "created", actor, at, { ...payload, state: to });
     // A reminder created snoozed stays silent until it returns.
     if (notify && to === "open") await scheduleDelivery(ctx, id, "created");
+    await followItem(ctx, id);
     return id;
   }
 
@@ -201,6 +200,7 @@ export async function transitionItem(
       reopened: terminalItemStates.has(item.state) && !terminalItemStates.has(to),
     });
   }
+  await followItem(ctx, item._id);
   return item._id;
 }
 
@@ -374,6 +374,8 @@ export async function syncAlertItem(
   } else if (terminalItemStates.has(item.state)) {
     await transitionItem(ctx, item, "open", { actor, at: now, payload: { workflow }, notify });
   }
+  // An alert's outcome or the owner's call can settle an item without moving its state.
+  await followItem(ctx, item._id);
 }
 
 export async function recordAlertDispatch(
@@ -422,22 +424,6 @@ export async function deleteItemsForAlert(ctx: MutationCtx, alertId: Id<"alerts"
 
 // --- Records ------------------------------------------------------------------------
 
-async function alertContext(ctx: QueryCtx, item: Doc<"items">) {
-  if (!item.alertId) return {};
-  const alertId = item.alertId;
-  const alert = await ctx.db.get(alertId);
-  if (!alert) return {};
-  const jobs = await ctx.db
-    .query("investigationJobs")
-    .withIndex("by_alertId", (q) => q.eq("alertId", alertId))
-    .collect();
-  return {
-    alert,
-    jobs,
-    workflow: alertWorkflowState(alert, newestInvestigationJob(jobs)?.status),
-  };
-}
-
 function investigationResult(alert: Doc<"alerts">) {
   const rootCause = alert.rootCause?.trim() || undefined;
   const action = alert.action.trim() || undefined;
@@ -482,13 +468,8 @@ export async function itemRecord(ctx: QueryCtx, item: Doc<"items">) {
     groupKey: _groupKey,
     ...fields
   } = item;
-  const { alert, jobs, workflow } = await alertContext(ctx, item);
-  const resolvedAt = item.state === "resolved" ? item.resolvedAt : undefined;
-  const needsOwner = itemNeedsOwner(item, workflow);
-  const investigationStep = terminalItemStates.has(item.state)
-    ? undefined
-    : itemInvestigationStep(workflow);
-  const outcome = resolvedAt === undefined ? undefined : itemOutcome(item, alert ?? null);
+  const { alert, jobs, workflow, needsOwner, investigationStep, resolvedAt, outcome, standing } =
+    await itemStandingOf(ctx, item);
   return {
     ...fields,
     id: String(_id),
@@ -511,7 +492,7 @@ export async function itemRecord(ctx: QueryCtx, item: Doc<"items">) {
     subtitle: itemSubtitle(item),
     investigationStep,
     outcome,
-    standing: itemStanding({ state: item.state, needsOwner, investigationStep, outcome }),
+    standing,
     resolvedAfterMs:
       resolvedAt === undefined ? undefined : Math.max(0, resolvedAt - item.createdAt),
     fix: alertId ? (await fixesForAlert(ctx, alertId))[0] : undefined,

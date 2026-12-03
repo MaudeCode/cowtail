@@ -84,3 +84,7 @@ jobs:
       - name: Merge duplicate Alertmanager lifecycles
         working-directory: web
         run: node scripts/migrate-alert-lifecycles.mjs
+
+      - name: Read messages whose item is already handled
+        working-directory: web
+        run: pnpm exec convex run mailbox:readHandledMessages

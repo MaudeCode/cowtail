@@ -17,6 +17,13 @@ final class HostedMessagesTests: XCTestCase {
         XCTAssertEqual(screen.element(rows[1])?.accessibilityLabel?.hasPrefix("Backups, "), true)
     }
 
+    func testAnItemsRowNamesItsItemsStatus() throws {
+        let screen = try host(NavigationStack { MessagesView(filter: .constant(MailboxFilter())) })
+        defer { screen.close() }
+        screen.assertLabel(containing: "Needs you", for: "row.message.message-approval")
+        screen.assertLabel(containing: "In progress", for: "row.message.message-memory")
+    }
+
     func testMutingAMessagesSenderOffersAnUndoThatUnmutesIt() throws {
         let mailbox = UITestScenario.fixtureMailbox(.inboxPopulated)
         let screen = try host(NavigationStack { MessageDetailView(id: "message-doorbell") }, mailbox: mailbox)

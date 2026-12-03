@@ -2766,6 +2766,14 @@ extension Components {
             internal var itemId: Swift.String?
             /// - Remark: Generated from `#/components/schemas/MailboxRow/workload`.
             internal var workload: Components.Schemas.Workload?
+            /// - Remark: Generated from `#/components/schemas/MailboxRow/itemStatus`.
+            internal enum ItemStatusPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case needsYou = "needs_you"
+                case inProgress = "in_progress"
+                case handled = "handled"
+            }
+            /// - Remark: Generated from `#/components/schemas/MailboxRow/itemStatus`.
+            internal var itemStatus: Components.Schemas.MailboxRow.ItemStatusPayload?
             /// Creates a new `MailboxRow`.
             ///
             /// - Parameters:
@@ -2778,6 +2786,7 @@ extension Components {
             ///   - unread:
             ///   - itemId:
             ///   - workload:
+            ///   - itemStatus:
             internal init(
                 id: Swift.String,
                 source: Components.Schemas.MailboxRow.SourcePayload,
@@ -2787,7 +2796,8 @@ extension Components {
                 receivedAt: Swift.Int,
                 unread: Swift.Bool,
                 itemId: Swift.String? = nil,
-                workload: Components.Schemas.Workload? = nil
+                workload: Components.Schemas.Workload? = nil,
+                itemStatus: Components.Schemas.MailboxRow.ItemStatusPayload? = nil
             ) {
                 self.id = id
                 self.source = source
@@ -2798,6 +2808,7 @@ extension Components {
                 self.unread = unread
                 self.itemId = itemId
                 self.workload = workload
+                self.itemStatus = itemStatus
             }
             internal enum CodingKeys: String, CodingKey {
                 case id
@@ -2809,6 +2820,7 @@ extension Components {
                 case unread
                 case itemId
                 case workload
+                case itemStatus
             }
         }
         /// - Remark: Generated from `#/components/schemas/MailboxReadAllRequest`.
@@ -2927,6 +2939,14 @@ extension Components {
             internal var itemId: Swift.String?
             /// - Remark: Generated from `#/components/schemas/MailboxDetail/workload`.
             internal var workload: Components.Schemas.Workload?
+            /// - Remark: Generated from `#/components/schemas/MailboxDetail/itemStatus`.
+            internal enum ItemStatusPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case needsYou = "needs_you"
+                case inProgress = "in_progress"
+                case handled = "handled"
+            }
+            /// - Remark: Generated from `#/components/schemas/MailboxDetail/itemStatus`.
+            internal var itemStatus: Components.Schemas.MailboxDetail.ItemStatusPayload?
             /// - Remark: Generated from `#/components/schemas/MailboxDetail/body`.
             internal var body: Swift.String
             /// - Remark: Generated from `#/components/schemas/MailboxDetail/LinksPayload`.
@@ -2990,6 +3010,7 @@ extension Components {
             ///   - unread:
             ///   - itemId:
             ///   - workload:
+            ///   - itemStatus:
             ///   - body:
             ///   - links:
             ///   - data:
@@ -3004,6 +3025,7 @@ extension Components {
                 unread: Swift.Bool,
                 itemId: Swift.String? = nil,
                 workload: Components.Schemas.Workload? = nil,
+                itemStatus: Components.Schemas.MailboxDetail.ItemStatusPayload? = nil,
                 body: Swift.String,
                 links: Components.Schemas.MailboxDetail.LinksPayload,
                 data: Components.Schemas.MailboxDetail.DataPayload? = nil,
@@ -3018,6 +3040,7 @@ extension Components {
                 self.unread = unread
                 self.itemId = itemId
                 self.workload = workload
+                self.itemStatus = itemStatus
                 self.body = body
                 self.links = links
                 self.data = data
@@ -3033,6 +3056,7 @@ extension Components {
                 case unread
                 case itemId
                 case workload
+                case itemStatus
                 case body
                 case links
                 case data

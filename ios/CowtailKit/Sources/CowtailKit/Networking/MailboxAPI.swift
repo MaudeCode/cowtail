@@ -207,7 +207,8 @@ extension CowtailAPI: MailboxAPIClient {
             receivedAt: date(row.receivedAt),
             unread: row.unread,
             itemID: row.itemId,
-            workload: row.workload.map(makeWorkload)
+            workload: row.workload.map(makeWorkload),
+            itemStatus: row.itemStatus.flatMap { ItemStatus(rawValue: $0.rawValue) }
         )
     }
 
@@ -230,7 +231,8 @@ extension CowtailAPI: MailboxAPIClient {
                 receivedAt: date(detail.receivedAt),
                 unread: detail.unread,
                 itemID: detail.itemId,
-                workload: detail.workload.map(makeWorkload)
+                workload: detail.workload.map(makeWorkload),
+                itemStatus: detail.itemStatus.flatMap { ItemStatus(rawValue: $0.rawValue) }
             ),
             body: detail.body,
             links: detail.links.compactMap { link in

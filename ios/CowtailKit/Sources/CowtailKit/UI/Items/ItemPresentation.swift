@@ -80,6 +80,33 @@ extension ItemStanding {
     }
 }
 
+/// The one symbol a message shows for its item's status, with its spoken name and colour.
+extension ItemStatus {
+    var title: String {
+        switch self {
+        case .needsYou: "Needs you"
+        case .inProgress: "In progress"
+        case .handled: "Handled"
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .needsYou: "exclamationmark.circle.fill"
+        case .inProgress: "clock"
+        case .handled: "checkmark.circle.fill"
+        }
+    }
+
+    func tint(_ palette: ThemePalette) -> Color {
+        switch self {
+        case .needsYou: palette.warning
+        case .inProgress: palette.mutedInk
+        case .handled: palette.success
+        }
+    }
+}
+
 extension Item {
     /// The server's standing. A server from before the field sends none, and the state stands in.
     var shownStanding: ItemStanding { standing ?? ItemStanding(rawValue: state.rawValue) ?? .open }

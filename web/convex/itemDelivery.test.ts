@@ -111,15 +111,10 @@ async function setSenderSwitch(
 }
 
 describe("item delivery", () => {
-  test("the mailbox interleaves direct messages and handled items, and reading syncs its unread badge", async () => {
+  test("the mailbox interleaves direct messages and items, and reading syncs its unread badge", async () => {
     const t = await newBackendWithSources("cron");
     const bearer = await ownerSession(t);
-    const id = await createItem(t, { urgency: "today", title: "Build finished", body: "First" });
-    await request(t, `/api/me/items/${id}/actions`, {
-      method: "POST",
-      bearer,
-      body: { type: "ack" },
-    });
+    await createItem(t, { urgency: "today", title: "Build finished", body: "First" });
     const direct = await request(t, "/api/push/send", {
       method: "POST",
       bearer: SERVICE,
@@ -151,7 +146,6 @@ describe("item delivery", () => {
     expect(
       (await list("?unread=true&source=hermes&q=finished")).messages.map((m) => m.title),
     ).toEqual(["Build finished"]);
-    expect((await getItem(t, id)).item.state).toBe("acked");
     await advance(t, 5 * MINUTE, { only: [] });
     expect(syncPushes()).toContainEqual(
       expect.objectContaining({ data: { type: "item_sync", badge: 1, itemIds: [] } }),

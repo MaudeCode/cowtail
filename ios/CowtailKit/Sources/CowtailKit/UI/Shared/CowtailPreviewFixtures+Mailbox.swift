@@ -17,6 +17,7 @@ extension CowtailPreviewFixtures {
         unread: Bool = false,
         itemID: String? = nil,
         workload: Workload? = nil,
+        itemStatus: ItemStatus? = nil,
         links: [ItemLink] = []
     ) -> MailboxMessageDetail {
         // Backups is muted, so its messages were saved quietly.
@@ -33,7 +34,8 @@ extension CowtailPreviewFixtures {
                 receivedAt: .now.addingTimeInterval(-minutesAgo * 60),
                 unread: unread,
                 itemID: itemID,
-                workload: workload
+                workload: workload,
+                itemStatus: itemStatus
             ),
             body: body,
             links: links,
@@ -50,7 +52,8 @@ extension CowtailPreviewFixtures {
             body: "Hermes wants to restart the ingress deployment in edge.",
             minutesAgo: 1,
             unread: true,
-            itemID: approval.id
+            itemID: approval.id,
+            itemStatus: .needsYou
         ),
         message(
             "message-deploy",
@@ -61,6 +64,15 @@ extension CowtailPreviewFixtures {
             unread: true,
             links: [ItemLink(label: "Release notes", url: URL(string: "https://example.com/releases/v0.23.1")!)]
         ),
+        message(
+            "message-memory",
+            from: alertmanager,
+            title: withHermes[0].title,
+            body: "Memory on node-2 is above 90%.",
+            minutesAgo: 20,
+            itemID: withHermes[0].id,
+            itemStatus: .inProgress
+        ),
         message("message-doorbell", from: doorbell, body: "Someone is at the front door.", minutesAgo: 47, unread: true),
         message(
             "message-crashloop",
@@ -69,7 +81,17 @@ extension CowtailPreviewFixtures {
             body: "The pod restarted 6 times in 10 minutes.",
             minutesAgo: 95,
             itemID: crashLoop.id,
-            workload: Workload(key: "/media/deployment/transcoder", name: "media/transcoder")
+            workload: Workload(key: "/media/deployment/transcoder", name: "media/transcoder"),
+            itemStatus: .needsYou
+        ),
+        message(
+            "message-web-deploy",
+            from: deployer,
+            title: "web v1.8.2 deployed",
+            body: "Rolled out to the cluster.",
+            minutesAgo: 250,
+            itemID: "done-deploy",
+            itemStatus: .handled
         ),
         message(
             "message-backup",

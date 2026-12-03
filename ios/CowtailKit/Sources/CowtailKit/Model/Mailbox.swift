@@ -31,6 +31,15 @@ struct MailboxMessage: Identifiable, Hashable, Sendable {
     /// The workload the message is about, when its producer named one: the message offers to
     /// mute that workload alone.
     var workload: Workload?
+    /// Where that item stands, present exactly when `itemID` is.
+    var itemStatus: ItemStatus?
+}
+
+/// A message's item at a glance, which the server derives from the item's standing.
+enum ItemStatus: String, Hashable, Sendable {
+    case needsYou = "needs_you"
+    case inProgress = "in_progress"
+    case handled
 }
 
 struct MailboxMessageDetail: Hashable, Sendable {

@@ -7,10 +7,14 @@ import {
   type ItemOutcome,
   type ItemStanding,
   type ItemState,
+  type ItemStatus,
   type ItemUrgency,
   type SnoozePreset,
 } from "@maudecode/cowtail-protocol";
 
+import type { Doc } from "./_generated/dataModel";
+import type { QueryCtx } from "./_generated/server";
+import { newestInvestigationJob } from "./alertLifecycle";
 import { addDaysToDateOnly, dateOnlyForInstant, zonedDateTimeToUtcTimestamp } from "./roundup";
 
 // The states the apps derived on the client before items existed. The server owns them now.
@@ -165,6 +169,56 @@ export function itemStanding(item: {
   if (item.investigationStep === "failed") return "investigation-failed";
   if (item.investigationStep) return item.investigationStep;
   return item.needsOwner ? "needs-owner" : item.state;
+}
+
+// The one place an item's standing is worked out, for its page and its mailbox message alike.
+export async function itemStandingOf(ctx: QueryCtx, item: Doc<"items">) {
+  const context = await alertContext(ctx, item);
+  const needsOwner = itemNeedsOwner(item, context.workflow);
+  const investigationStep = terminalItemStates.has(item.state)
+    ? undefined
+    : itemInvestigationStep(context.workflow);
+  const resolvedAt = item.state === "resolved" ? item.resolvedAt : undefined;
+  const outcome = resolvedAt === undefined ? undefined : itemOutcome(item, context.alert ?? null);
+  const standing = itemStanding({ state: item.state, needsOwner, investigationStep, outcome });
+  return { ...context, needsOwner, investigationStep, resolvedAt, outcome, standing };
+}
+
+export async function alertContext(ctx: QueryCtx, item: Doc<"items">) {
+  if (!item.alertId) return {};
+  const alertId = item.alertId;
+  const alert = await ctx.db.get(alertId);
+  if (!alert) return {};
+  const jobs = await ctx.db
+    .query("investigationJobs")
+    .withIndex("by_alertId", (q) => q.eq("alertId", alertId))
+    .collect();
+  return {
+    alert,
+    jobs,
+    workflow: alertWorkflowState(alert, newestInvestigationJob(jobs)?.status),
+  };
+}
+
+const statusByStanding: Record<ItemStanding, ItemStatus> = {
+  fixed: "handled",
+  "self-resolved": "handled",
+  noise: "handled",
+  resolved: "handled",
+  expired: "handled",
+  acked: "handled",
+  queued: "in_progress",
+  investigating: "in_progress",
+  open: "in_progress",
+  snoozed: "in_progress",
+  "needs-owner": "needs_you",
+  "investigation-failed": "needs_you",
+  escalated: "needs_you",
+};
+
+// A mailbox message's item at a glance, from its standing so the two never disagree.
+export function itemStatus(standing: ItemStanding): ItemStatus {
+  return statusByStanding[standing];
 }
 
 const knownOutcomes = new Set<string>(itemOutcomes);

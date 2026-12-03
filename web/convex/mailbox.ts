@@ -9,6 +9,7 @@ import {
   type MutationCtx,
   type QueryCtx,
 } from "./_generated/server";
+import { itemStandingOf, itemStatus } from "./itemModel";
 import { sourceInfo, sourceInfoValidator } from "./sources";
 import { cowtailOwnerUserId } from "./owner";
 import { sendPushToUser } from "./pushDelivery";
@@ -86,6 +87,48 @@ export async function removeItemMessage(ctx: MutationCtx, id: Id<"mailboxMessage
   if (message.read === false) await changeUnread(ctx, message.userId, -1);
 }
 
+async function itemHandled(ctx: QueryCtx, item: Doc<"items">) {
+  return itemStatus((await itemStandingOf(ctx, item)).standing) === "handled";
+}
+
+// Keeps an item's message in step with it: when the item becomes handled, its unread message
+// is read. The message remembers it was handled, so one the owner marks unread again stays
+// unread until the item reopens and is handled again.
+export async function followItem(ctx: MutationCtx, itemId: Id<"items">) {
+  const item = await ctx.db.get(itemId);
+  const message = item?.mailboxId && (await ctx.db.get(item.mailboxId));
+  if (!item || !message) return false;
+  const handled = await itemHandled(ctx, item);
+  if (handled === (message.itemHandled ?? false)) return false;
+  const read = handled && message.read === false;
+  await ctx.db.patch(message._id, { itemHandled: handled, ...(read ? { read: true } : {}) });
+  if (read) await changeUnread(ctx, message.userId, -1);
+  return read;
+}
+
+const readHandledRef = makeFunctionReference<"mutation", { cursor?: string | null }>(
+  "mailbox:readHandledMessages",
+);
+
+// Run at deploy: reads every unread message whose item was handled before items read their
+// messages, one page per run, each page scheduling the next. A second run changes nothing.
+export const readHandledMessages = internalMutation({
+  args: { cursor: v.optional(v.union(v.string(), v.null())) },
+  returns: v.object({ read: v.number(), isDone: v.boolean() }),
+  handler: async (ctx, { cursor }) => {
+    const page = await ctx.db
+      .query("mailboxMessages")
+      .paginate({ cursor: cursor ?? null, numItems: 100 });
+    let read = 0;
+    for (const message of page.page)
+      if (message.itemId && message.read === false && (await followItem(ctx, message.itemId)))
+        read += 1;
+    if (!page.isDone)
+      await ctx.scheduler.runAfter(0, readHandledRef, { cursor: page.continueCursor });
+    return { read, isDone: page.isDone };
+  },
+});
+
 // Historical messages predate read receipts. Import them as read so an upgrade never
 // badges the whole archive. New messages are projected atomically at acceptance.
 async function prepare(ctx: MutationCtx, userId: string) {
@@ -157,6 +200,9 @@ const rowFields = {
   unread: v.boolean(),
   itemId: v.optional(v.id("items")),
   workload: v.optional(workloadValidator),
+  itemStatus: v.optional(
+    v.union(v.literal("needs_you"), v.literal("in_progress"), v.literal("handled")),
+  ),
 };
 const mailboxRows = v.array(v.object(rowFields));
 const mailboxDetail = v.object({
@@ -205,6 +251,7 @@ async function row(ctx: QueryCtx, message: Doc<"mailboxMessages">) {
     unread: message.read === false,
     itemId: message.itemId,
     ...(workload ? { workload } : {}),
+    itemStatus: item ? itemStatus((await itemStandingOf(ctx, item)).standing) : undefined,
   };
 }
 
@@ -346,9 +393,12 @@ export const setRead = internalMutation({
     if (!account?.active) await importPage(ctx, userId);
     // Even a write that changes nothing is the owner's latest choice, which Mark all as read keeps.
     const changed = (m.read ?? true) !== read;
+    // An unread mark holds until the item next becomes handled, not at its next change.
+    const item = changed && !read && m.itemId && (await ctx.db.get(m.itemId));
     await ctx.db.patch(m._id, {
       readChangedAt: Date.now(),
       ...(changed ? { read, receivedAt: m.receivedAt ?? Math.floor(m._creationTime) } : {}),
+      ...(item ? { itemHandled: await itemHandled(ctx, item) } : {}),
     });
     const badge = changed
       ? await changeUnread(ctx, userId, read ? -1 : 1)

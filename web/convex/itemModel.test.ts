@@ -1,7 +1,7 @@
 import type { ItemAction, ItemKind, ItemState } from "@maudecode/cowtail-protocol";
 import { describe, expect, test } from "vitest";
 
-import { itemAvailableActions, itemStanding } from "./itemModel";
+import { itemAvailableActions, itemStanding, itemStatus } from "./itemModel";
 
 const ack = { type: "ack" } as const;
 const snooze = { type: "snooze" } as const;
@@ -76,5 +76,25 @@ describe("itemStanding", () => {
     expect(itemStanding({ state: "resolved", needsOwner: false, outcome: "other" })).toBe(
       "resolved",
     );
+  });
+});
+
+describe("itemStatus", () => {
+  test.each([
+    ["fixed", "handled"],
+    ["self-resolved", "handled"],
+    ["noise", "handled"],
+    ["resolved", "handled"],
+    ["expired", "handled"],
+    ["acked", "handled"],
+    ["queued", "in_progress"],
+    ["investigating", "in_progress"],
+    ["open", "in_progress"],
+    ["snoozed", "in_progress"],
+    ["needs-owner", "needs_you"],
+    ["investigation-failed", "needs_you"],
+    ["escalated", "needs_you"],
+  ] as const)("an item standing %s is %s", (standing, status) => {
+    expect(itemStatus(standing)).toBe(status);
   });
 });

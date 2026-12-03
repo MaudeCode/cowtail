@@ -105,6 +105,10 @@ export const itemStandings = [
   ...itemStates,
 ] as const;
 export const itemStandingSchema = z.enum(itemStandings);
+// A message's item at a glance: it waits on the owner, Hermes or time is still on it, or it is
+// done. The server derives it from the item's standing.
+export const itemStatuses = ["needs_you", "in_progress", "handled"] as const;
+export const itemStatusSchema = z.enum(itemStatuses);
 
 // --- Incidents -----------------------------------------------------------------------------
 // Related items, such as one outage's alerts, grouped into one incident with one timeline.
@@ -577,6 +581,7 @@ export type ItemInboxResponse = z.infer<typeof itemInboxResponseSchema>;
 export type ItemSourcesResponse = z.infer<typeof itemSourcesResponseSchema>;
 export type ItemInvestigationStep = z.infer<typeof itemInvestigationStepSchema>;
 export type ItemStanding = z.infer<typeof itemStandingSchema>;
+export type ItemStatus = z.infer<typeof itemStatusSchema>;
 export type ItemActionRequest = z.infer<typeof itemActionRequestSchema>;
 export type ItemResponse = z.infer<typeof itemResponseSchema>;
 export type ItemOutcome = (typeof itemOutcomes)[number];

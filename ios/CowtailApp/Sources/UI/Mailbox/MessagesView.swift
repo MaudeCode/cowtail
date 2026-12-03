@@ -178,6 +178,9 @@ struct MessageRow: View {
                             .lineLimit(1)
                             .accessibilityHidden(true)
                         Spacer()
+                        if let status = message.itemStatus {
+                            ItemStatusMark(status: status)
+                        }
                         Text(ItemFormat.when(message.receivedAt))
                             .cowtailFont(13)
                             .monospacedDigit()
@@ -285,5 +288,20 @@ struct MessageFilterSheet: View {
                 }
             }
         }
+    }
+}
+
+/// A message's item status as one symbol, read out by its name.
+struct ItemStatusMark: View {
+    let status: ItemStatus
+
+    @Environment(\.cowtailPalette) private var palette
+
+    var body: some View {
+        Image(systemName: status.symbol)
+            .font(.footnote)
+            .foregroundStyle(status.tint(palette))
+            .accessibilityLabel(status.title)
+            .accessibilityIdentifier("image.message.status")
     }
 }
