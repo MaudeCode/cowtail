@@ -44,7 +44,8 @@ final class MailboxAPITests: XCTestCase {
         let transport = RecordingTransport(routes: ["PUT /api/me/notification-preferences/services/backups": .init(json: """
         {"ok": true, "service": {
           "slug": "backups", "displayName": "Backups", "revision": 5,
-          "notificationsEnabled": true, "allowUrgentWhileMuted": true, "mode": "all"
+          "notificationsEnabled": true, "allowUrgentWhileMuted": true, "mode": "all",
+          "muteOptions": []
         }}
         """)])
 
@@ -52,6 +53,7 @@ final class MailboxAPITests: XCTestCase {
             slug: "backups",
             field: .notificationsEnabled,
             enabled: true,
+            duration: nil,
             expectedRevision: 4,
             sessionToken: "session"
         )
@@ -70,6 +72,50 @@ final class MailboxAPITests: XCTestCase {
         ))
     }
 
+    func testATimedMuteSendsHowLongAndKeepsTheServersEndAndChoices() async throws {
+        let transport = RecordingTransport(routes: ["PUT /api/me/notification-preferences/services/backups": .init(json: """
+        {"ok": true, "service": {
+          "slug": "backups", "displayName": "Backups", "revision": 6,
+          "notificationsEnabled": false, "allowUrgentWhileMuted": true, "mode": "urgent_only",
+          "mutedUntil": 1795561200000,
+          "muteOptions": [{"duration": "morning", "until": 1795561200000}, {"duration": "indefinite"}]
+        }}
+        """)])
+
+        let saved = try await CowtailAPI(transport: transport).setSenderPreference(
+            slug: "backups",
+            field: .notificationsEnabled,
+            enabled: false,
+            duration: .morning,
+            expectedRevision: nil,
+            sessionToken: "session"
+        )
+
+        let sent = try XCTUnwrap(transport.requests("PUT /api/me/notification-preferences/services/backups").first)
+        XCTAssertEqual(
+            try JSONSerialization.jsonObject(with: sent.body) as? [String: AnyHashable],
+            ["field": "notificationsEnabled", "enabled": false, "duration": "morning"]
+        )
+        let morning = Date(timeIntervalSince1970: 1_795_561_200)
+        XCTAssertEqual(saved.mutedUntil, morning)
+        XCTAssertEqual(saved.muteOptions, [MuteOption(duration: .morning, until: morning), MuteOption(duration: .indefinite)])
+    }
+
+    func testAMessagePageKeepsHowTheServerSaysItWasDelivered() async throws {
+        let transport = RecordingTransport(routes: ["GET /api/me/messages/m1": .init(json: """
+        {"ok": true, "message": {
+          "id": "m1", "source": {"slug": "backups", "displayName": "Backups"},
+          "title": "Done", "hasTitle": true, "bodyPreview": "Done", "receivedAt": 1795521600000,
+          "unread": false, "body": "Done", "links": [],
+          "delivery": {"outcome": "suppressed", "reason": "source_muted"}
+        }}
+        """)])
+
+        let detail = try await CowtailAPI(transport: transport).fetchMessage(id: "m1", sessionToken: "session")
+
+        XCTAssertEqual(detail?.delivery, MailboxDelivery(outcome: .suppressed, reason: .sourceMuted))
+    }
+
     /// A refusal rolls the switch back; anything else makes the store ask the server what it saved.
     func testAStaleUndoIsARefusalInTheServersWords() async {
         let transport = RecordingTransport(routes: ["PUT /api/me/notification-preferences/services/backups": .init(
@@ -82,6 +128,7 @@ final class MailboxAPITests: XCTestCase {
                 slug: "backups",
                 field: .notificationsEnabled,
                 enabled: true,
+                duration: nil,
                 expectedRevision: 4,
                 sessionToken: "session"
             )

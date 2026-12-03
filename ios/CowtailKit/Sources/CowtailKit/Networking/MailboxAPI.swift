@@ -19,10 +19,12 @@ protocol MailboxAPIClient: Sendable {
     func fetchSenderPreferences(sessionToken: String) async throws -> [SenderPreference]
     /// Changes one switch of one service. With `expectedRevision`, the server refuses the change
     /// unless the service still holds that revision.
+    /// A mute's `duration` sets when it ends; a write of the main switch without one has no end.
     func setSenderPreference(
         slug: String,
         field: SenderPreference.Field,
         enabled: Bool,
+        duration: MuteOption.Duration?,
         expectedRevision: Int?,
         sessionToken: String
     ) async throws -> SenderPreference
@@ -122,13 +124,15 @@ extension CowtailAPI: MailboxAPIClient {
         slug: String,
         field: SenderPreference.Field,
         enabled: Bool,
+        duration: MuteOption.Duration?,
         expectedRevision: Int?,
         sessionToken: String
     ) async throws -> SenderPreference {
         let update = Components.Schemas.ServicePreferenceUpdate(
             field: field == .notificationsEnabled ? .notificationsEnabled : .allowUrgentWhileMuted,
             enabled: enabled,
-            expectedRevision: expectedRevision
+            expectedRevision: expectedRevision,
+            duration: duration.flatMap { Components.Schemas.MuteDuration(rawValue: $0.rawValue) }
         )
         let output = try await sessionClient(sessionToken: sessionToken).setServiceNotificationPreference(
             path: .init(source: slug),
@@ -191,6 +195,12 @@ extension CowtailAPI: MailboxAPIClient {
             body: detail.body,
             links: detail.links.compactMap { link in
                 URL(string: link.url).map { ItemLink(label: link.label, url: $0) }
+            },
+            delivery: MailboxDelivery.Outcome(rawValue: detail.delivery.outcome.rawValue).map { outcome in
+                MailboxDelivery(
+                    outcome: outcome,
+                    reason: detail.delivery.reason.flatMap { MailboxDelivery.Reason(rawValue: $0.rawValue) }
+                )
             }
         )
     }
@@ -203,7 +213,13 @@ extension CowtailAPI: MailboxAPIClient {
             revision: service.revision,
             notificationsEnabled: service.notificationsEnabled,
             allowUrgentWhileMuted: service.allowUrgentWhileMuted,
-            mode: SenderPreference.Mode(rawValue: service.mode.rawValue) ?? .all
+            mode: SenderPreference.Mode(rawValue: service.mode.rawValue) ?? .all,
+            mutedUntil: service.mutedUntil.map(date),
+            muteOptions: service.muteOptions.compactMap { option in
+                MuteOption.Duration(rawValue: option.duration.rawValue).map {
+                    MuteOption(duration: $0, until: option.until.map(date))
+                }
+            }
         )
     }
 }

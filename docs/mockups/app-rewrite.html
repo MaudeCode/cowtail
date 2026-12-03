@@ -352,20 +352,21 @@ figcaption{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:13px
 </div>
 <p class="fn">Every message from every service, newest first, as plain rows on the canvas. The sender's icon leads each row and carries a red dot while the message is unread; an unread title is heavier. The unread count sits under the title. A message with no title leads with its body. The filter sheet holds the sender and Unread only; search is in the navigation bar; active filters show as removable chips above the list.</p></figure>
 
-<figure id="ios-message"><figcaption>Message, after a quick mute <span class="k">COW-87</span><span class="k">COW-95</span></figcaption>
+<figure id="ios-message"><figcaption>Message, after a quick mute <span class="k">COW-87</span><span class="k">COW-95</span><span class="k">COW-88</span></figcaption>
 <div class="m phone ios rd" data-tab="Inbox">
  <div class="nb"><span class="bk"><svg><use href="#back"/></svg>Inbox</span><span class="sp"></span><span class="tg"><button class="tb" title="Mark as unread"><svg><use href="#mail"/></svg></button><button class="tb" title="Unmute Backups"><svg><use href="#bell"/></svg></button></span></div>
  <div class="lst">
   <div class="hdr"><span class="src"><svg><use href="#box"/></svg></span><div class="g"><div class="t" style="font-weight:600">Backups</div><div class="s">2 Dec 2026, 13:54</div></div><span class="chip">Urgent only</span></div>
   <div class="h1">Nightly backup finished</div>
+  <div class="s" style="padding-top:6px">Saved quietly · Backups is muted</div>
   <p class="bd">42 GiB in 18 minutes. No errors.</p>
   <div class="lks"><span class="lk">Backup report<svg><use href="#link"/></svg></span></div>
  </div>
  <div class="abar und"><span class="g" style="flex:1">Backups muted</span><button class="tb" title="Undo"><svg><use href="#undo"/></svg></button><button class="tb" title="Dismiss"><svg><use href="#x"/></svg></button></div>
 </div>
-<p class="fn">Opening a message marks it read on every device. A listed message opens at once from its row, sender, title and first lines, with no spinner in its place; the rest of its body and its item follow. The page reads top down: sender and time, the title, the body, then its links as chips. The Undo capsule floats above the tab bar for a few seconds, or until the service changes again. A message that belongs to an item continues straight into that item: its standing, details, timeline and graph, with the item's actions floating at the bottom, as on <a href="#ios-item">Item detail</a>.</p></figure>
+<p class="fn">Opening a message marks it read on every device. A listed message opens at once from its row, sender, title and first lines, with no spinner in its place; the rest of its body and its item follow. The page reads top down: sender and time, the title, the body, then its links as chips. Under the title, one quiet line says what became of its notification, in words the app chooses for the server's outcome: Notified, Notification pending, Notification failed, or Saved quietly with the reason (Backups is muted, low urgency, maintenance window). The mute button mutes at once with no end; holding it opens the same duration menu as the message menu. A temporary mute's chip names its end (Until Thu 08:00) instead of its mode. The Undo capsule floats above the tab bar for a few seconds, or until the service changes again. A message that belongs to an item continues straight into that item: its standing, details, timeline and graph, with the item's actions floating at the bottom, as on <a href="#ios-item">Item detail</a>.</p></figure>
 
-<figure id="ios-message-actions"><figcaption>Swipe and long press on a message <span class="k">COW-87</span></figcaption>
+<figure id="ios-message-actions"><figcaption>Swipe and long press on a message <span class="k">COW-87</span><span class="k">COW-88</span></figcaption>
 <div class="m phone ios short" style="min-height:440px">
  <div class="lst" style="padding-top:6px">
   <div class="sh"><span>Trailing: mark as read (full swipe), then mute the sender</span></div>
@@ -375,8 +376,14 @@ figcaption{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:13px
    <div>Mute Doorbell <svg><use href="#belloff"/></svg></div>
    <div>Messages from Doorbell <svg><use href="#filter"/></svg></div>
   </div>
+  <div class="menu" style="margin-top:10px">
+   <div><span>For 1 hour<div class="s">Today 15:12</div></span></div>
+   <div><span>Until tomorrow morning<div class="s">Thu 08:00</div></span></div>
+   <div><span>Until I turn it back on</span></div>
+  </div>
  </div>
-</div></figure>
+</div>
+<p class="fn">A swipe mutes at once with no end. Mute in the long-press menu opens how long: an hour, until tomorrow morning, or until it is turned back on, each with the time the server computed for it. Morning is the end of quiet hours when they are set, else 08:00.</p></figure>
 
 <figure id="ios-activity"><figcaption>Activity <span class="k">COW-12</span><span class="k">COW-32</span><span class="k">COW-59</span><span class="k">COW-60</span><span class="k">COW-72</span></figcaption>
 <div class="m phone ios" data-tab="Activity">
@@ -699,7 +706,7 @@ figcaption{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:13px
  </div>
 </div></figure>
 
-<figure id="ios-settings"><figcaption>Settings <span class="k">COW-12</span><span class="k">COW-9</span><span class="k">COW-59</span><span class="k">COW-62</span><span class="k">COW-87</span></figcaption>
+<figure id="ios-settings"><figcaption>Settings <span class="k">COW-12</span><span class="k">COW-9</span><span class="k">COW-59</span><span class="k">COW-62</span><span class="k">COW-87</span><span class="k">COW-88</span></figcaption>
 <div class="m phone ios" data-tab="Settings">
  <div class="lt">Settings</div>
  <div class="lst">
@@ -710,7 +717,7 @@ figcaption{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:13px
   <div class="sh"><span>Services</span></div>
   <div class="grp">
    <div class="cell ic"><span class="src"><svg><use href="#bell"/></svg></span><span class="g">Alertmanager</span><span class="sw on"></span></div>
-   <div class="cell ic"><span class="src"><svg><use href="#box"/></svg></span><span class="g">Backups</span><span class="sw"></span></div>
+   <div class="cell ic"><span class="src"><svg><use href="#box"/></svg></span><span class="g">Backups</span><span class="s">Until Thu 08:00</span><span class="sw"></span></div>
    <div class="cell" style="padding-left:44px"><span class="g">Allow urgent alerts</span><span class="sw on"></span></div>
    <div class="cell ic"><span class="src"><svg><use href="#box"/></svg></span><span class="g">Doorbell</span><span class="sw on"></span></div>
   </div>
@@ -745,7 +752,7 @@ figcaption{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:13px
   <div class="s" style="padding:18px 4px 0">Cowtail 0.23.1 (412)</div>
  </div>
 </div>
-<p class="fn">The same page as every other: the canvas, the leading title, section headings and plain rows split by hairlines, with the app's eight sections in this order. No grouped grey cells. The account is one row with Sign out as an icon. A row is a name and its control: no line under a switch says what the switch already shows, and what a setting does sits behind a question mark beside its name, which opens a short popover. The Push notifications row carries its state as a chip of one word (Ready, Off, Error) and, when setup has a step left, that step as a bare icon beside it: a gear for System Settings, a bell to allow, an arrow to retry. No sentence sits under it; a failed setup says why on a red line. Quiet hours are one row, Between and its two times. Mode and Theme are segments, all in view. Links are chips. The version ends the page. Unfolded, the sections sit in two columns: Account, Services and Devices on the left, the rest on the right. Push diagnostics pushes the developer-mode switch, the diagnostics and their buttons.</p></figure>
+<p class="fn">The same page as every other: the canvas, the leading title, section headings and plain rows split by hairlines, with the app's eight sections in this order. No grouped grey cells. The account is one row with Sign out as an icon. A row is a name and its control: no line under a switch says what the switch already shows, and what a setting does sits behind a question mark beside its name, which opens a short popover. The Push notifications row carries its state as a chip of one word (Ready, Off, Error) and, when setup has a step left, that step as a bare icon beside it: a gear for System Settings, a bell to allow, an arrow to retry. No sentence sits under it; a failed setup says why on a red line. A service's switch, while on, opens the duration menu of <a href="#ios-message-actions">the message menu</a>; while off, it turns notifications back on. A temporary mute shows its end as the row's short status. Quiet hours are one row, Between and its two times. Mode and Theme are segments, all in view. Links are chips. The version ends the page. Unfolded, the sections sit in two columns: Account, Services and Devices on the left, the rest on the right. Push diagnostics pushes the developer-mode switch, the diagnostics and their buttons.</p></figure>
 
 <figure id="ios-signin"><figcaption>Signed out, then notifications <span class="k">COW-34</span><span class="k">COW-63</span></figcaption>
 <div class="pair">
@@ -884,10 +891,12 @@ COWTAIL_OWNER_OIDC_SUBJECT</pre></div></div>
  <div class="row"><span class="src"><svg><use href="#box"/></svg></span><div class="g"><div class="s">Library · 10:12</div><div class="t">Your hold is ready for pickup.</div></div><button class="ib" title="Message actions">⋯</button></div>
  <div class="row"><span class="src"><svg><use href="#bell"/></svg></span><div class="g"><div class="s">Front door · 09:57</div><div class="t">Front door</div><div class="s">Someone rang the front doorbell.</div></div><button class="ib" title="Message actions">⋯</button></div>
  </div></div></div></figure>
-<figure id="web-message" class="w"><figcaption>Message detail</figcaption><div class="dw"><div class="m desk">
+<figure id="web-message" class="w"><figcaption>Message detail, choosing how long to mute <span class="k">COW-88</span></figcaption><div class="dw"><div class="m desk">
  <div class="url">cowtail.example/messages/hold</div><div class="top mailbox-nav" data-on="Inbox" data-h></div><div class="pg" style="max-width:768px;margin:auto">
- <div class="chips"><button class="ib" title="Back to messages"><svg><use href="#reply"/></svg></button><button class="ib" title="Mute Library"><svg><use href="#bell"/></svg></button><button class="ib" title="Mark unread"><svg><use href="#inbox"/></svg></button></div>
- <div class="row"><span class="src"><svg><use href="#box"/></svg></span><span>Library · 10:12</span></div><p>Your hold is ready for pickup.</p><a>Pickup details</a></div></div></div></figure>
+ <div class="chips" style="position:relative"><button class="ib" title="Back to messages"><svg><use href="#reply"/></svg></button><span class="g"></span><button class="ib" title="Mute Library"><svg><use href="#bell"/></svg></button><button class="ib" title="Mark unread"><svg><use href="#inbox"/></svg></button>
+  <div class="pop" style="right:0;top:100%;margin-top:6px"><label>Mute Library</label><div class="row"><span class="g">For 1 hour</span><span class="s mono">Today 11:12</span></div><div class="row"><span class="g">Until tomorrow morning</span><span class="s mono">Thu 08:00</span></div><div class="row"><span class="g">Until I turn it back on</span></div></div></div>
+ <div class="row"><span class="src"><svg><use href="#box"/></svg></span><span>Library · 10:12</span></div><div class="s">Notified</div><p>Your hold is ready for pickup.</p><a>Pickup details</a></div></div></div>
+<p class="fn">The line under the sender and title says what became of the message's notification, as on <a href="#ios-message">iOS</a>. Mute opens how long, each choice with the time the server computed; unmuting saves at once.</p></figure>
 
 <figure id="web-activity" class="w"><figcaption>Activity <span class="k">COW-13</span><span class="k">COW-14</span><span class="k">COW-72</span></figcaption>
 <div class="dw"><div class="m desk">
@@ -1042,7 +1051,7 @@ transcoder-7d9f   212m   610Mi      (limit 512Mi)</pre>
  </div>
 </div></div></figure>
 
-<figure id="web-settings" class="w"><figcaption>Settings <span class="k">COW-13</span><span class="k">COW-9</span></figcaption>
+<figure id="web-settings" class="w"><figcaption>Settings <span class="k">COW-13</span><span class="k">COW-9</span><span class="k">COW-88</span></figcaption>
 <div class="dw"><div class="m desk">
  <div class="url">cowtail.example/settings</div>
  <div class="top" data-on="Settings"></div>
@@ -1056,7 +1065,7 @@ transcoder-7d9f   212m   610Mi      (limit 512Mi)</pre>
     <div class="kv"><span>Daily roundup</span><span class="sw on"></span></div>
     <div class="lab"><span>Services</span></div><button class="ib" title="Filter"><svg><use href="#filter"/></svg></button>
     <div class="kv"><span>Library</span><span class="sw on"></span></div>
-    <div class="kv"><span>Front door · Urgent only</span><span class="sw"></span></div>
+    <div class="kv"><span>Front door · Until Thu 08:00</span><span class="sw"></span></div>
     <div class="kv"><span>Allow urgent alerts while muted</span><span class="sw on"></span></div>
     <div class="lab"><span>Account</span></div>
     <div class="kv"><span>Signed in</span><button class="ib" title="Sign out"><svg><use href="#out"/></svg></button></div>

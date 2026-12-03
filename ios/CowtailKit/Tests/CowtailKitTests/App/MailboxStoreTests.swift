@@ -253,6 +253,41 @@ final class MailboxStoreTests: XCTestCase {
         XCTAssertEqual(store.senderErrors["backups"], "This service changed since then.")
     }
 
+    func testATimedMuteShowsWhenItEndsAtOnceAndARefusalPutsTheSwitchBack() async {
+        let api = FakeMailboxAPI(senders: [.fixture("backups", revision: 3)])
+        let store = store(api: api)
+        await store.loadSenders()
+        await api.holdWrites()
+
+        let write = Task { await store.setSender(.notificationsEnabled, false, slug: "backups", duration: .hour) }
+        await api.waitUntilHeld()
+        XCTAssertEqual(store.sender("backups")?.mutedUntil, SenderPreference.inAnHour)
+        await api.releaseHeld(with: CowtailAPIError.refused("This service changed since then."))
+        _ = await write.value
+
+        XCTAssertEqual(store.sender("backups")?.notificationsEnabled, true)
+        XCTAssertNil(store.sender("backups")?.mutedUntil)
+        XCTAssertEqual(store.senderErrors["backups"], "This service changed since then.")
+    }
+
+    func testAMuteFromTheMessageMenuSendsHowLongTheOwnerChose() async {
+        let api = FakeMailboxAPI(senders: [.fixture("backups", revision: 3)])
+        let store = store(api: api)
+        await store.loadSenders()
+
+        await store.toggleMute(slug: "backups", duration: .hour)
+
+        let writes = await api.senderWrites
+        XCTAssertEqual(writes, [SenderWrite(
+            slug: "backups",
+            field: .notificationsEnabled,
+            enabled: false,
+            expectedRevision: nil,
+            duration: .hour
+        )])
+        XCTAssertEqual(store.sender("backups")?.mutedUntil, SenderPreference.inAnHour)
+    }
+
     func testAServiceChangeMadeWhileAnotherIsOnItsWayShowsAtOnceAndIsSentAfterIt() async {
         let api = FakeMailboxAPI(senders: [.fixture("backups", revision: 3)])
         let store = store(api: api)
@@ -306,13 +341,16 @@ private extension MailboxMessageDetail {
 }
 
 private extension SenderPreference {
+    static let inAnHour = Date(timeIntervalSince1970: 1_800_003_600)
+
     static func fixture(_ slug: String, revision: Int) -> SenderPreference {
         SenderPreference(
             sender: MessageSender(slug: slug, name: slug.capitalized),
             revision: revision,
             notificationsEnabled: true,
             allowUrgentWhileMuted: true,
-            mode: .all
+            mode: .all,
+            muteOptions: [MuteOption(duration: .hour, until: inAnHour), MuteOption(duration: .indefinite)]
         )
     }
 }
@@ -322,6 +360,7 @@ private struct SenderWrite: Equatable {
     let field: SenderPreference.Field
     let enabled: Bool
     let expectedRevision: Int?
+    var duration: MuteOption.Duration?
 }
 
 /// Answers like the server: the messages and services it holds, with the owner's writes applied.
@@ -453,6 +492,7 @@ private actor FakeMailboxAPI: MailboxAPIClient {
         slug: String,
         field: SenderPreference.Field,
         enabled: Bool,
+        duration: MuteOption.Duration?,
         expectedRevision: Int?,
         sessionToken _: String
     ) async throws -> SenderPreference {
@@ -460,8 +500,14 @@ private actor FakeMailboxAPI: MailboxAPIClient {
         guard let index = senders.firstIndex(where: { $0.id == slug }) else {
             throw CowtailAPIError.refused("Service not found")
         }
-        senderWrites.append(SenderWrite(slug: slug, field: field, enabled: enabled, expectedRevision: expectedRevision))
-        var saved = senders[index].showing(field, enabled)
+        senderWrites.append(SenderWrite(
+            slug: slug,
+            field: field,
+            enabled: enabled,
+            expectedRevision: expectedRevision,
+            duration: duration
+        ))
+        var saved = senders[index].showing(field, enabled, duration: duration)
         saved.revision = (saved.revision ?? 0) + 1
         senders[index] = saved
         try reply()

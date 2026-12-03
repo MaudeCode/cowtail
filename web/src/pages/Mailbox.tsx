@@ -271,12 +271,12 @@ export function MessageDetail() {
         </Link>
         <MessageTime at={detail.receivedAt} />
       </div>
-      <p className="mt-1 text-xs text-gray-600">
-        {deliveryLine(detail.delivery, detail.source.displayName)}
-      </p>
       {detail.hasTitle && (
         <h1 className="mt-4 text-2xl font-semibold [overflow-wrap:anywhere]">{detail.title}</h1>
       )}
+      <p className="mt-1 text-xs text-gray-600">
+        {deliveryLine(detail.delivery, detail.source.displayName)}
+      </p>
       <p className="my-4 whitespace-pre-wrap text-base [overflow-wrap:anywhere]">{detail.body}</p>
       {detail.links.map((link) => (
         <p key={link.url + link.label}>

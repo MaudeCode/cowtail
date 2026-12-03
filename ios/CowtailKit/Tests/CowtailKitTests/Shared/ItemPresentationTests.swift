@@ -83,6 +83,15 @@ final class ItemPresentationTests: XCTestCase {
         XCTAssertEqual(format(Self.date(30, 9)), "30 Nov 09:00")
     }
 
+    func testAMessagesDeliveryLineSaysWhyANotificationWasHeldBack() {
+        XCTAssertEqual(
+            MailboxDelivery(outcome: .suppressed, reason: .sourceMuted).line(sender: "Library"),
+            "Saved quietly · Library is muted"
+        )
+        XCTAssertEqual(MailboxDelivery(outcome: .suppressed).line(sender: "Library"), "Saved quietly")
+        XCTAssertEqual(MailboxDelivery(outcome: .failed).line(sender: "Library"), "Notification failed")
+    }
+
     func testEvidenceNumbersEachStepAndJoinsItsCommandAndOutput() {
         let steps = [
             EvidenceStep(step: "Read logs", command: "kubectl logs api", output: "OOMKilled"),

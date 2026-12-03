@@ -18,7 +18,11 @@ extension CowtailPreviewFixtures {
         itemID: String? = nil,
         links: [ItemLink] = []
     ) -> MailboxMessageDetail {
-        MailboxMessageDetail(
+        // Backups is muted, so its messages were saved quietly.
+        let delivery = sender == backups
+            ? MailboxDelivery(outcome: .suppressed, reason: .sourceMuted)
+            : MailboxDelivery(outcome: .sent)
+        return MailboxMessageDetail(
             message: MailboxMessage(
                 id: id,
                 sender: sender,
@@ -30,7 +34,8 @@ extension CowtailPreviewFixtures {
                 itemID: itemID
             ),
             body: body,
-            links: links
+            links: links,
+            delivery: delivery
         )
     }
 
@@ -76,13 +81,33 @@ extension CowtailPreviewFixtures {
     /// One grouped push and the messages it announced.
     static let batches = ["batch-morning": ["message-deploy", "message-doorbell"]]
 
+    /// The mute menu's choices as the server computes them: an hour from now, tomorrow at 08:00, or
+    /// with no end.
+    static var muteOptions: [MuteOption] {
+        let morning = Calendar.current.date(
+            bySettingHour: 8,
+            minute: 0,
+            second: 0,
+            of: Calendar.current.date(byAdding: .day, value: 1, to: .now) ?? .now
+        )
+        return [
+            MuteOption(duration: .hour, until: .now.addingTimeInterval(3600)),
+            MuteOption(duration: .morning, until: morning),
+            MuteOption(duration: .indefinite),
+        ]
+    }
+
+    /// Backups is muted until tomorrow morning; every other service notifies.
     static let senderPreferences = [alertmanager, backups, doorbell, hermesSender, deployer].map { sender in
-        SenderPreference(
+        let options = muteOptions
+        return SenderPreference(
             sender: sender,
             revision: 1,
             notificationsEnabled: sender.slug != "backups",
             allowUrgentWhileMuted: true,
-            mode: sender.slug == "backups" ? .urgentOnly : .all
+            mode: sender.slug == "backups" ? .urgentOnly : .all,
+            mutedUntil: sender.slug == "backups" ? options[1].until : nil,
+            muteOptions: options
         )
     }
 }

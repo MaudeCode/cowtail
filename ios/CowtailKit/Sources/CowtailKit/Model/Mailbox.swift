@@ -25,6 +25,34 @@ struct MailboxMessageDetail: Hashable, Sendable {
     var message: MailboxMessage
     let body: String
     var links: [ItemLink] = []
+    var delivery: MailboxDelivery?
+}
+
+/// What became of a message's notification, as the server recorded it.
+struct MailboxDelivery: Hashable, Sendable {
+    enum Outcome: String, Sendable {
+        case sent, suppressed, failed, pending
+    }
+
+    /// Why a suppressed notification was held back.
+    enum Reason: String, Sendable {
+        case sourceMuted = "source_muted"
+        case whenever, maintenance, handled
+    }
+
+    let outcome: Outcome
+    var reason: Reason?
+}
+
+/// One choice of a service's mute menu, with when the server would end it.
+struct MuteOption: Hashable, Sendable {
+    enum Duration: String, Sendable {
+        case hour, morning, indefinite
+    }
+
+    let duration: Duration
+    /// Nil for a mute with no end.
+    var until: Date?
 }
 
 /// The filter behind the Inbox's filter button. The server applies all of it.
@@ -82,14 +110,21 @@ struct SenderPreference: Identifiable, Hashable, Sendable {
     var notificationsEnabled: Bool
     var allowUrgentWhileMuted: Bool
     var mode: Mode
+    /// When the current mute ends. Nil while notifications are on or the mute has no end.
+    var mutedUntil: Date?
+    /// The mute menu's choices, in the server's order.
+    var muteOptions: [MuteOption] = []
 
     var id: String { sender.slug }
 
-    /// The preference as the owner's own write leaves it, until the server answers.
-    func showing(_ field: Field, _ enabled: Bool) -> SenderPreference {
+    /// The preference as the owner's own write leaves it, until the server answers. A write of the
+    /// main switch replaces the end of any mute with the chosen option's.
+    func showing(_ field: Field, _ enabled: Bool, duration: MuteOption.Duration? = nil) -> SenderPreference {
         var shown = self
         switch field {
-        case .notificationsEnabled: shown.notificationsEnabled = enabled
+        case .notificationsEnabled:
+            shown.notificationsEnabled = enabled
+            shown.mutedUntil = enabled ? nil : muteOptions.first { $0.duration == duration ?? .indefinite }?.until
         case .allowUrgentWhileMuted: shown.allowUrgentWhileMuted = enabled
         }
         shown.mode = shown.notificationsEnabled ? .all : shown.allowUrgentWhileMuted ? .urgentOnly : .muted

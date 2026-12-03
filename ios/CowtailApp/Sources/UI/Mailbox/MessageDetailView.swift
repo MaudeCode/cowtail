@@ -81,10 +81,18 @@ struct MessageDetailView: View {
                 title: message.hasTitle ? message.title : nil,
                 titleIdentifier: "text.message.title"
             ) {
-                if let mode = mailbox.sender(message.sender.slug)?.mode, mode != .all {
-                    CowtailStatusBadge(title: mode.label, systemImage: "bell.slash")
+                if let sender = mailbox.sender(message.sender.slug), sender.mode != .all {
+                    CowtailStatusBadge(title: sender.status(), systemImage: "bell.slash")
                         .accessibilityIdentifier("chip.message.sender-mode")
                 }
+            }
+            if let delivery = detail?.delivery {
+                Text(delivery.line(sender: message.sender.name))
+                    .cowtailFont(13)
+                    .foregroundStyle(palette.mutedInk)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.top, 6)
+                    .accessibilityIdentifier("text.message.delivery")
             }
             // A message that is one line of text reads as its own headline.
             Text(detail?.body ?? message.bodyPreview)

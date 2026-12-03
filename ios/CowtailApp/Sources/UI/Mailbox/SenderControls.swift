@@ -1,21 +1,77 @@
 import SwiftUI
 
-/// Mutes or unmutes a message's sender in one tap: a labelled button for a swipe, a menu or a
-/// toolbar. The Undo bar offers to reverse it.
+/// Mutes or unmutes a message's sender: a labelled control for a swipe, a menu or a toolbar. The
+/// Undo bar offers to reverse it.
 struct MuteSenderButton: View {
+    enum Style {
+        /// One tap mutes with no end; holding it chooses how long.
+        case toolbar
+        /// A submenu of how long to mute.
+        case menu
+        /// One tap mutes with no end.
+        case swipe
+    }
+
     let sender: MessageSender
+    var style = Style.toolbar
 
     @Environment(MailboxStore.self) private var mailbox
 
     var body: some View {
-        let isMuted = mailbox.sender(sender.slug)?.notificationsEnabled == false
-        Button(
-            isMuted ? "Unmute \(sender.name)" : "Mute \(sender.name)",
-            systemImage: isMuted ? "bell" : "bell.slash"
-        ) {
-            Task { await mailbox.toggleMute(slug: sender.slug) }
+        let preference = mailbox.sender(sender.slug)
+        let isMuted = preference?.notificationsEnabled == false
+        let options = preference?.muteOptions ?? []
+        let identifier = "button.sender.mute.\(sender.slug)"
+        if isMuted || style == .swipe || options.isEmpty {
+            Button(
+                isMuted ? "Unmute \(sender.name)" : "Mute \(sender.name)",
+                systemImage: isMuted ? "bell" : "bell.slash"
+            ) {
+                Task { await mailbox.toggleMute(slug: sender.slug) }
+            }
+            .accessibilityIdentifier(identifier)
+        } else if style == .toolbar {
+            Menu {
+                durations(options)
+            } label: {
+                Label("Mute \(sender.name)", systemImage: "bell.slash")
+            } primaryAction: {
+                Task { await mailbox.toggleMute(slug: sender.slug) }
+            }
+            .accessibilityIdentifier(identifier)
+        } else {
+            Menu("Mute \(sender.name)", systemImage: "bell.slash") {
+                durations(options)
+            }
+            .accessibilityIdentifier(identifier)
         }
-        .accessibilityIdentifier("button.sender.mute.\(sender.slug)")
+    }
+
+    private func durations(_ options: [MuteOption]) -> some View {
+        MuteDurationItems(slug: sender.slug, options: options) { duration in
+            Task { await mailbox.toggleMute(slug: sender.slug, duration: duration) }
+        }
+    }
+}
+
+/// A mute menu's choices: how long, each with the time the server would end it.
+struct MuteDurationItems: View {
+    let slug: String
+    let options: [MuteOption]
+    let choose: (MuteOption.Duration) -> Void
+
+    var body: some View {
+        ForEach(options, id: \.duration) { option in
+            Button {
+                choose(option.duration)
+            } label: {
+                Text(option.duration.label)
+                if let until = option.until {
+                    Text(ItemFormat.returnTime(until))
+                }
+            }
+            .accessibilityIdentifier("button.sender.mute.\(slug).\(option.duration.rawValue)")
+        }
     }
 }
 
@@ -57,8 +113,9 @@ struct SenderUndoBar: View {
 }
 
 /// Settings' Services section: each registered service's notification switch, and under a muted
-/// one whether its urgent alerts still come through. Every change saves at once. The switch is
-/// the state, so no line repeats it.
+/// one whether its urgent alerts still come through. Turning a service off asks how long first;
+/// every other change saves at once. The switch is the state, so no line repeats it; a temporary
+/// mute shows when it ends.
 struct ServicePreferenceRows: View {
     @Environment(MailboxStore.self) private var mailbox
     @Environment(\.cowtailPalette) private var palette
@@ -74,16 +131,22 @@ struct ServicePreferenceRows: View {
                 .accessibilityIdentifier("empty.settings.services")
         }
         ForEach(mailbox.senders) { service in
-            Toggle(isOn: binding(.notificationsEnabled, service.notificationsEnabled, service)) {
-                HStack(spacing: 12) {
-                    // The name beside it already says which service this is.
-                    ItemSourceIcon(iconURL: service.sender.iconURL, symbol: service.sender.symbol, name: service.sender.name)
-                        .accessibilityHidden(true)
-                    Text(service.sender.name).cowtailFont(16, weight: .medium)
+            HStack(spacing: 12) {
+                // The name beside it already says which service this is.
+                ItemSourceIcon(iconURL: service.sender.iconURL, symbol: service.sender.symbol, name: service.sender.name)
+                    .accessibilityHidden(true)
+                Text(service.sender.name).cowtailFont(16, weight: .medium)
+                Spacer(minLength: 8)
+                if service.mutedUntil != nil {
+                    Text(service.status())
+                        .cowtailFont(13)
+                        .foregroundStyle(palette.mutedInk)
+                        .accessibilityIdentifier("text.service.\(service.id).until")
                 }
+                notificationsControl(service)
+                    .accessibilityIdentifier("toggle.service.\(service.id)")
             }
             .cowtailRow(padding: 8)
-            .accessibilityIdentifier("toggle.service.\(service.id)")
             if !service.notificationsEnabled {
                 Toggle(
                     "Allow urgent alerts",
@@ -98,6 +161,27 @@ struct ServicePreferenceRows: View {
             if let error = mailbox.senderErrors[service.id] {
                 note(error)
             }
+        }
+    }
+
+    /// The service's switch. While it is on, it opens the mute menu.
+    @ViewBuilder
+    private func notificationsControl(_ service: SenderPreference) -> some View {
+        if service.notificationsEnabled, !service.muteOptions.isEmpty {
+            Menu {
+                MuteDurationItems(slug: service.id, options: service.muteOptions) { duration in
+                    Task { await mailbox.setSender(.notificationsEnabled, false, slug: service.id, duration: duration) }
+                }
+            } label: {
+                Toggle(service.sender.name, isOn: .constant(true))
+                    .labelsHidden()
+                    .allowsHitTesting(false)
+            }
+            .accessibilityLabel(service.sender.name)
+            .accessibilityValue("On")
+        } else {
+            Toggle(service.sender.name, isOn: binding(.notificationsEnabled, service.notificationsEnabled, service))
+                .labelsHidden()
         }
     }
 
