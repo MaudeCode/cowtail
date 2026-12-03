@@ -177,6 +177,21 @@ final class MailboxStoreTests: XCTestCase {
         XCTAssertEqual(store.messages.map(\.id), ["m2"])
     }
 
+    func testAMessageThatLeftTheUnreadListKeepsItsRowForItsPage() async {
+        let api = FakeMailboxAPI(messages: [.fixture("m1", unread: true)])
+        let store = store(api: api)
+        await store.load(MailboxFilter(unreadOnly: true))
+        await api.holdWrites()
+
+        let write = Task { await store.setRead(true, messageID: "m1") }
+        await api.waitUntilHeld()
+
+        XCTAssertEqual(store.messages.map(\.id), [])
+        XCTAssertEqual(store.message("m1")?.unread, false)
+        await api.releaseHeld(with: nil)
+        await write.value
+    }
+
     func testMarkAllReadWritesOnceForEachUnreadMessageListed() async {
         let api = FakeMailboxAPI(messages: [
             .fixture("m1", unread: true), .fixture("m2"), .fixture("m3", unread: true),

@@ -115,6 +115,12 @@ final class CowtailStore {
     private(set) var errorMessage: String?
 
     private(set) var details: [String: ItemDetail] = [:]
+
+    /// An item as a list last showed it. Its page opens from this at once, before its own read lands.
+    func listed(itemID: String) -> Item? {
+        ([inbox?.needsYou, inbox?.withHermes, inbox?.upcoming, history.items] + incidents.values.map(\.members))
+            .lazy.compactMap { $0?.first { $0.id == itemID } }.first
+    }
     private(set) var detailReceivedAt: [String: Date] = [:]
     private(set) var detailErrors: [String: String] = [:]
     /// Each item's metric graph at the range last asked for; absent when the server has none.

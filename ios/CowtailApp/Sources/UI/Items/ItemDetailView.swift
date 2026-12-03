@@ -9,7 +9,8 @@ struct ItemDestinationView: View {
 
     var body: some View {
         Group {
-            if let itemID, let detail = store.details[itemID] {
+            // The row that opened the page already holds the item; its timeline follows.
+            if let itemID, let detail = store.details[itemID] ?? store.listed(itemID: itemID).map({ ItemDetail(item: $0, events: []) }) {
                 ItemDetailView(detail: detail)
             } else if let error = store.detailErrors[routeKey] ?? itemID.flatMap({ store.detailErrors[$0] }) {
                 CowtailScreen(title: "Item", identifier: "screen.item-missing", titleDisplayMode: .inline) {
@@ -416,7 +417,7 @@ struct ItemTimeline: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            if showsHeader {
+            if showsHeader, !events.isEmpty {
                 CowtailSectionHeader(title: "Timeline")
             }
             ForEach(events) { event in

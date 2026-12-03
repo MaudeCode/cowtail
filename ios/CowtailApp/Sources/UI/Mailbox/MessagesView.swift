@@ -147,6 +147,7 @@ struct MessageRow: View {
     var showSender: (() -> Void)?
 
     @Environment(MailboxStore.self) private var mailbox
+    @Environment(CowtailStore.self) private var store
     @Environment(\.cowtailPalette) private var palette
 
     private var sender: MessageSender { message.sender }
@@ -198,6 +199,17 @@ struct MessageRow: View {
             .padding(.vertical, 4)
         }
         .accessibilityIdentifier("row.message.\(message.id)")
+        // A row that stays on screen reads its page and its item ahead, so it opens whole.
+        // ponytail: two reads per row scrolled to; a list read that carries the pages replaces them.
+        .task {
+            try? await Task.sleep(for: .milliseconds(250))
+            guard !Task.isCancelled else { return }
+            async let item: Void = readItemAhead()
+            if mailbox.details[message.id] == nil {
+                await mailbox.loadDetail(messageID: message.id)
+            }
+            await item
+        }
         .swipeActions(edge: .trailing, allowsFullSwipe: true) {
             readButton.tint(palette.accent)
             MuteSenderButton(sender: sender)
@@ -209,6 +221,12 @@ struct MessageRow: View {
                 Button("Messages from \(sender.name)", systemImage: "line.3.horizontal.decrease", action: showSender)
                     .accessibilityIdentifier("button.message.from-sender.\(message.id)")
             }
+        }
+    }
+
+    private func readItemAhead() async {
+        if let itemID = message.itemID, store.details[itemID] == nil {
+            await store.loadDetail(itemID: itemID)
         }
     }
 

@@ -12,8 +12,9 @@ struct MessageDetailView: View {
 
     var body: some View {
         Group {
-            if let detail = mailbox.details[id] {
-                page(detail)
+            // The row that opened the page already holds its sender, title and first lines.
+            if let message = mailbox.message(id) {
+                page(message, detail: mailbox.details[id])
             } else if let error = mailbox.detailErrors[id] {
                 CowtailScreen(title: "Message", identifier: "screen.message-missing", titleDisplayMode: .inline) {
                     Text(error)
@@ -35,22 +36,36 @@ struct MessageDetailView: View {
     /// Each load opens the message, which marks it read, until one does. Later ones only read
     /// it, so a message the owner marks unread here stays unread.
     private func load() async {
+        // A listed message names its item, so the item loads beside the message, not after it.
+        let listedItemID = mailbox.message(id)?.itemID
+        async let item: Void = loadItem(listedItemID)
         if opened == id {
             await mailbox.loadDetail(messageID: id)
         } else {
-            await mailbox.loadSenders()
+            async let senders: Void = mailbox.loadSenders()
             if await mailbox.open(messageID: id) {
                 opened = id
             }
+            await senders
         }
-        if let itemID = mailbox.details[id]?.message.itemID {
+        await item
+        // A message opened from a notification names its item only once it has loaded.
+        if listedItemID == nil {
+            await loadItem(mailbox.message(id)?.itemID)
+        }
+    }
+
+    private func loadItem(_ itemID: String?) async {
+        if let itemID {
             await store.loadDetail(itemID: itemID)
         }
     }
 
-    private func page(_ detail: MailboxMessageDetail) -> some View {
-        let message = detail.message
+    private func page(_ message: MailboxMessage, detail: MailboxMessageDetail?) -> some View {
         let item = message.itemID.flatMap { store.details[$0] }
+        // An item's links follow its card. Without the item, the message's own links show.
+        let itemIsMissing = message.itemID.map { store.detailErrors[$0] != nil } ?? true
+        let links = itemIsMissing ? detail?.links ?? [] : []
         return CowtailScreen(title: "", identifier: "screen.message", titleDisplayMode: .inline) {
             EmptyView()
         } actions: {
@@ -72,7 +87,7 @@ struct MessageDetailView: View {
                 }
             }
             // A message that is one line of text reads as its own headline.
-            Text(detail.body)
+            Text(detail?.body ?? message.bodyPreview)
                 .cowtailFont(message.hasTitle ? 17 : 22, weight: message.hasTitle ? .regular : .semibold)
                 .lineSpacing(3)
                 .foregroundStyle(palette.ink)
@@ -90,9 +105,9 @@ struct MessageDetailView: View {
             if let item {
                 // The item's page, here: where it stands, what was done, and its timeline.
                 ItemDetailContent(detail: item, showsBody: false)
-            } else if !detail.links.isEmpty {
+            } else if !links.isEmpty {
                 FlowLayout(spacing: 8) {
-                    ForEach(detail.links, id: \.self) { link in
+                    ForEach(links, id: \.self) { link in
                         CowtailLinkRow(title: link.label, url: link.url)
                     }
                 }
@@ -107,6 +122,8 @@ struct MessageDetailView: View {
                 }
             }
         }
+        // An item that was not read ahead fades in under the message.
+        .animation(.easeOut(duration: 0.2), value: item == nil)
     }
 }
 
