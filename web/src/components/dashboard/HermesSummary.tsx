@@ -45,7 +45,7 @@ export default function HermesSummary({
         <span className="font-mono">{modelLine(status)}</span>
       </KeyValue>
       <KeyValue label="Cron">
-        {failing > 0 && <span className="text-accent-text">{failing} failing ·</span>}
+        {failing > 0 && <span className="text-accent">{failing} failing ·</span>}
         <span>{status.cronJobCount ?? 0} jobs</span>
       </KeyValue>
     </Section>

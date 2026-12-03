@@ -53,11 +53,9 @@ function AddItemDialog({
       open
       aria-label="Add an item"
       onKeyDown={(event) => event.key === "Escape" && onClose()}
-      className="absolute top-full right-0 left-auto z-10 m-0 mt-1.5 grid max-h-[calc(100dvh-64px)] w-[320px] max-w-[calc(100vw-32px)] grid-cols-[minmax(0,1fr)] overflow-y-auto rounded-[10px] border border-gray-200 bg-surface-2 px-3 pt-1 pb-2 text-left text-txt shadow-[0_14px_34px_#000c]"
+      className="absolute top-full right-0 left-auto z-10 m-0 mt-1.5 grid max-h-[calc(100dvh-64px)] w-[320px] max-w-[calc(100vw-32px)] grid-cols-[minmax(0,1fr)] overflow-y-auto rounded-[10px] border border-gray-200 bg-surface-2 px-3 pt-1 pb-2 text-left text-txt shadow-pop"
     >
-      <h3 className="py-1.5 font-mono text-[0.6rem] font-normal uppercase tracking-[0.13em] text-gray-600">
-        Add an item
-      </h3>
+      <h3 className="py-1.5 text-[0.75rem] font-medium text-gray-600">Add an item</h3>
       {candidates.error && <ActionError error={candidates.error} />}
       {candidates.data?.length === 0 && <Empty>No item to add.</Empty>}
       {candidates.data?.map((item) => (
@@ -68,7 +66,7 @@ function AddItemDialog({
           className="flex cursor-pointer items-center justify-between gap-3 border-b border-line py-1.5 text-left text-[0.8rem]"
         >
           <span className="min-w-0 [overflow-wrap:anywhere]">{item.title}</span>
-          <span className="shrink-0 font-mono text-[0.7rem] text-gray-600">
+          <span className="shrink-0 text-[0.7rem] text-gray-600 tabular-nums">
             {formatClock(item.createdAt)}
           </span>
         </button>

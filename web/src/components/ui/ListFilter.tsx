@@ -13,7 +13,7 @@ export default function ListFilter({
       <IconButton
         icon="filter"
         label="Filter"
-        tone={chips.length ? "yes" : "plain"}
+        tone={chips.length ? "on" : "plain"}
         aria-haspopup="dialog"
         aria-expanded={open}
         onClick={() => setOpen(!open)}
@@ -38,7 +38,7 @@ export default function ListFilter({
           onKeyDown={(e) => {
             if (e.key === "Escape") setOpen(false);
           }}
-          className="absolute top-full left-0 z-10 m-0 mt-1.5 grid w-[270px] max-w-[calc(100vw-32px)] gap-2 rounded-[10px] border border-gray-200 bg-surface-2 p-3 text-txt shadow-[0_14px_34px_#000c]"
+          className="absolute top-full left-0 z-10 m-0 mt-1.5 grid w-[270px] max-w-[calc(100vw-32px)] gap-2 rounded-[10px] border border-gray-200 bg-surface-2 p-3 text-txt shadow-pop"
         >
           {children}
         </dialog>

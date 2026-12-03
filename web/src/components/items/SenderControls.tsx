@@ -125,7 +125,7 @@ export function SenderControls({
           <span className="text-xs text-gray-600">{muteStatus(shown)}</span>
         )}
         <span
-          className="font-mono text-xs text-gray-600"
+          className="text-xs text-gray-600 tabular-nums"
           title={`${plural(shown.notificationCount, "notification")}, ${plural(shown.resendCount, "re-send")}`}
         >
           <span aria-hidden="true">{shown.notificationCount}</span>

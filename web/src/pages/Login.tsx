@@ -13,9 +13,9 @@ const OIDC_VARIABLES = [
 ];
 
 const buttonClass =
-  "inline-flex h-9 items-center rounded-[7px] border border-gray-200 bg-surface-2 px-[18px] font-semibold";
+  "inline-flex h-9 items-center rounded-full bg-txt px-[18px] font-semibold text-bg";
 const variablesClass =
-  "mt-2.5 border-l-2 border-gray-200 bg-surface px-2.5 py-2 text-left font-mono text-[0.7rem] text-gray-600";
+  "mt-2.5 rounded-lg bg-fill px-2.5 py-2 text-left font-mono text-[0.7rem] text-txt";
 
 export default function Login() {
   const { data, error, isPending } = useQuery(providersQuery);
@@ -23,7 +23,7 @@ export default function Login() {
   return (
     <main className="grid min-h-screen place-items-center bg-bg px-4 text-[0.8125rem] text-txt">
       <div className="grid max-w-[300px] justify-items-center gap-3.5 text-center">
-        <h1 className="text-xl font-bold tracking-[0.22em] text-accent-text">COWTAIL</h1>
+        <h1 className="text-2xl font-bold">Cowtail</h1>
         {isPending ? null : data?.appleWeb || data?.oidc ? (
           <>
             {data.appleWeb ? (
@@ -44,7 +44,7 @@ export default function Login() {
             <pre className={variablesClass}>{OIDC_VARIABLES.join("\n")}</pre>
           </div>
         ) : (
-          <p role="alert" className="text-accent-text">
+          <p role="alert" className="text-accent">
             {errorMessage(error)}
           </p>
         )}

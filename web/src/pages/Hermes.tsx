@@ -41,7 +41,7 @@ function Cron({ status, now }: { status: Status; now: number }) {
               {job.lastRunAt === undefined ? "never" : `${formatAge(job.lastRunAt, now)} ago`}
             </span>
           </td>
-          <td className="font-mono text-[0.7rem] whitespace-nowrap text-gray-600">
+          <td className="text-[0.7rem] whitespace-nowrap text-gray-600 tabular-nums">
             {job.nextRunAt === undefined ? "–" : `in ${formatUntil(job.nextRunAt, now)}`}
           </td>
         </tr>
@@ -93,7 +93,7 @@ function RecentAnswers({ reply, now }: { reply: HermesStatusResponse; now: numbe
             >
               {result.label}
             </td>
-            <td className="font-mono text-[0.7rem] whitespace-nowrap text-gray-600">
+            <td className="text-[0.7rem] whitespace-nowrap text-gray-600 tabular-nums">
               {formatWhen(answer.answeredAt, now)}
             </td>
           </tr>
@@ -109,7 +109,7 @@ function Limits({ values, order }: { values?: Record<string, unknown>; order?: s
     const value = values?.[key];
     return (
       <KeyValue key={key} label={key}>
-        <span className="font-mono">
+        <span className="tabular-nums">
           {value === null || value === undefined ? "–" : String(value)}
         </span>
       </KeyValue>
@@ -204,7 +204,7 @@ function RunView({
           }
         >
           <span className={toneText[runStatusTone[entry.status]]}>{runResult(entry, now)}</span>·
-          <span className="font-mono text-[0.7rem]">{formatWhen(entry.createdAt, now)}</span>
+          <span className="text-[0.7rem] tabular-nums">{formatWhen(entry.createdAt, now)}</span>
         </KeyValue>
       ))}
     </Section>

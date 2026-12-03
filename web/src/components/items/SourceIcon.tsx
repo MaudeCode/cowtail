@@ -12,10 +12,10 @@ export default function SourceIcon({
   glyph?: IconName;
   large?: boolean;
 }) {
-  const size = large ? "size-[30px]" : "size-[22px]";
+  const size = large ? "size-[30px] rounded-[9px]" : "size-[22px] rounded-md";
   return (
     <span
-      className={`grid shrink-0 place-items-center overflow-hidden rounded-md border border-gray-200 bg-surface-2 text-gray-600 ${size}`}
+      className={`grid shrink-0 place-items-center overflow-hidden bg-surface-2 text-txt ${size}`}
     >
       {source?.iconUrl ? (
         <img src={source.iconUrl} alt="" className="size-full object-cover" />

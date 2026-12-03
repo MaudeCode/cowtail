@@ -12,6 +12,12 @@ const cephTone: Record<HealthResponse["cephStatus"], Tone> = {
   HEALTH_ERR: "now",
 };
 
+const cephLabel: Record<HealthResponse["cephStatus"], string> = {
+  HEALTH_OK: "Healthy",
+  HEALTH_WARN: "Warning",
+  HEALTH_ERR: "Error",
+};
+
 function Pipeline({ health }: { health: HealthResponse }) {
   const pipeline = health.alertPipeline;
   if (!pipeline) return null;
@@ -28,14 +34,12 @@ function watchdogAge(health: HealthResponse) {
 function Nodes({ health }: { health: HealthResponse }) {
   return health.nodes.map((node) => (
     <div key={node.name} className="border-b border-line py-1.5">
-      <div className="flex justify-between font-mono text-[0.75rem]">
-        <span>{node.name}</span>
-        <span className={node.status === "Ready" ? "text-ok" : "text-accent-text"}>
-          {node.status}
-        </span>
+      <div className="flex justify-between text-[0.75rem]">
+        <span className="font-mono">{node.name}</span>
+        <span className={node.status === "Ready" ? "text-ok" : "text-accent"}>{node.status}</span>
       </div>
       <ProgressBar label="CPU" value={node.cpu} />
-      <ProgressBar label="MEM" value={node.memory} />
+      <ProgressBar label="Mem" value={node.memory} />
     </div>
   ));
 }
@@ -59,12 +63,7 @@ function CephLink({ health }: { health: HealthResponse }) {
   }, []);
   if (health.cephStatus === "HEALTH_OK" || !url) return null;
   return (
-    <a
-      href={url}
-      target="_blank"
-      rel="noopener noreferrer"
-      className="text-accent-text hover:underline"
-    >
+    <a href={url} target="_blank" rel="noopener noreferrer" className="underline">
       Ceph dashboard
     </a>
   );
@@ -79,7 +78,9 @@ export default function ClusterHealth({
   health: HealthResponse;
   layout: "home" | "cluster";
 }) {
-  const ceph = <span className={toneText[cephTone[health.cephStatus]]}>{health.cephStatus}</span>;
+  const ceph = (
+    <span className={toneText[cephTone[health.cephStatus]]}>{cephLabel[health.cephStatus]}</span>
+  );
 
   if (layout === "home") {
     return (
@@ -107,7 +108,7 @@ export default function ClusterHealth({
     <div>
       <Section label="Alert pipeline" detail={<Pipeline health={health} />}>
         <KeyValue label="Last Watchdog">
-          <span className="font-mono">{watchdogAge(health)}</span>
+          <span className="tabular-nums">{watchdogAge(health)}</span>
         </KeyValue>
       </Section>
       <SectionLabel

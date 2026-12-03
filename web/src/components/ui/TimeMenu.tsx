@@ -25,11 +25,9 @@ export default function TimeMenu({
       open
       aria-label={label}
       onKeyDown={(event) => event.key === "Escape" && onClose()}
-      className="absolute top-full right-0 left-auto z-10 m-0 mt-1.5 grid w-[300px] grid-cols-[minmax(0,1fr)] max-w-[calc(100vw-32px)] rounded-[10px] border border-gray-200 bg-surface-2 px-3 pt-1 pb-2 text-txt shadow-[0_14px_34px_#000c]"
+      className="absolute top-full right-0 left-auto z-10 m-0 mt-1.5 grid w-[300px] grid-cols-[minmax(0,1fr)] max-w-[calc(100vw-32px)] rounded-[10px] border border-gray-200 bg-surface-2 px-3 pt-1 pb-2 text-txt shadow-pop"
     >
-      <h3 className="py-1.5 font-mono text-[0.6rem] font-normal uppercase tracking-[0.13em] text-gray-600">
-        {label}
-      </h3>
+      <h3 className="py-1.5 text-[0.75rem] font-medium text-gray-600">{label}</h3>
       {choices.map((choice) => (
         <button
           key={choice.key}
@@ -41,7 +39,7 @@ export default function TimeMenu({
         >
           <span>{choice.label}</span>
           {choice.at !== undefined && (
-            <span className="font-mono text-[0.7rem] text-gray-600">
+            <span className="text-[0.7rem] text-gray-600 tabular-nums">
               {formatReturnTime(choice.at, now)}
             </span>
           )}

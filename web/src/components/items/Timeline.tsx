@@ -2,7 +2,7 @@ import type { IncidentEventRecord, ItemEventRecord } from "@maudecode/cowtail-pr
 
 import { outputBlock } from "../ui";
 import { formatClock } from "../../lib/format";
-import { eventText, eventTone, toneFill } from "../../lib/itemPresentation";
+import { eventText, eventTone, eventTypeLabel, toneFill } from "../../lib/itemPresentation";
 
 // The steps behind a Hermes update, collapsed: each a numbered line, then its command and
 // output in one monospace block.
@@ -36,18 +36,18 @@ export default function Timeline({
       {events.map((event, index) => (
         <li
           key={event.id}
-          className={`relative ml-1 border-l pb-3 pl-4 ${index === events.length - 1 ? "border-transparent" : "border-gray-200"}`}
+          className={`relative ml-1 border-l pb-3 pl-4 ${index === events.length - 1 ? "border-transparent" : "border-line"}`}
         >
           <i
             className={`absolute top-1 -left-1 size-[7px] rounded-full ${toneFill[eventTone[event.type]]}`}
           />
-          <time className="float-right font-mono text-[0.65rem] text-gray-600">
+          <time className="float-right text-[0.7rem] text-gray-600 tabular-nums">
             {formatClock(event.at)}
           </time>
-          <div className="font-mono text-[0.6rem] uppercase tracking-[0.08em] text-gray-600">
+          <div className="text-[0.75rem] font-semibold">
             {"itemTitle" in event && event.itemTitle
-              ? `${event.type} · ${event.itemTitle}`
-              : event.type}
+              ? `${eventTypeLabel[event.type]} · ${event.itemTitle}`
+              : eventTypeLabel[event.type]}
           </div>
           <div className="whitespace-pre-wrap [overflow-wrap:anywhere]">{eventText(event)}</div>
           {event.evidence && event.evidence.length > 0 && <Evidence steps={event.evidence} />}

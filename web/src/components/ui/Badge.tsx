@@ -1,30 +1,37 @@
 import type { ReactNode } from "react";
 
+import { sentenceCase } from "../../lib/format";
 import { toneFill, toneText, type Tone } from "../../lib/itemPresentation";
 
-const toneBorder: Record<Tone, string> = {
-  now: "border-[#b8242c99]",
-  today: "border-[#d4880a80]",
-  ok: "border-[#2d9b5280]",
-  info: "border-gray-200",
-  muted: "border-gray-200",
+// A chip sits on the raised surface; a state chip takes a wash of its colour.
+const toneFillSoft: Record<Tone, string> = {
+  now: "bg-accent/15",
+  today: "bg-warn/15",
+  ok: "bg-ok/15",
+  info: "bg-surface-2",
+  muted: "bg-surface-2",
 };
 
 // A small pill: an outcome, a state, a count or a filter.
+// A word the server sends, such as a state or an urgency, reads in sentence case. `raw` keeps an
+// identifier, such as a label's key and value, as it is.
 export default function Badge({
   children,
   tone = "muted",
+  raw = false,
   className = "",
 }: {
   children: ReactNode;
   tone?: Tone;
+  raw?: boolean;
   className?: string;
 }) {
+  const text = !raw && typeof children === "string" ? sentenceCase(children) : children;
   return (
     <span
-      className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full border px-1.5 font-mono text-[0.65rem] leading-4 ${toneText[tone]} ${toneBorder[tone]} ${className}`}
+      className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full px-[7px] text-[0.6875rem] leading-[18px] tabular-nums ${toneText[tone]} ${toneFillSoft[tone]} ${className}`}
     >
-      {children}
+      {text}
     </span>
   );
 }

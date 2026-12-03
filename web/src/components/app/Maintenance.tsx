@@ -90,7 +90,7 @@ function MaintenanceDialog({ onClose }: { onClose: () => void }) {
       open
       aria-label="Maintenance window"
       onKeyDown={(event) => event.key === "Escape" && onClose()}
-      className="absolute top-full right-0 left-auto z-20 m-0 mt-1.5 max-h-[calc(100dvh-64px)] w-[320px] max-w-[calc(100vw-32px)] overflow-y-auto rounded-[10px] border border-gray-200 bg-surface-2 px-3 pt-3 text-left text-txt shadow-[0_14px_34px_#000c]"
+      className="absolute top-full right-0 left-auto z-20 m-0 mt-1.5 max-h-[calc(100dvh-64px)] w-[320px] max-w-[calc(100vw-32px)] overflow-y-auto rounded-[10px] border border-gray-200 bg-surface-2 px-3 pt-3 text-left text-txt shadow-pop"
     >
       <form onSubmit={submit} className="grid gap-2">
         <h3 className="text-[0.9rem] font-semibold">Maintenance window</h3>
@@ -133,7 +133,7 @@ function MaintenanceDialog({ onClose }: { onClose: () => void }) {
           </label>
         )}
         <div>
-          <h4 className="border-b border-gray-200 pt-1.5 pb-1 font-mono text-[0.6rem] font-normal uppercase tracking-[0.13em] text-gray-600">
+          <h4 className="border-b border-line pt-1.5 pb-1 text-[0.75rem] font-medium text-gray-600">
             Silence
           </h4>
           {alertScopes.map(([key, label]) => (
@@ -172,7 +172,7 @@ function MaintenanceDialog({ onClose }: { onClose: () => void }) {
                     onClick={() =>
                       setHeld(on ? held.filter((entry) => entry !== source) : [...held, source])
                     }
-                    className={`cursor-pointer rounded-full border px-1.5 font-mono text-[0.65rem] leading-4 ${on ? "border-gray-400 text-txt" : "border-gray-200 text-gray-600"}`}
+                    className={`cursor-pointer rounded-full px-[7px] text-[0.6875rem] leading-[18px] ${on ? "bg-txt text-bg" : "bg-surface text-gray-600"}`}
                   >
                     {source}
                   </button>
@@ -189,7 +189,7 @@ function MaintenanceDialog({ onClose }: { onClose: () => void }) {
             type="submit"
             disabled={!valid || start.isPending}
             aria-busy={start.isPending}
-            className="h-8 w-full cursor-pointer rounded-[7px] border border-accent bg-accent text-[0.75rem] font-semibold text-txt disabled:cursor-default disabled:opacity-50"
+            className="h-8 w-full cursor-pointer rounded-[7px] bg-txt text-[0.75rem] font-semibold text-bg disabled:cursor-default disabled:opacity-50"
           >
             Start {durationMs >= MINUTE ? formatDuration(durationMs) : ""} window
           </button>
@@ -210,7 +210,7 @@ export function MaintenanceBanners() {
       {windows.data?.active.map((window) => (
         <div
           key={window.id}
-          className="mt-2.5 flex items-center gap-2 rounded-lg border border-[#d4880a80] bg-[#d4880a1a] px-[9px] py-[7px]"
+          className="mt-2.5 flex items-center gap-2 rounded-lg bg-warn/15 px-[9px] py-[7px]"
         >
           <Icon name="wrench" className="size-3.5 text-warn" />
           <div className="min-w-0 flex-1">
@@ -220,7 +220,7 @@ export function MaintenanceBanners() {
               {formatDuration(Math.ceil((window.endsAt - now) / MINUTE) * MINUTE)} left
             </div>
             {window.silenceError && (
-              <p role="alert" className="text-[0.7rem] text-accent-text">
+              <p role="alert" className="text-[0.7rem] text-accent">
                 Alertmanager did not silence these alerts: {window.silenceError}
               </p>
             )}

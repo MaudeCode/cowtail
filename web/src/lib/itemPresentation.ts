@@ -22,7 +22,7 @@ import type {
 export type Tone = "now" | "today" | "ok" | "info" | "muted";
 
 export const toneText: Record<Tone, string> = {
-  now: "text-accent-text",
+  now: "text-accent",
   today: "text-warn",
   ok: "text-ok",
   info: "text-info",
@@ -105,9 +105,9 @@ export const investigationLabel: Record<ItemInvestigationStep, string> = {
 };
 
 export const pipelineLabel: Record<AlertPipelineState, string> = {
-  ok: "pipeline ok",
-  silent: "pipeline silent",
-  not_configured: "pipeline not set up",
+  ok: "Pipeline ok",
+  silent: "Pipeline silent",
+  not_configured: "Pipeline not set up",
 };
 
 export const pipelineTone: Record<AlertPipelineState, Tone> = {
@@ -213,6 +213,23 @@ export const eventTone: Record<ItemEventRecord["type"], Tone> = {
   item_added: "now",
   item_removed: "muted",
   postmortem_written: "info",
+};
+
+// A timeline event's heading, worded as the iOS app words it.
+export const eventTypeLabel: Record<ItemEventRecord["type"], string> = {
+  created: "Arrived",
+  repeated: "Happened again",
+  dispatched: "Sent to Hermes",
+  hermes_update: "Hermes",
+  notified: "Notification",
+  action_taken: "Answer",
+  state_changed: "State changed",
+  resolved: "Resolved",
+  run_started: "Script started",
+  run_finished: "Script finished",
+  item_added: "Added to incident",
+  item_removed: "Removed from incident",
+  postmortem_written: "Postmortem",
 };
 
 export const incidentStateTone: Record<IncidentState, Tone> = {

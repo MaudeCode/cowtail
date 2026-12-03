@@ -280,12 +280,7 @@ export function MessageDetail() {
       <p className="my-4 whitespace-pre-wrap text-base [overflow-wrap:anywhere]">{detail.body}</p>
       {detail.links.map((link) => (
         <p key={link.url + link.label}>
-          <a
-            className="text-accent-text underline"
-            href={link.url}
-            target="_blank"
-            rel="noreferrer"
-          >
+          <a className="underline" href={link.url} target="_blank" rel="noreferrer">
             {link.label}
           </a>
         </p>

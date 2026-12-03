@@ -32,14 +32,14 @@ import { itemGraphQuery, itemQuery } from "../lib/queries";
 function PriorOccurrenceRow({ prior }: { prior: PriorOccurrence }) {
   return (
     <tr>
-      <td className="whitespace-nowrap font-mono text-gray-600">
+      <td className="whitespace-nowrap text-gray-600 tabular-nums">
         {formatShortDate(prior.firedAt)}
       </td>
       <td>
         <Badge tone={outcomeTone[prior.outcome]}>{prior.outcome}</Badge>
       </td>
       <td>{prior.cause}</td>
-      <td className="whitespace-nowrap text-right font-mono text-gray-600">
+      <td className="whitespace-nowrap text-right text-gray-600 tabular-nums">
         {prior.fixCommit?.slice(0, 7) ?? "–"}
       </td>
     </tr>
@@ -56,12 +56,12 @@ function MetricGraphSection({ id }: { id: string }) {
     <Section
       label={<span className="break-all">{data.query}</span>}
       detail={
-        <fieldset className="-my-1 flex overflow-hidden rounded-lg border border-gray-200 normal-case tracking-normal">
+        <fieldset className="-my-1 flex overflow-hidden rounded-full bg-fill p-0.5">
           <legend className="sr-only">Range</legend>
           {itemGraphRanges.map((option) => (
             <label
               key={option}
-              className="w-10 cursor-pointer py-0.5 text-center text-[0.68rem] text-gray-600 has-checked:bg-surface-2 has-checked:font-semibold has-checked:text-txt has-focus-visible:outline"
+              className="w-10 cursor-pointer rounded-full py-0.5 text-center text-[0.68rem] text-gray-600 has-checked:bg-surface-2 has-checked:font-semibold has-checked:text-txt has-focus-visible:outline"
             >
               <input
                 type="radio"
@@ -139,7 +139,7 @@ export default function ItemDetail() {
             {context.length > 0 && (
               <div className="my-2 flex flex-wrap gap-1.5">
                 {context.map(([key, value]) => (
-                  <Badge key={key} className="whitespace-normal [overflow-wrap:anywhere]">
+                  <Badge key={key} raw className="whitespace-normal [overflow-wrap:anywhere]">
                     {key}={value}
                   </Badge>
                 ))}

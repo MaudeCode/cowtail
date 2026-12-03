@@ -50,7 +50,7 @@ function Outcomes({ stats }: { stats: ItemStatsResponse }) {
             <i key={outcome} style={{ flex: count, background: outcomeColor[outcome] }} />
           ))}
       </div>
-      <div className="flex flex-wrap gap-x-3 gap-y-1 font-mono text-[0.6rem] text-gray-600">
+      <div className="flex flex-wrap gap-x-3 gap-y-1 text-[0.65rem] text-gray-600">
         {mix.map(([outcome, count]) => (
           <span key={outcome}>
             <i
@@ -77,12 +77,12 @@ function Picker({
   onChange: (value: string) => void;
 }) {
   return (
-    <label className="grid gap-1 font-mono text-[0.6rem] uppercase tracking-[0.1em] text-gray-600">
+    <label className="grid gap-1 text-[0.75rem] font-medium text-gray-600">
       {label}
       <select
         value={value}
         onChange={(event) => onChange(event.target.value)}
-        className="h-[26px] rounded-lg border border-gray-200 bg-bg px-2 font-sans text-[0.75rem] normal-case tracking-normal text-txt"
+        className="h-[26px] rounded-lg bg-fill px-2 text-[0.75rem] text-txt"
       >
         <option value="">Any</option>
         {options.map((option) => (
@@ -105,13 +105,13 @@ function DateField({
   onChange: (value: string) => void;
 }) {
   return (
-    <label className="grid gap-1 font-mono text-[0.6rem] uppercase tracking-[0.1em] text-gray-600">
+    <label className="grid gap-1 text-[0.75rem] font-medium text-gray-600">
       {label}
       <input
         type="date"
         value={value}
         onChange={(event) => onChange(event.target.value)}
-        className="h-[26px] w-full min-w-0 rounded-lg border border-gray-200 bg-bg px-2 font-sans text-[0.75rem] text-txt"
+        className="h-[26px] w-full min-w-0 rounded-lg bg-fill px-2 text-[0.75rem] text-txt"
       />
     </label>
   );
@@ -216,7 +216,7 @@ export default function History() {
         <Section label="Time to resolve" detail="median · p90">
           {stats.data?.timeToResolve.map((row) => (
             <KeyValue key={row.kind} label={row.kind}>
-              <span className="font-mono">
+              <span className="tabular-nums">
                 {formatDuration(row.medianMs)} · {formatDuration(row.p90Ms)}
               </span>
             </KeyValue>
@@ -225,7 +225,9 @@ export default function History() {
         <Section label="Noise rate">
           {stats.data && (
             <>
-              <div className="pt-2 font-mono text-lg">{formatPercent(stats.data.noiseRate)}</div>
+              <div className="pt-2 text-lg font-semibold tabular-nums">
+                {formatPercent(stats.data.noiseRate)}
+              </div>
               <div className="text-[0.7rem] text-gray-600">
                 {stats.data.outcomeMix.noise} of {stats.data.resolvedCount}
               </div>
