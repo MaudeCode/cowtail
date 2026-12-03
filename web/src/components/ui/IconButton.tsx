@@ -9,6 +9,8 @@ export const buttonTone = {
   on: "bg-txt text-bg",
   yes: "bg-ok/15 text-ok",
   no: "bg-accent/15 text-accent",
+  // No fill: a question mark beside a name, or a status row's action.
+  bare: "text-gray-600 hover:bg-fill",
 } as const;
 
 interface IconButtonProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, "children"> {

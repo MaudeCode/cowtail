@@ -6,7 +6,7 @@ import {
 import { useQuery } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 
-import { Badge, IconButton, KeyValue, QueryError, Section, Switch } from "../components/ui";
+import { Badge, Help, IconButton, KeyValue, QueryError, Section, Switch } from "../components/ui";
 import { SenderSettings } from "../components/items/SenderControls";
 import { urgencyTone } from "../lib/itemPresentation";
 import { sessionQuery, usePreferencesUpdate, useSignOut } from "../lib/queries";
@@ -93,6 +93,13 @@ function Overrides({
   return (
     <Section
       label="Urgency overrides"
+      help={
+        <Help topic="urgency overrides">
+          Gives a service, or one kind of its messages, its own urgency:{" "}
+          <span className="font-mono">factory</span>, or{" "}
+          <span className="font-mono">hermes:failure</span>.
+        </Help>
+      }
       detail={
         <IconButton
           icon="plus"
@@ -167,19 +174,34 @@ export default function Settings() {
   const { preferences } = session;
   const hours = preferences.quietHours;
 
+  // The iOS app's order: Account, Services, Notifications, Urgency overrides.
   return (
     <div className="grid gap-x-[30px] min-[960px]:grid-cols-2">
       <div>
+        <Section label="Account">
+          <KeyValue label="Session">
+            <Badge tone="ok">Active</Badge>
+            <IconButton
+              icon="out"
+              label="Sign out"
+              tone="bare"
+              disabled={signOut.isPending}
+              onClick={() => signOut.mutate()}
+            />
+          </KeyValue>
+          {signOut.error && <QueryError error={signOut.error} />}
+        </Section>
+        <SenderSettings />
+      </div>
+      <div>
         <Section label="Notifications">
           <KeyValue
-            label={
-              <>
-                Quiet hours
-                <div className="text-[0.7rem] text-gray-600">
-                  Holds back <span className="text-warn">today</span> pushes.{" "}
-                  <span className="text-accent">now</span> always pushes.
-                </div>
-              </>
+            label="Quiet hours"
+            help={
+              <Help topic="quiet hours">
+                Holds back <span className="text-warn">today</span> pushes between these times.{" "}
+                <span className="text-accent">now</span> always pushes.
+              </Help>
             }
           >
             <Switch
@@ -205,11 +227,12 @@ export default function Settings() {
             />
           )}
           <KeyValue
-            label={
-              <>
-                Require Face ID for approvals
-                <div className="text-[0.7rem] text-gray-600">Applies on iOS.</div>
-              </>
+            label="Require Face ID for approvals"
+            help={
+              <Help topic="Face ID for approvals">
+                Approvals, and scripts that ask to confirm, need Face ID, so only the iOS app sends
+                them.
+              </Help>
             }
           >
             <Switch
@@ -227,20 +250,6 @@ export default function Settings() {
           </KeyValue>
           {update.error && <QueryError error={update.error} />}
         </Section>
-        <SenderSettings />
-        <Section label="Account">
-          <KeyValue label="Signed in">
-            <IconButton
-              icon="out"
-              label="Sign out"
-              disabled={signOut.isPending}
-              onClick={() => signOut.mutate()}
-            />
-          </KeyValue>
-          {signOut.error && <QueryError error={signOut.error} />}
-        </Section>
-      </div>
-      <div>
         <Overrides
           overrides={preferences.urgencyOverrides}
           order={session.urgencyOverrideOrder}
