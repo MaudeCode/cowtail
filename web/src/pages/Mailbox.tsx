@@ -25,7 +25,8 @@ const listScrollPositions = new Map<string, number>();
 function messageURL(id: string) {
   return "/messages/" + encodeURIComponent(id);
 }
-function StatusMark({ status }: { status: ItemStatus }) {
+function StatusMark({ status }: { status?: ItemStatus }) {
+  if (!status) return null;
   const mark = itemStatusMark[status];
   return <Icon name={mark.icon} label={mark.label} className={`size-3.5 ${toneText[mark.tone]}`} />;
 }
