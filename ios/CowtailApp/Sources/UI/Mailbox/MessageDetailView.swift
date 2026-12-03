@@ -32,15 +32,16 @@ struct MessageDetailView: View {
         .polling(id: id, onPushAndReturn: true) { await load() }
     }
 
-    /// The first load of a visit opens the message, which marks it read. Later ones only read it,
-    /// so a message the owner marks unread here stays unread.
+    /// Each load opens the message, which marks it read, until one does. Later ones only read
+    /// it, so a message the owner marks unread here stays unread.
     private func load() async {
         if opened == id {
             await mailbox.loadDetail(messageID: id)
         } else {
-            opened = id
             await mailbox.loadSenders()
-            await mailbox.open(messageID: id)
+            if await mailbox.open(messageID: id) {
+                opened = id
+            }
         }
         if let itemID = mailbox.details[id]?.message.itemID {
             await store.loadDetail(itemID: itemID)

@@ -64,6 +64,22 @@ final class MailboxStoreTests: XCTestCase {
         XCTAssertEqual(store.unreadCount, 1)
     }
 
+    func testATotalFromAnOlderWriteDoesNotReplaceANewerOne() async {
+        let api = FakeMailboxAPI(messages: [.fixture("m1", unread: true), .fixture("m2", unread: true)])
+        let store = store(api: api)
+        await store.load(MailboxFilter())
+        // The server marks m1 read and counts one unread, but that reply is slow to arrive.
+        await api.holdReadReplies()
+
+        let slow = Task { await store.setRead(true, messageID: "m1") }
+        await api.waitUntilHeld()
+        await store.setRead(true, messageID: "m2")
+        await api.releaseHeld(with: nil)
+        await slow.value
+
+        XCTAssertEqual(store.unreadCount, 0)
+    }
+
     func testMarkingUnreadWhileTheReadIsOnItsWayShowsAtOnceAndIsSentAfterIt() async {
         let api = FakeMailboxAPI(messages: [.fixture("m1", unread: true)])
         let store = store(api: api)
@@ -304,6 +320,7 @@ private actor FakeMailboxAPI: MailboxAPIClient {
 
     private var holdsWrites = false
     private var holdsListReads = false
+    private var holdsReadReplies = false
     private var losesNextReply = false
     private var heldWrite: CheckedContinuation<Error?, Never>?
     private var heldWaiters: [CheckedContinuation<Void, Never>] = []
@@ -319,6 +336,11 @@ private actor FakeMailboxAPI: MailboxAPIClient {
 
     func holdListReads() {
         holdsListReads = true
+    }
+
+    /// The next read write is applied, and its reply waits until the test releases it.
+    func holdReadReplies() {
+        holdsReadReplies = true
     }
 
     /// The next write is applied, then fails as a dropped connection does.
@@ -400,7 +422,12 @@ private actor FakeMailboxAPI: MailboxAPIClient {
         readWrites += 1
         messages[index].message.unread = !read
         try reply()
-        return MailboxReadReply(detail: messages[index], unreadCount: unreadCount)
+        let answer = MailboxReadReply(detail: messages[index], unreadCount: unreadCount)
+        if holdsReadReplies {
+            holdsReadReplies = false
+            try await hold()
+        }
+        return answer
     }
 
     func fetchSenderPreferences(sessionToken _: String) async throws -> [SenderPreference] {

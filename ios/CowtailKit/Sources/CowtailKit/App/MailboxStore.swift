@@ -47,6 +47,8 @@ final class MailboxStore {
     /// Counts the read writes the server has answered. A read from the server notes it before it
     /// asks, so an answer taken before a write settled cannot bring the old flag or count back.
     private var readsSettled = 0
+    /// Two messages' writes overlapped, so their replies' totals may have arrived out of order.
+    private var totalMayBeStale = false
     /// Each message's flag as its last write left it, with the count at which that write settled.
     /// ponytail: one entry per message the owner marked, until sign-out; prune if that grows.
     private var settledUnread: [String: (unread: Bool, at: Int)] = [:]
@@ -149,6 +151,7 @@ final class MailboxStore {
         pendingUnread = [:]
         confirmedUnread = [:]
         readsOnTheirWay = [:]
+        totalMayBeStale = false
         settledUnread = [:]
         hiddenRows = [:]
         senders = []
@@ -336,11 +339,14 @@ final class MailboxStore {
     }
 
     /// Opening a message marks it read on every device. The write goes each time: a cached flag
-    /// can predate a change made elsewhere, and marking read twice changes nothing.
-    func open(messageID id: String) async {
+    /// can predate a change made elsewhere, and marking read twice changes nothing. False when
+    /// there was no message to open, so nothing was marked.
+    @discardableResult
+    func open(messageID id: String) async -> Bool {
         await loadDetail(messageID: id)
-        guard details[id] != nil else { return }
+        guard details[id] != nil else { return false }
         await setRead(true, messageID: id)
+        return true
     }
 
     // MARK: Read state
@@ -355,7 +361,10 @@ final class MailboxStore {
         pendingUnread[id] = !read
         show(unread: !read, messageID: id)
         let session = session
-        await inLine("read:\(id)") { await self.sendRead(read, messageID: id, session: session) }
+        await inLine("read:\(id)") {
+            await self.sendRead(read, messageID: id, session: session)
+            await self.reconcileTotal(session: session)
+        }
     }
 
     private func sendRead(_ read: Bool, messageID id: String, session: Int) async {
@@ -394,6 +403,19 @@ final class MailboxStore {
                 settleRead(read, messageID: id, .unknown)
                 readErrors[id] = Self.unconfirmedMessage
             }
+        }
+    }
+
+    /// Each reply carries the unread total as the server had it then, and the replies of writes
+    /// to different messages can arrive in either order. Once the last of them is answered, the
+    /// server says which total stands.
+    private func reconcileTotal(session: Int) async {
+        guard session == self.session else { return }
+        if !readsOnTheirWay.isEmpty {
+            totalMayBeStale = true
+        } else if totalMayBeStale {
+            totalMayBeStale = false
+            await load(filter)
         }
     }
 
