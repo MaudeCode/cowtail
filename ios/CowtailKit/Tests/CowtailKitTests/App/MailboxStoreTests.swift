@@ -48,6 +48,62 @@ final class MailboxStoreTests: XCTestCase {
         XCTAssertEqual(store.readErrors["m1"], "Message not found")
     }
 
+    func testARefusedReadLeavesAnotherMessagesConfirmedReadAlone() async {
+        let api = FakeMailboxAPI(messages: [.fixture("m1", unread: true), .fixture("m2", unread: true)])
+        let store = store(api: api)
+        await store.load(MailboxFilter())
+        await api.holdWrites()
+
+        let refused = Task { await store.setRead(true, messageID: "m1") }
+        await api.waitUntilHeld()
+        await store.setRead(true, messageID: "m2")
+        await api.releaseHeld(with: CowtailAPIError.refused("Message not found"))
+        await refused.value
+
+        XCTAssertEqual(store.messages.map(\.unread), [true, false])
+        XCTAssertEqual(store.unreadCount, 1)
+    }
+
+    func testMarkingUnreadWhileTheReadIsOnItsWayShowsAtOnceAndIsSentAfterIt() async {
+        let api = FakeMailboxAPI(messages: [.fixture("m1", unread: true)])
+        let store = store(api: api)
+        await store.load(MailboxFilter())
+        await api.holdWrites()
+
+        let read = Task { await store.setRead(true, messageID: "m1") }
+        await api.waitUntilHeld()
+        let unread = Task.immediate { await store.setRead(false, messageID: "m1") }
+        XCTAssertEqual(store.messages.first?.unread, true)
+        XCTAssertEqual(store.unreadCount, 1)
+        await api.releaseHeld(with: nil)
+        await read.value
+        await unread.value
+
+        let writes = await api.readWrites
+        XCTAssertEqual(writes, 2)
+        XCTAssertEqual(store.messages.first?.unread, true)
+        XCTAssertEqual(store.unreadCount, 1)
+    }
+
+    func testAnAnswerThatArrivesAfterSignOutChangesNothing() async {
+        let api = FakeMailboxAPI(messages: [.fixture("m1", unread: true)])
+        let center = FakeNotificationCenter()
+        let store = store(api: api, notificationCenter: center)
+        await store.load(MailboxFilter())
+        await api.holdWrites()
+
+        let write = Task { await store.setRead(true, messageID: "m1") }
+        await api.waitUntilHeld()
+        store.discard()
+        await api.releaseHeld(with: nil)
+        await write.value
+
+        XCTAssertNil(store.unreadCount)
+        XCTAssertTrue(store.details.isEmpty)
+        let badge = await center.badge
+        XCTAssertEqual(badge, 1)
+    }
+
     func testAReadWhoseReplyWasLostIsSettledByTheServerAndNeverSentAgain() async {
         let api = FakeMailboxAPI(messages: [.fixture("m1", unread: true)])
         let store = store(api: api)
@@ -148,6 +204,26 @@ final class MailboxStoreTests: XCTestCase {
         XCTAssertEqual(store.sender("backups")?.notificationsEnabled, true)
         XCTAssertEqual(store.sender("backups")?.revision, 3)
         XCTAssertEqual(store.senderErrors["backups"], "This service changed since then.")
+    }
+
+    func testAServiceChangeMadeWhileAnotherIsOnItsWayShowsAtOnceAndIsSentAfterIt() async {
+        let api = FakeMailboxAPI(senders: [.fixture("backups", revision: 3)])
+        let store = store(api: api)
+        await store.loadSenders()
+        await api.holdWrites()
+
+        let mute = Task { await store.setSender(.notificationsEnabled, false, slug: "backups") }
+        await api.waitUntilHeld()
+        let urgent = Task.immediate { await store.setSender(.allowUrgentWhileMuted, false, slug: "backups") }
+        XCTAssertEqual(store.sender("backups")?.mode, .muted)
+        await api.releaseHeld(with: nil)
+        _ = await mute.value
+        _ = await urgent.value
+
+        let writes = await api.senderWrites.map(\.field)
+        XCTAssertEqual(writes, [.notificationsEnabled, .allowUrgentWhileMuted])
+        XCTAssertEqual(store.sender("backups")?.mode, .muted)
+        XCTAssertEqual(store.sender("backups")?.revision, 5)
     }
 
     func testAServiceChangeWhoseReplyWasLostShowsWhatTheServerSaved() async {

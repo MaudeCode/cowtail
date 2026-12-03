@@ -13,8 +13,8 @@ final class MailboxStore {
 
     private(set) var filter = MailboxFilter()
     private(set) var messages: [MailboxMessage] = []
-    /// The server's unread total, which the app icon's badge shows. Nil until the first read.
-    private(set) var unreadCount: Int?
+    /// The server's unread total as last read. Nil until the first read.
+    private var serverUnreadCount: Int?
     private(set) var historyPending = false
     private(set) var receivedAt: Date?
     private(set) var listError: String?
@@ -37,9 +37,26 @@ final class MailboxStore {
     // MARK: Read state
 
     private(set) var readErrors: [String: String] = [:]
-    /// The unread flag each write on its way shows. Every read from the server shows it still
-    /// applied, so a poll cannot undo a change before the server answers it.
+    /// The unread flag the owner last chose for each message with a write on its way. Every read
+    /// from the server shows it still applied, so a poll cannot undo a change before the server
+    /// answers it.
     private var pendingUnread: [String: Bool] = [:]
+    /// What the server last confirmed for each of those messages: a refusal goes back to it.
+    private var confirmedUnread: [String: Bool] = [:]
+    private var readsOnTheirWay: [String: Int] = [:]
+    /// Rows the unread filter dropped when the owner marked them read, for marking unread again.
+    private var hiddenRows: [String: MailboxMessage] = [:]
+
+    /// The unread total the Inbox and the app icon's badge show: the server's, with the owner's
+    /// unanswered changes applied.
+    var unreadCount: Int? {
+        guard let serverUnreadCount else { return nil }
+        let change = pendingUnread.reduce(0) { sum, write in
+            guard let confirmed = confirmedUnread[write.key], confirmed != write.value else { return sum }
+            return sum + (write.value ? 1 : -1)
+        }
+        return max(0, serverUnreadCount + change)
+    }
 
     // MARK: Services
 
@@ -47,10 +64,34 @@ final class MailboxStore {
     private(set) var sendersError: String?
     private(set) var senderErrors: [String: String] = [:]
     private var undo: SenderUndo?
-    /// Each service as its write on its way shows it, over every read until the server answers.
+    /// Each service as its writes on their way show it, over every read until the server answers.
     private var pendingSenders: [String: SenderPreference] = [:]
+    /// The switches the server has not answered yet for each service, oldest first.
+    private var senderEdits: [String: [SenderEdit]] = [:]
+    /// What the server last confirmed for each of those services.
+    private var confirmedSenders: [String: SenderPreference] = [:]
     /// Bumped each time a service write settles, so a read taken before is discarded.
     private var senderWriteGeneration = 0
+
+    // MARK: Writes
+
+    private struct SenderEdit {
+        let field: SenderPreference.Field
+        let enabled: Bool
+    }
+
+    private enum WriteOutcome<Value> {
+        case confirmed(Value)
+        case refused
+        /// Neither kept nor rolled back until the server says: the change stays as shown.
+        case unknown
+    }
+
+    /// The last write of each message and each service. The next one waits for it.
+    /// ponytail: a finished task stays per key until sign-out; drop settled keys if that grows.
+    private var lines: [String: Task<Void, Never>] = [:]
+    /// Bumped at sign-out, so an answer for the last account is dropped.
+    private var session = 0
 
     private let api: any MailboxAPIClient
     private let sessionToken: @MainActor () async -> String?
@@ -82,12 +123,14 @@ final class MailboxStore {
 
     /// Signing out forgets everything the last account loaded.
     func discard() {
+        session += 1
+        lines = [:]
         loadSequence += 1
         listGeneration += 1
         senderWriteGeneration += 1
         filter = MailboxFilter()
         messages = []
-        unreadCount = nil
+        serverUnreadCount = nil
         historyPending = false
         receivedAt = nil
         listError = nil
@@ -98,11 +141,30 @@ final class MailboxStore {
         detailErrors = [:]
         readErrors = [:]
         pendingUnread = [:]
+        confirmedUnread = [:]
+        readsOnTheirWay = [:]
+        hiddenRows = [:]
         senders = []
         sendersError = nil
         senderErrors = [:]
         pendingSenders = [:]
+        senderEdits = [:]
+        confirmedSenders = [:]
         undo = nil
+    }
+
+    /// Sends one message's or one service's writes one at a time, in the order the owner made them.
+    private func inLine<Value: Sendable>(
+        _ key: String,
+        _ write: @escaping @MainActor () async -> Value
+    ) async -> Value {
+        let earlier = lines[key]
+        let task = Task { @MainActor in
+            await earlier?.value
+            return await write()
+        }
+        lines[key] = Task { @MainActor in _ = await task.value }
+        return await task.value
     }
 
     // MARK: Loading messages
@@ -149,9 +211,10 @@ final class MailboxStore {
             }
 
             listGeneration += 1
+            hiddenRows = [:]
             messages = loaded.map(overlaid)
             cursor = next
-            unreadCount = first.unreadCount
+            serverUnreadCount = first.unreadCount
             historyPending = first.historyPending
             receivedAt = .now
             listError = nil
@@ -202,6 +265,7 @@ final class MailboxStore {
 
     /// The messages one grouped push announced, in the order the push listed them.
     func loadBatch(id: String) async {
+        let session = session
         guard let token = await sessionToken() else {
             batchErrors[id] = Self.signInMessage
             return
@@ -211,7 +275,9 @@ final class MailboxStore {
             var offset: Int? = 0
             var requests = 0
             while let next = offset, requests < Self.mostRequests {
-                guard let page = try await api.fetchBatch(id: id, offset: next, sessionToken: token) else {
+                let page = try await api.fetchBatch(id: id, offset: next, sessionToken: token)
+                guard session == self.session else { return }
+                guard let page else {
                     batchErrors[id] = "These messages could not be found."
                     return
                 }
@@ -222,25 +288,28 @@ final class MailboxStore {
             batches[id] = loaded.map(overlaid)
             batchErrors[id] = nil
         } catch {
-            guard !NetworkErrorClassifier.isCancellation(error) else { return }
+            guard session == self.session, !NetworkErrorClassifier.isCancellation(error) else { return }
             batchErrors[id] = error.localizedDescription
         }
     }
 
     func loadDetail(messageID id: String) async {
+        let session = session
         guard let token = await sessionToken() else {
             detailErrors[id] = Self.signInMessage
             return
         }
         do {
-            if let detail = try await api.fetchMessage(id: id, sessionToken: token) {
+            let detail = try await api.fetchMessage(id: id, sessionToken: token)
+            guard session == self.session else { return }
+            if let detail {
                 show(detail)
                 detailErrors[id] = nil
             } else {
                 detailErrors[id] = "This message could not be found."
             }
         } catch {
-            guard !NetworkErrorClassifier.isCancellation(error) else { return }
+            guard session == self.session, !NetworkErrorClassifier.isCancellation(error) else { return }
             detailErrors[id] = error.localizedDescription
         }
     }
@@ -255,57 +324,79 @@ final class MailboxStore {
 
     // MARK: Read state
 
+    /// Shows the change at once, then sends it after any earlier write to the same message.
     func setRead(_ read: Bool, messageID id: String) async {
-        // One write per message at a time, so a second tap cannot overtake the first.
-        guard pendingUnread[id] == nil else { return }
         readErrors[id] = nil
-        let unreadBefore = shownUnread(id)
-        let countBefore = unreadCount
-        let listBefore = messages
-        let generation = listGeneration
+        if readsOnTheirWay[id, default: 0] == 0 {
+            confirmedUnread[id] = shownUnread(id)
+        }
+        readsOnTheirWay[id, default: 0] += 1
         pendingUnread[id] = !read
+        show(unread: !read, messageID: id)
+        let session = session
+        await inLine("read:\(id)") { await self.sendRead(read, messageID: id, session: session) }
+    }
+
+    private func sendRead(_ read: Bool, messageID id: String, session: Int) async {
         guard let token = await sessionToken() else {
-            pendingUnread[id] = nil
+            guard session == self.session else { return }
+            settleRead(read, messageID: id, .refused)
             readErrors[id] = Self.signInMessage
             return
         }
-        show(unread: !read, messageID: id)
-        if let unreadBefore, unreadBefore == read, let count = unreadCount {
-            unreadCount = max(0, count + (read ? -1 : 1))
-        }
+        guard session == self.session else { return }
 
         do {
             let reply = try await api.setMessageRead(id: id, read: read, sessionToken: token)
-            pendingUnread[id] = nil
-            show(reply.detail)
-            unreadCount = reply.unreadCount
+            guard session == self.session else { return }
+            serverUnreadCount = reply.unreadCount
+            settleRead(read, messageID: id, .confirmed(reply.detail))
             await DeliveredNotifications.show(
                 unreadCount: reply.unreadCount,
                 readMessageIDs: reply.detail.message.unread ? [] : [id],
                 in: notificationCenter
             )
         } catch CowtailAPIError.refused(let message) {
-            pendingUnread[id] = nil
-            if let unreadBefore {
-                show(unread: unreadBefore, messageID: id)
-            }
-            if generation == listGeneration {
-                messages = listBefore
-            }
-            unreadCount = countBefore
+            guard session == self.session else { return }
+            settleRead(read, messageID: id, .refused)
             readErrors[id] = message
         } catch {
             // The write may or may not have landed. Only the server can say which.
-            pendingUnread[id] = nil
-            guard !NetworkErrorClassifier.isCancellation(error) else { return }
+            guard session == self.session else { return }
             do {
-                if let confirmed = try await api.fetchMessage(id: id, sessionToken: token) {
-                    show(confirmed)
-                }
+                let confirmed = try await api.fetchMessage(id: id, sessionToken: token)
+                guard session == self.session else { return }
+                settleRead(read, messageID: id, confirmed.map { .confirmed($0) } ?? .refused)
                 await load(filter)
             } catch {
+                guard session == self.session else { return }
+                settleRead(read, messageID: id, .unknown)
                 readErrors[id] = Self.unconfirmedMessage
             }
+        }
+    }
+
+    /// The server answered the oldest write to this message. Only this message changes: a later
+    /// write still on its way keeps showing, and other messages keep what the server confirmed.
+    private func settleRead(_ read: Bool, messageID id: String, _ outcome: WriteOutcome<MailboxMessageDetail>) {
+        switch outcome {
+        case .confirmed(let detail):
+            confirmedUnread[id] = detail.message.unread
+            details[id] = overlaid(detail)
+        case .refused:
+            break
+        case .unknown:
+            if confirmedUnread[id] == read, let count = serverUnreadCount {
+                serverUnreadCount = max(0, count + (read ? -1 : 1))
+            }
+            confirmedUnread[id] = !read
+        }
+        readsOnTheirWay[id, default: 1] -= 1
+        guard readsOnTheirWay[id] == 0 else { return }
+        readsOnTheirWay[id] = nil
+        pendingUnread[id] = nil
+        if let confirmed = confirmedUnread.removeValue(forKey: id) {
+            show(unread: confirmed, messageID: id)
         }
     }
 
@@ -325,12 +416,19 @@ final class MailboxStore {
     }
 
     /// Shows the flag wherever the message is on screen. Under the unread filter, a message the
-    /// owner marks read leaves the list at once, as the server's next page would have it.
+    /// owner marks read leaves the list at once, as the server's next page would have it, and
+    /// comes back when it is unread again.
     private func show(unread: Bool, messageID id: String) {
-        if filter.unreadOnly, !unread {
-            messages.removeAll { $0.id == id }
-        } else if let index = messages.firstIndex(where: { $0.id == id }) {
-            messages[index].unread = unread
+        if let index = messages.firstIndex(where: { $0.id == id }) {
+            if filter.unreadOnly, !unread {
+                hiddenRows[id] = messages.remove(at: index)
+            } else {
+                messages[index].unread = unread
+            }
+        } else if unread, var row = hiddenRows.removeValue(forKey: id) {
+            // Back where it was: the list is newest first.
+            row.unread = true
+            messages.insert(row, at: messages.firstIndex { $0.receivedAt < row.receivedAt } ?? messages.endIndex)
         }
         for (batchID, batch) in batches {
             if let index = batch.firstIndex(where: { $0.id == id }) {
@@ -383,13 +481,14 @@ final class MailboxStore {
             senders = read.map { pendingSenders[$0.id] ?? $0 }
             sendersError = nil
         } catch {
-            guard !NetworkErrorClassifier.isCancellation(error) else { return }
+            guard generation == senderWriteGeneration, !NetworkErrorClassifier.isCancellation(error) else { return }
             logger.error("load services failed: \(String(describing: error), privacy: .public)")
             sendersError = error.localizedDescription
         }
     }
 
-    /// Flips one switch of one service. The saved service when the server confirmed it.
+    /// Flips one switch of one service: shown at once, then sent after any earlier change to the
+    /// same service. The saved service when the server confirmed this change.
     @discardableResult
     func setSender(
         _ field: SenderPreference.Field,
@@ -397,18 +496,33 @@ final class MailboxStore {
         slug: String,
         expectedRevision: Int? = nil
     ) async -> SenderPreference? {
-        // One write per service at a time, so a refusal never meets a newer change.
-        guard pendingSenders[slug] == nil, let before = sender(slug) else { return nil }
+        guard let current = sender(slug) else { return nil }
         senderErrors[slug] = nil
-        let shown = before.showing(field, enabled)
-        pendingSenders[slug] = shown
-        replace(shown)
+        if senderEdits[slug, default: []].isEmpty {
+            confirmedSenders[slug] = current
+        }
+        senderEdits[slug, default: []].append(SenderEdit(field: field, enabled: enabled))
+        showEdits(slug)
+        let session = session
+        return await inLine("sender:\(slug)") {
+            await self.sendSender(field, enabled, slug: slug, expectedRevision: expectedRevision, session: session)
+        }
+    }
+
+    private func sendSender(
+        _ field: SenderPreference.Field,
+        _ enabled: Bool,
+        slug: String,
+        expectedRevision: Int?,
+        session: Int
+    ) async -> SenderPreference? {
         guard let token = await sessionToken() else {
-            pendingSenders[slug] = nil
-            replace(before)
+            guard session == self.session else { return nil }
+            settleSender(slug, .refused)
             senderErrors[slug] = Self.signInMessage
             return nil
         }
+        guard session == self.session else { return nil }
         // Whatever the outcome, a list read that started before it is out of date.
         defer { senderWriteGeneration += 1 }
 
@@ -420,24 +534,56 @@ final class MailboxStore {
                 expectedRevision: expectedRevision,
                 sessionToken: token
             )
-            pendingSenders[slug] = nil
-            replace(saved)
+            guard session == self.session else { return nil }
+            settleSender(slug, .confirmed(saved))
             return saved
         } catch CowtailAPIError.refused(let message) {
-            pendingSenders[slug] = nil
-            replace(before)
+            guard session == self.session else { return nil }
+            settleSender(slug, .refused)
             senderErrors[slug] = message
         } catch {
             // The change may have landed: read the server before keeping or restoring it.
-            pendingSenders[slug] = nil
-            guard !NetworkErrorClassifier.isCancellation(error) else { return nil }
-            if let read = try? await api.fetchSenderPreferences(sessionToken: token) {
+            guard session == self.session else { return nil }
+            let read = try? await api.fetchSenderPreferences(sessionToken: token)
+            guard session == self.session else { return nil }
+            if let read {
+                settleSender(slug, read.first { $0.id == slug }.map { .confirmed($0) } ?? .refused)
                 senders = read.map { pendingSenders[$0.id] ?? $0 }
             } else {
+                settleSender(slug, .unknown)
                 senderErrors[slug] = Self.unconfirmedMessage
             }
         }
         return nil
+    }
+
+    /// The server answered the oldest change to this service. Later changes still on their way
+    /// keep showing over what it confirmed.
+    private func settleSender(_ slug: String, _ outcome: WriteOutcome<SenderPreference>) {
+        guard var edits = senderEdits[slug], !edits.isEmpty else { return }
+        let answered = edits.removeFirst()
+        switch outcome {
+        case .confirmed(let saved):
+            confirmedSenders[slug] = saved
+        case .refused:
+            break
+        case .unknown:
+            confirmedSenders[slug] = confirmedSenders[slug]?.showing(answered.field, answered.enabled)
+        }
+        senderEdits[slug] = edits
+        showEdits(slug)
+        if edits.isEmpty {
+            senderEdits[slug] = nil
+            confirmedSenders[slug] = nil
+            pendingSenders[slug] = nil
+        }
+    }
+
+    private func showEdits(_ slug: String) {
+        guard let confirmed = confirmedSenders[slug] else { return }
+        let shown = senderEdits[slug, default: []].reduce(confirmed) { $0.showing($1.field, $1.enabled) }
+        pendingSenders[slug] = shown
+        replace(shown)
     }
 
     /// Mutes or unmutes a service from one of its messages, and offers to undo it.
