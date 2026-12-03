@@ -55,10 +55,11 @@ extension Section where Parent == CowtailSectionHeader<EmptyView>, Footer == Emp
 /// A row under a section header: rows are split by hairlines, never boxed.
 private struct CowtailRowModifier: ViewModifier {
     @Environment(\.cowtailPalette) private var palette
+    var padding: CGFloat = 11
 
     func body(content: Content) -> some View {
         content
-            .padding(.vertical, 11)
+            .padding(.vertical, padding)
             .frame(maxWidth: .infinity, alignment: .leading)
             .overlay(alignment: .bottom) {
                 Rectangle()
@@ -69,8 +70,9 @@ private struct CowtailRowModifier: ViewModifier {
 }
 
 extension View {
-    func cowtailRow() -> some View {
-        modifier(CowtailRowModifier())
+    /// `padding` is smaller for a row whose control is already 44 pt tall.
+    func cowtailRow(padding: CGFloat = 11) -> some View {
+        modifier(CowtailRowModifier(padding: padding))
     }
 }
 
@@ -95,37 +97,24 @@ struct CowtailKeyValueRow: View {
     }
 }
 
-/// A link to a page outside the app: a row in a form, a chip on a page, where several sit side
-/// by side. Either is at least 44 pt tall.
+/// A link to a page outside the app: a chip at least 44 pt tall, where several sit side by side.
 struct CowtailLinkRow: View {
     @Environment(\.cowtailPalette) private var palette
 
     let title: String
     let url: URL
-    var isInForm = false
 
     var body: some View {
         Link(destination: url) {
-            if isInForm {
-                HStack {
-                    Text(title).font(.body)
-                    Spacer()
-                    Image(systemName: "arrow.up.right").font(.footnote.weight(.semibold))
-                }
-                .foregroundStyle(palette.ink)
-                .frame(minHeight: 44)
-                .contentShape(.rect)
-            } else {
-                HStack(spacing: 6) {
-                    Text(title).cowtailFont(15, weight: .medium)
-                    Image(systemName: "arrow.up.right").font(.caption.weight(.semibold))
-                }
-                .foregroundStyle(palette.ink)
-                .padding(.horizontal, 14)
-                .frame(minHeight: 44)
-                .background(palette.surfaceRaised, in: Capsule())
-                .contentShape(.capsule)
+            HStack(spacing: 6) {
+                Text(title).cowtailFont(15, weight: .medium)
+                Image(systemName: "arrow.up.right").font(.caption.weight(.semibold))
             }
+            .foregroundStyle(palette.ink)
+            .padding(.horizontal, 14)
+            .frame(minHeight: 44)
+            .background(palette.surfaceRaised, in: Capsule())
+            .contentShape(.capsule)
         }
     }
 }

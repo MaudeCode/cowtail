@@ -67,31 +67,36 @@ struct ServicePreferenceRows: View {
             note(error)
         } else if mailbox.senders.isEmpty {
             Text("No service has sent a message yet.")
+                .cowtailFont(15)
                 .foregroundStyle(palette.mutedInk)
+                .cowtailRow()
                 .accessibilityIdentifier("empty.settings.services")
         }
         ForEach(mailbox.senders) { service in
             Toggle(isOn: binding(.notificationsEnabled, service.notificationsEnabled, service)) {
-                HStack(spacing: 10) {
+                HStack(spacing: 12) {
                     // The name beside it already says which service this is.
                     ItemSourceIcon(iconURL: service.sender.iconURL, symbol: service.sender.symbol, name: service.sender.name)
                         .accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(service.sender.name).font(.body)
+                        Text(service.sender.name).cowtailFont(16, weight: .medium)
                         Text(service.mode.label)
-                            .font(.footnote)
-                            .foregroundStyle(palette.mutedInk)
+                            .cowtailFont(13)
+                            .foregroundStyle(service.notificationsEnabled ? palette.mutedInk : palette.warning)
                     }
                 }
             }
+            .cowtailRow(padding: 8)
             .accessibilityIdentifier("toggle.service.\(service.id)")
             if !service.notificationsEnabled {
                 Toggle(
                     "Allow urgent alerts while muted",
                     isOn: binding(.allowUrgentWhileMuted, service.allowUrgentWhileMuted, service)
                 )
-                .font(.subheadline)
-                .padding(.leading, 32)
+                .cowtailFont(15)
+                // Under the service's name, past its icon.
+                .padding(.leading, 48)
+                .cowtailRow()
                 .accessibilityIdentifier("toggle.service.\(service.id).urgent")
             }
             if let error = mailbox.senderErrors[service.id] {
@@ -110,5 +115,6 @@ struct ServicePreferenceRows: View {
         Text(text)
             .cowtailFont(13)
             .foregroundStyle(palette.accent)
+            .cowtailRow()
     }
 }

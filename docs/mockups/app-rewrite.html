@@ -249,7 +249,7 @@ figcaption{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:13px
 .ios .bk,.ios .tabs .on,.ios .bt.pl,.ios .cell.btn{color:var(--tx)}
 .ios .bc.pro,.ios .bt.pro{background:var(--tx);color:var(--bg)}
 .ios .sa.rd{background:var(--tx);color:var(--bg)}
-/* A list is plain: rows on the canvas with hairlines. Only a form keeps grouped cells. */
+/* A list or a page of rows is plain: rows on the canvas with hairlines. Only a sheet's form keeps grouped cells. */
 .ios:not(.form) .grp{background:none;border-radius:0}
 .ios:not(.form) .cell{padding:9px 4px}
 .ios:not(.form) .cell.ic+.cell::before,.ios:not(.form) .cell+.cell.ic::before{left:44px}
@@ -699,58 +699,52 @@ figcaption{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:13px
 </div></figure>
 
 <figure id="ios-settings"><figcaption>Settings <span class="k">COW-12</span><span class="k">COW-9</span><span class="k">COW-59</span><span class="k">COW-62</span><span class="k">COW-87</span></figcaption>
-<div class="m phone ios form" data-tab="Settings">
+<div class="m phone ios" data-tab="Settings">
  <div class="lt">Settings</div>
  <div class="lst">
   <div class="sh"><span>Account</span></div>
   <div class="grp">
-   <div class="cell"><span class="g">Signed in with Pocket ID</span></div>
-   <div class="cell des">Sign out</div>
+   <div class="cell ic"><span class="src"><svg><use href="#face"/></svg></span><span class="g">Alex Owner<div class="s">Signed in with Apple</div></span><button class="tb" title="Sign out"><svg><use href="#out"/></svg></button></div>
   </div>
   <div class="sh"><span>Services</span></div>
   <div class="grp">
    <div class="cell ic"><span class="src"><svg><use href="#bell"/></svg></span><span class="g">Alertmanager<div class="s">Notifications on</div></span><span class="sw on"></span></div>
-   <div class="cell ic"><span class="src"><svg><use href="#box"/></svg></span><span class="g">Backups<div class="s">Urgent only</div></span><span class="sw"></span></div>
+   <div class="cell ic"><span class="src"><svg><use href="#box"/></svg></span><span class="g">Backups<div class="s c-today">Urgent only</div></span><span class="sw"></span></div>
    <div class="cell" style="padding-left:44px"><span class="g">Allow urgent alerts while muted</span><span class="sw on"></span></div>
    <div class="cell ic"><span class="src"><svg><use href="#box"/></svg></span><span class="g">Doorbell<div class="s">Notifications on</div></span><span class="sw on"></span></div>
   </div>
   <div class="sh"><span>Notifications</span></div>
   <div class="grp">
-   <div class="cell"><span class="g">Push alerts</span><span class="v">Ready</span></div>
-   <div class="cell tp"><span class="g">Quiet hours<div class="s">Holds back <span class="c-today">today</span> pushes. <span class="c-now">now</span> always pushes.</div></span><span class="sw on"></span></div>
-   <div class="cell"><span class="g">From</span><span class="pill">22:00</span></div>
-   <div class="cell"><span class="g">To</span><span class="pill">07:30</span></div>
+   <div class="cell"><span class="g">Push notifications</span><span class="chip c-ok">Ready</span></div>
+   <div class="cell tp"><span class="g">Quiet hours<div class="s">Holds back Today notifications. Urgent ones still arrive.</div></span><span class="sw on"></span></div>
+   <div class="cell"><span class="g">Between</span><span class="pill">22:00</span><span class="s">and</span><span class="pill">07:30</span></div>
    <div class="cell"><span class="g">Require Face ID for approvals</span><span class="sw on"></span></div>
    <div class="cell"><span class="g">Daily roundup</span><span class="sw on"></span></div>
   </div>
-  <div class="sh"><span>Urgency overrides</span><button class="bc" title="Add override" style="background:none;color:var(--acct)"><svg><use href="#plus"/></svg></button></div>
+  <div class="sh"><span>Urgency overrides</span><button class="tb" title="Add override"><svg><use href="#plus"/></svg></button></div>
   <div class="grp">
-   <div class="cell"><span class="g mono">factory</span><span class="v">whenever <svg><use href="#updown"/></svg></span></div>
-   <div class="cell"><span class="g mono">hermes:failure</span><span class="v c-now">now <svg><use href="#updown"/></svg></span></div>
-   <div class="cell"><span class="g mono">deployer:done</span><span class="v">whenever <svg><use href="#updown"/></svg></span></div>
+   <div class="cell"><span class="g mono">factory</span><span class="v">Whenever <svg><use href="#updown"/></svg></span></div>
+   <div class="cell"><span class="g mono">hermes:failure</span><span class="v c-now">Urgent <svg><use href="#updown"/></svg></span></div>
+   <div class="cell"><span class="g mono">deployer:done</span><span class="v">Whenever <svg><use href="#updown"/></svg></span></div>
   </div>
   <div class="sh"><span>Appearance</span></div>
   <div class="grp">
-   <div class="cell"><span class="g">Theme</span><span class="v">Cowtail <svg><use href="#updown"/></svg></span></div>
-   <div class="cell"><span class="g">Mode</span><span class="v">System <svg><use href="#updown"/></svg></span></div>
+   <div class="cell"><span class="g">Mode</span><span class="seg" style="width:150px"><span class="on">System</span><span>Light</span><span>Dark</span></span></div>
+   <div class="cell"><span class="g">Theme</span><span class="seg" style="width:150px"><span class="on">Cowtail</span><span>Graphite</span></span></div>
   </div>
   <div class="sh"><span>Devices</span></div>
   <div class="grp">
-   <div class="cell"><span class="g">iPhone</span><span class="v">this device</span></div>
-   <div class="cell"><span class="g">iPad</span><span class="v">seen 3d ago</span></div>
+   <div class="cell"><span class="g">iPhone</span><span class="v">Seen 1m ago</span></div>
+   <div class="cell"><span class="g">iPad</span><span class="v">Seen 3d ago</span></div>
   </div>
   <div class="sh"><span>Developer</span></div>
-  <div class="grp"><div class="cell"><span class="g">Developer</span><svg class="chv"><use href="#chev"/></svg></div></div>
+  <div class="grp"><div class="cell"><span class="g">Push diagnostics</span><svg class="chv"><use href="#chev"/></svg></div></div>
   <div class="sh"><span>Links</span></div>
-  <div class="grp">
-   <div class="cell"><span class="g">Public site</span><svg class="chv"><use href="#link"/></svg></div>
-   <div class="cell"><span class="g">Convex query endpoint</span><svg class="chv"><use href="#link"/></svg></div>
-   <div class="cell"><span class="g">Alert write endpoint</span><svg class="chv"><use href="#link"/></svg></div>
-   <div class="cell"><span class="g">Push registration endpoint</span><svg class="chv"><use href="#link"/></svg></div>
-  </div>
+  <div class="lks"><span class="lk">Public site<svg><use href="#link"/></svg></span><span class="lk">Convex query endpoint<svg><use href="#link"/></svg></span><span class="lk">Alert write endpoint<svg><use href="#link"/></svg></span><span class="lk">Push registration endpoint<svg><use href="#link"/></svg></span></div>
+  <div class="s" style="padding:18px 4px 0">Cowtail 0.23.1 (412)</div>
  </div>
 </div>
-<p class="fn">An inset-grouped <code>Form</code> with the app's seven sections, in this order. Developer pushes the diagnostics, the developer-mode switch and their buttons.</p></figure>
+<p class="fn">The same page as every other: the canvas, the leading title, section headings and plain rows split by hairlines, with the app's eight sections in this order. No grouped grey cells. The account is one row with Sign out as an icon. A muted service's mode is amber. Push notifications carry their state as a chip, and the step that finishes setup as an icon beside it. Quiet hours are one row, Between and its two times. Mode and Theme are segments, all in view. Links are chips. The version ends the page. Unfolded, the sections sit in two columns: Account, Services and Devices on the left, the rest on the right. Push diagnostics pushes the developer-mode switch, the diagnostics and their buttons.</p></figure>
 
 <figure id="ios-signin"><figcaption>Signed out, then notifications <span class="k">COW-34</span><span class="k">COW-63</span></figcaption>
 <div class="pair">
@@ -1210,7 +1204,7 @@ $ du -sh /var/lib/* | sort -h | tail -3
 <li>Wording is plain language. A status reads as a sentence case phrase such as Healthy, Fixed or Investigation failed, never a raw value such as HEALTH_OK or hermes_update. Labels are sentence case, never uppercase.</li>
 <li>Three tabs: Inbox, Activity, Settings. Inbox is every message from every service. Activity is the work behind them: rows for Cluster, Hermes and History, each with its status, above Needs you, Hermes is on it and Upcoming. A notification opens the exact message it delivered, or exactly the messages a grouped one announced, and Back returns to the Inbox.</li>
 <li>Inbox and Activity use a <code>NavigationSplitView</code>. It places the list next to the selection at regular width and pushes the selection at compact width. The list never hides, so an empty second column is never the whole screen. Navigation-bar titles are large on a tab’s root.</li>
-<li>Content is a <code>List</code> or <code>Form</code> with system sections and headers. A list is plain: rows on the canvas, separated by hairlines, with a rounded neutral fill on the selected row. Settings is an inset-grouped <code>Form</code> with Account, Services, Notifications, Urgency overrides, Appearance, Devices, Developer and Links, in that order. Services lists every registered service with its notification switch and, under a muted one, Allow urgent alerts while muted; each change saves at once. A section's count sits in its header.</li>
+<li>Content is a <code>List</code>, or a scrolling page of rows, with section headings. Either is plain: rows on the canvas, separated by hairlines, with a rounded neutral fill on the selected row. Only a sheet keeps a grouped <code>Form</code>. Settings is such a page with Account, Services, Notifications, Urgency overrides, Appearance, Devices, Developer and Links, in that order, and two columns of them when unfolded. Services lists every registered service with its notification switch and, under a muted one, Allow urgent alerts while muted; each change saves at once. A section's count sits in its header.</li>
 <li>Page actions are toolbar items in the navigation bar: Mark all as read and the filter on Inbox, Mark as read or unread and Mute on a message, maintenance on Activity, the filter on History, Add, Request postmortem and Resolve on an incident.</li>
 <li>Per-row actions are swipe actions and a context menu. Rows carry no buttons, and a tap anywhere on a row opens it. A trailing full swipe acknowledges, and Snooze follows it; without Acknowledge there is no full swipe. A leading swipe approves or unsnoozes. A long press shows every action the server lists for the item, then its alert calls.</li>
 <li>The item page is answer first: sender, time, title and body, then one card with the item's standing in words, its root cause and action, and its facts as chips. Links follow as chips, then details, timeline, graph and past occurrences. A message that belongs to an item shows the same page under its own sender and title. The actions float over the bottom of the page as glass buttons, with no bar behind them, and never sit in the chip row.</li>
@@ -1219,7 +1213,7 @@ $ du -sh /var/lib/* | sort -h | tail -3
 <li>Sheets use detents: medium for Snooze, large for a maintenance window, each with Cancel in its bar and a prominent submit. A reply or a note is a system alert with a text field.</li>
 <li>With no session, the app's root is the sign-in screen instead of the tabs: Sign in with Apple and Pocket ID, then one skippable step that asks for notification permission, then the tabs. Signing out returns there.</li>
 <li>Buttons use system styles at system sizes: <code>.glass</code>, <code>.glassProminent</code> in ink for Approve and a sheet's submit, <code>role: .destructive</code> for Deny, Sign out and similar. Every control has a hit area of at least 44 × 44 pt.</li>
-<li>In-content and toolbar actions are icon buttons with accessible names. Swipe actions, context-menu items, alert and sheet buttons, a <code>Form</code>'s action rows such as Sign out, the sign-in and notification steps, and notification actions carry text labels as the system draws them. Text also stays on a question's answer options and a script action on an item.</li>
+<li>In-content and toolbar actions are icon buttons with accessible names. Swipe actions, context-menu items, alert and sheet buttons, the sign-in and notification steps, and notification actions carry text labels as the system draws them. Text also stays on a question's answer options and a script action on an item.</li>
 <li>Text and glyphs scale with Dynamic Type everywhere; nothing uses a fixed point size. A completed action plays success haptic feedback, and a refused one plays error feedback.</li>
 </ul>
 

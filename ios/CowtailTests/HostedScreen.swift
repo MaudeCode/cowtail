@@ -148,10 +148,15 @@ final class HostedScreen {
         }
     }
 
-    /// The order these elements come in down the screen's list, scrolled from top to bottom: a
-    /// list renders only the rows on screen, so a tall one never shows every element at once.
+    /// The order these elements come in down the screen's list or scrolling page, scrolled from
+    /// top to bottom: a list renders only the rows on screen, so a tall one never shows every
+    /// element at once.
     func scrolledOrder(of identifiers: [String], file: StaticString = #filePath, line: UInt = #line) throws -> [String] {
-        let list = try XCTUnwrap(firstView(ofType: UICollectionView.self), file: file, line: line)
+        let list = try XCTUnwrap(
+            firstView(ofType: UICollectionView.self) ?? firstView(ofType: UIScrollView.self),
+            file: file,
+            line: line
+        )
         var observed: [String] = []
         let top = -list.adjustedContentInset.top
         let step = list.bounds.height / 2

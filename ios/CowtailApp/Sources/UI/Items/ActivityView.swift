@@ -163,6 +163,8 @@ struct CowtailScreen<Header: View, Actions: View, Content: View>: View {
     let identifier: String
     var titleDisplayMode: NavigationBarItem.TitleDisplayMode = .large
     var isList = false
+    /// A page of controls sits on the canvas, as a list does. A page being read is lighter.
+    var isPage = true
     var contentMaxWidth: CGFloat = CowtailDesignGuide.readingWidth
     @Environment(\.cowtailPalette) private var palette
     // A toolbar caps the text size its content sees, so the title's sizes are scaled out here.
@@ -178,6 +180,7 @@ struct CowtailScreen<Header: View, Actions: View, Content: View>: View {
         identifier: String,
         titleDisplayMode: NavigationBarItem.TitleDisplayMode = .large,
         isList: Bool = false,
+        isPage: Bool = true,
         contentMaxWidth: CGFloat = CowtailDesignGuide.readingWidth,
         @ViewBuilder header: @escaping () -> Header = { EmptyView() },
         @ViewBuilder actions: @escaping () -> Actions = { EmptyView() },
@@ -188,6 +191,7 @@ struct CowtailScreen<Header: View, Actions: View, Content: View>: View {
         self.identifier = identifier
         self.titleDisplayMode = titleDisplayMode
         self.isList = isList
+        self.isPage = isPage
         self.contentMaxWidth = contentMaxWidth
         self.header = header
         self.actions = actions
@@ -195,7 +199,7 @@ struct CowtailScreen<Header: View, Actions: View, Content: View>: View {
     }
 
     var body: some View {
-        CowtailCanvas(isPage: !isList) {
+        CowtailCanvas(isPage: isPage && !isList) {
             if isList {
                 List {
                     Group {
