@@ -12,7 +12,7 @@ struct MessagesView: View {
         CowtailScreen(title: "Inbox", subtitle: subtitle, identifier: "screen.inbox", isList: true) {
             EmptyView()
         } actions: {
-            if mailbox.messages.contains(where: \.unread) {
+            if mailbox.readAll != nil {
                 CowtailIconButton(title: "Mark all as read", systemImage: "envelope.open", style: .borderless) {
                     Task { await mailbox.markAllRead() }
                 }
@@ -28,11 +28,11 @@ struct MessagesView: View {
             if let error = mailbox.listError {
                 RefreshFailureBanner(receivedAt: mailbox.receivedAt, error: error) { await mailbox.load(filter) }
             }
-            ForEach(mailbox.senderErrors.sorted { $0.key < $1.key }, id: \.key) { error in
-                Text(error.value)
+            ForEach(Array(actionErrors.enumerated()), id: \.offset) { _, error in
+                Text(error)
                     .cowtailFont(12)
                     .foregroundStyle(palette.accent)
-                    .accessibilityIdentifier("text.inbox.sender-error")
+                    .accessibilityIdentifier("text.inbox.action-error")
             }
 
             if mailbox.receivedAt == nil {
@@ -66,6 +66,11 @@ struct MessagesView: View {
         }
         .task { await mailbox.loadSenders() }
         .refreshable { await mailbox.load(filter) }
+    }
+
+    /// Why Mark all as read or a service's switch did not save, above the list.
+    private var actionErrors: [String] {
+        [mailbox.readAllError].compactMap { $0 } + mailbox.senderErrors.sorted { $0.key < $1.key }.map(\.value)
     }
 
     /// How many are unread, under the title.

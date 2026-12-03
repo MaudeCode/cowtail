@@ -93,6 +93,11 @@ internal protocol APIProtocol: Sendable {
     /// - Remark: HTTP `PUT /me/messages/{id}/read`.
     /// - Remark: Generated from `#/paths//me/messages/{id}/read/put(setMailboxRead)`.
     func setMailboxRead(_ input: Operations.SetMailboxRead.Input) async throws -> Operations.SetMailboxRead.Output
+    /// Mark every unread message received up to a time read, from one sender or all
+    ///
+    /// - Remark: HTTP `PUT /me/messages/read`.
+    /// - Remark: Generated from `#/paths//me/messages/read/put(markAllMailboxRead)`.
+    func markAllMailboxRead(_ input: Operations.MarkAllMailboxRead.Input) async throws -> Operations.MarkAllMailboxRead.Output
     /// Read the messages named by a batch notification
     ///
     /// - Remark: HTTP `GET /me/messages/batches/{id}`.
@@ -423,6 +428,19 @@ extension APIProtocol {
     ) async throws -> Operations.SetMailboxRead.Output {
         try await setMailboxRead(Operations.SetMailboxRead.Input(
             path: path,
+            headers: headers,
+            body: body
+        ))
+    }
+    /// Mark every unread message received up to a time read, from one sender or all
+    ///
+    /// - Remark: HTTP `PUT /me/messages/read`.
+    /// - Remark: Generated from `#/paths//me/messages/read/put(markAllMailboxRead)`.
+    internal func markAllMailboxRead(
+        headers: Operations.MarkAllMailboxRead.Input.Headers = .init(),
+        body: Operations.MarkAllMailboxRead.Input.Body
+    ) async throws -> Operations.MarkAllMailboxRead.Output {
+        try await markAllMailboxRead(Operations.MarkAllMailboxRead.Input(
             headers: headers,
             body: body
         ))

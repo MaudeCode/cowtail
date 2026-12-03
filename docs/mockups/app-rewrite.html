@@ -371,7 +371,7 @@ figcaption{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:13px
 <p class="legend">Native iOS layout, following Apple's Human Interface Guidelines: see <a href="#rules-ios">iOS rules</a>. Light and dark follow the system appearance.</p>
 <div class="grid">
 
-<figure id="ios-inbox"><figcaption>Inbox <span class="k">COW-87</span><span class="k">COW-95</span></figcaption>
+<figure id="ios-inbox"><figcaption>Inbox <span class="k">COW-87</span><span class="k">COW-95</span><span class="k">COW-94</span></figcaption>
 <div class="m phone ios" data-tab="Inbox">
  <div class="nb"><span class="sp"></span><span class="tg"><button class="tb" title="Mark all as read"><svg><use href="#mail"/></svg></button><button class="tb" title="Filter"><svg><use href="#filter"/></svg></button></span></div>
  <div class="lt">Inbox</div>
@@ -930,12 +930,13 @@ COWTAIL_OWNER_OIDC_SUBJECT</pre></div></div>
  </div>
 </div></div></figure>
 
-<figure id="web-home" class="w"><figcaption>All messages</figcaption><div class="dw"><div class="m desk">
+<figure id="web-home" class="w"><figcaption>All messages <span class="k">COW-94</span></figcaption><div class="dw"><div class="m desk">
  <div class="url">cowtail.example/</div><div class="top mailbox-nav" data-on="Inbox" data-h></div><div class="pg" style="max-width:768px;margin:auto">
- <div class="row"><h2 class="g">All messages</h2><button class="ib" title="Activity"><svg><use href="#layers"/></svg></button></div><div class="chips"><button class="ib" title="Filter"><svg><use href="#filter"/></svg></button><span class="s">2 unread</span></div>
+ <div class="row"><h2 class="g">All messages</h2><button class="ib" title="Activity"><svg><use href="#layers"/></svg></button></div><div class="chips"><button class="ib" title="Filter"><svg><use href="#filter"/></svg></button><span class="g"></span><span class="s">2 unread</span><button class="ib" title="Mark all as read"><svg><use href="#check"/></svg></button></div>
  <div class="row"><span class="src"><svg><use href="#box"/></svg></span><div class="g"><div class="s">Library · 10:12</div><div class="t">Your hold is ready for pickup.</div></div><button class="ib" title="Message actions">⋯</button></div>
  <div class="row"><span class="src"><svg><use href="#bell"/></svg></span><div class="g"><div class="s">Front door · 09:57</div><div class="t">Front door</div><div class="s">Someone rang the front doorbell.</div></div><button class="ib" title="Message actions">⋯</button></div>
- </div></div></div></figure>
+ </div></div></div>
+<p class="fn">Mark all as read shows while the server offers it with the list: some unread message from the sender the filter names, or from anyone, is no newer than the newest one listed. It marks read every such message, pages not yet loaded included; search and Unread only do not narrow it. The rows show read at once and come back if the server refuses. A batch's page does not offer it.</p></figure>
 <figure id="web-message" class="w"><figcaption>Message of an item, choosing how long to mute <span class="k">COW-88</span><span class="k">COW-99</span><span class="k">COW-90</span></figcaption><div class="dw"><div class="m desk rd">
  <div class="url">cowtail.example/messages/osd</div><div class="top mailbox-nav" data-on="Inbox" data-h></div><div class="pg rdm">
  <div class="chips" style="position:relative"><button class="ib" title="Back to messages"><svg><use href="#reply"/></svg></button><span class="g"></span><button class="ib" title="Mute Alertmanager"><svg><use href="#bell"/></svg></button><button class="ib" title="Mark unread"><svg><use href="#inbox"/></svg></button>

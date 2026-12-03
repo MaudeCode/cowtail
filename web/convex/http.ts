@@ -93,6 +93,8 @@ import {
   mailboxPageQuerySchema,
   mailboxReadRequestSchema,
   mailboxReadResponseSchema,
+  mailboxReadAllRequestSchema,
+  mailboxReadAllResponseSchema,
   mailboxBatchQuerySchema,
   mailboxBatchResponseSchema,
   mailboxPushRoutingSchema,
@@ -3225,6 +3227,18 @@ app.get("/api/me/messages/:id", async (c) => {
   return c.json(
     mailboxMessageResponseSchema.parse({ ok: true, message: wireMailboxMessage(message) }),
   );
+});
+
+app.put("/api/me/messages/read", async (c) => {
+  const auth = await requireAppSession(c);
+  if ("error" in auth) return auth.error;
+  const parsed = mailboxReadAllRequestSchema.safeParse(await c.req.json().catch(() => null));
+  if (!parsed.success) return jsonError(formatIssues(parsed.error.issues));
+  const result = await c.env.runMutation((internal as any).mailbox.readAll, {
+    userId: auth.userId,
+    ...parsed.data,
+  });
+  return c.json(mailboxReadAllResponseSchema.parse({ ok: true, ...result }));
 });
 
 app.put("/api/me/messages/:id/read", async (c) => {

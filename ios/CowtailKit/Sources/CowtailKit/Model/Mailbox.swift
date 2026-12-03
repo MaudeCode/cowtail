@@ -97,6 +97,19 @@ struct MailboxPage: Sendable {
     /// The server is still importing messages from before the mailbox existed.
     var historyPending = false
     var nextCursor: String?
+    /// On a first page, the Mark all as read request the server offers while anything is left to mark.
+    var readAll: MailboxReadAll?
+}
+
+/// Marks read every unread message received at or before `before`, from `senderSlug` alone when set.
+struct MailboxReadAll: Hashable, Sendable {
+    var before: Date
+    var senderSlug: String?
+
+    /// Whether the request reaches this message.
+    func covers(_ message: MailboxMessage) -> Bool {
+        message.receivedAt <= before && (senderSlug == nil || message.sender.slug == senderSlug)
+    }
 }
 
 struct MailboxBatchPage: Sendable {

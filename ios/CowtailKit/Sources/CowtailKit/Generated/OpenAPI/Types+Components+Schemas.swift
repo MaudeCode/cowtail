@@ -2682,6 +2682,8 @@ extension Components {
             internal var historyPending: Swift.Bool
             /// - Remark: Generated from `#/components/schemas/MailboxPage/nextCursor`.
             internal var nextCursor: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/MailboxPage/readAll`.
+            internal var readAll: Components.Schemas.MailboxReadAllRequest?
             /// Creates a new `MailboxPage`.
             ///
             /// - Parameters:
@@ -2690,18 +2692,21 @@ extension Components {
             ///   - badge:
             ///   - historyPending:
             ///   - nextCursor:
+            ///   - readAll:
             internal init(
                 ok: Swift.Bool,
                 messages: [Components.Schemas.MailboxRow],
                 badge: Swift.Int,
                 historyPending: Swift.Bool,
-                nextCursor: Swift.String? = nil
+                nextCursor: Swift.String? = nil,
+                readAll: Components.Schemas.MailboxReadAllRequest? = nil
             ) {
                 self.ok = ok
                 self.messages = messages
                 self.badge = badge
                 self.historyPending = historyPending
                 self.nextCursor = nextCursor
+                self.readAll = readAll
             }
             internal enum CodingKeys: String, CodingKey {
                 case ok
@@ -2709,6 +2714,7 @@ extension Components {
                 case badge
                 case historyPending
                 case nextCursor
+                case readAll
             }
         }
         /// - Remark: Generated from `#/components/schemas/MailboxRow`.
@@ -2803,6 +2809,44 @@ extension Components {
                 case unread
                 case itemId
                 case workload
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/MailboxReadAllRequest`.
+        internal struct MailboxReadAllRequest: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/MailboxReadAllRequest/source`.
+            internal var source: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/MailboxReadAllRequest/before`.
+            internal var before: Swift.Int
+            /// Creates a new `MailboxReadAllRequest`.
+            ///
+            /// - Parameters:
+            ///   - source:
+            ///   - before:
+            internal init(
+                source: Swift.String? = nil,
+                before: Swift.Int
+            ) {
+                self.source = source
+                self.before = before
+            }
+            internal enum CodingKeys: String, CodingKey {
+                case source
+                case before
+            }
+            internal init(from decoder: any Swift.Decoder) throws {
+                let container = try decoder.container(keyedBy: CodingKeys.self)
+                self.source = try container.decodeIfPresent(
+                    Swift.String.self,
+                    forKey: .source
+                )
+                self.before = try container.decode(
+                    Swift.Int.self,
+                    forKey: .before
+                )
+                try decoder.ensureNoAdditionalProperties(knownKeys: [
+                    "source",
+                    "before"
+                ])
             }
         }
         /// - Remark: Generated from `#/components/schemas/MailboxReadResponse`.
@@ -3056,6 +3100,35 @@ extension Components {
                 try decoder.ensureNoAdditionalProperties(knownKeys: [
                     "read"
                 ])
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/MailboxReadAllResponse`.
+        internal struct MailboxReadAllResponse: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/MailboxReadAllResponse/ok`.
+            internal var ok: Swift.Bool
+            /// - Remark: Generated from `#/components/schemas/MailboxReadAllResponse/badge`.
+            internal var badge: Swift.Int
+            /// - Remark: Generated from `#/components/schemas/MailboxReadAllResponse/changed`.
+            internal var changed: Swift.Int
+            /// Creates a new `MailboxReadAllResponse`.
+            ///
+            /// - Parameters:
+            ///   - ok:
+            ///   - badge:
+            ///   - changed:
+            internal init(
+                ok: Swift.Bool,
+                badge: Swift.Int,
+                changed: Swift.Int
+            ) {
+                self.ok = ok
+                self.badge = badge
+                self.changed = changed
+            }
+            internal enum CodingKeys: String, CodingKey {
+                case ok
+                case badge
+                case changed
             }
         }
         /// - Remark: Generated from `#/components/schemas/MailboxBatch`.

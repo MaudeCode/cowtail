@@ -290,6 +290,100 @@ test("the mailbox opens a body-only message and marks it read", async () => {
   expect(writes()).toEqual([{ read: true }, { read: false }]);
 });
 
+describe("Mark all as read", () => {
+  const row = (id: string, receivedAt: number) => ({
+    id,
+    source: { slug: "library", displayName: "Library" },
+    title: `Notice ${id}`,
+    hasTitle: true,
+    bodyPreview: "",
+    receivedAt,
+    unread: true,
+  });
+  const listed = [row("new", NOW), row("old", NOW - 60_000)];
+  // The server offers the request while anything is left to mark.
+  const page = (unread: boolean, readAll?: object) => ({
+    ok: true,
+    badge: unread ? 5 : 3,
+    historyPending: false,
+    messages: listed.map((m) => ({ ...m, unread })),
+    ...(unread ? { readAll } : {}),
+  });
+  const dots = () => screen.queryAllByLabelText("Unread").length;
+  const writes = (calls: { method: string; body: unknown }[]) =>
+    calls.filter((c) => c.method === "PUT").map((c) => c.body);
+
+  test("sends the server's request, shows the listed messages read at once, and a refusal puts them back", async () => {
+    let answer!: (reply: unknown) => void;
+    const { calls } = stubApi({
+      ...signedIn({ "GET /actions/api/me/messages": page(true, { before: NOW }) }),
+      "PUT /actions/api/me/messages/read": new Promise((resolve) => {
+        answer = resolve;
+      }),
+    });
+    renderApp("/");
+    await userEvent.click(await screen.findByRole("button", { name: "Mark all as read" }));
+
+    expect(writes(calls)).toEqual([{ before: NOW }]);
+    expect(dots()).toBe(0);
+    expect(screen.getByText("3 unread")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Mark all as read" })).toBeNull();
+    answer({ status: 400, body: { ok: false, error: "Invalid before" } });
+    expect(await screen.findByRole("alert")).toHaveTextContent("Invalid before");
+    expect(dots()).toBe(2);
+    expect(screen.getByText("5 unread")).toBeInTheDocument();
+  });
+
+  test("a message marked unread while Mark all as read is on its way is sent after it", async () => {
+    let answer!: (reply: unknown) => void;
+    const { calls } = stubApi({
+      ...signedIn({ "GET /actions/api/me/messages": page(true, { before: NOW }) }),
+      "PUT /actions/api/me/messages/read": new Promise((resolve) => {
+        answer = resolve;
+      }),
+      "PUT /actions/api/me/messages/new/read": { status: 409, body: { ok: false, error: "Later" } },
+    });
+    renderApp("/");
+    await userEvent.click(await screen.findByRole("button", { name: "Mark all as read" }));
+    await userEvent.click(screen.getByRole("button", { name: "Actions for Notice new" }));
+    await userEvent.click(screen.getByRole("button", { name: "Mark unread" }));
+
+    expect(writes(calls)).toEqual([{ before: NOW }]);
+    answer({ ok: true, badge: 3, changed: 2 });
+    await waitFor(() => expect(writes(calls)).toEqual([{ before: NOW }, { read: false }]));
+  });
+
+  test("a lost answer stays unconfirmed until a list read from the server settles it", async () => {
+    const readAll = { before: NOW, source: "library" };
+    let landed = false;
+    let listFails = false;
+    const { calls } = stubApi({
+      ...signedIn(),
+      get "GET /actions/api/me/messages?source=library"() {
+        return listFails ? { status: 502, body: "Bad gateway" } : page(!landed, readAll);
+      },
+      get "PUT /actions/api/me/messages/read"() {
+        landed = listFails = true;
+        return { status: 502, body: "Bad gateway" };
+      },
+    });
+    const { queryClient } = renderApp("/?source=library");
+    await userEvent.click(await screen.findByRole("button", { name: "Mark all as read" }));
+
+    await waitFor(() => expect(queryClient.isMutating()).toBe(0));
+    expect(writes(calls)).toEqual([readAll]);
+    expect(dots()).toBe(0);
+    expect(await screen.findAllByText("Waiting for Cowtail to confirm read status.")).toHaveLength(
+      2,
+    );
+    listFails = false;
+    await queryClient.invalidateQueries({ queryKey: ["mailbox"] });
+    expect(await screen.findByText("3 unread")).toBeInTheDocument();
+    expect(dots()).toBe(0);
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+});
+
 const uncounted = {
   alertOnce: false,
   alertOnceOffered: false,

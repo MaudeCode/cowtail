@@ -90,12 +90,21 @@ export const mailboxMessageResponseSchema = z.object({
   ok: z.literal(true),
   message: mailboxDetailSchema,
 });
+// Marks read every unread message received at or before `before`, from `source` alone when
+// given. `before` is the newest message the client shows, so one that arrives meanwhile stays
+// unread. Search text and the unread filter are not parameters.
+export const mailboxReadAllRequestSchema = z
+  .strictObject({ source: nonEmptyStringSchema.optional(), before: timestampSchema })
+  .meta({ id: "MailboxReadAllRequest" });
 export const mailboxPageResponseSchema = z.object({
   ok: z.literal(true),
   messages: z.array(mailboxRowSchema),
   badge: z.number().int().nonnegative(),
   historyPending: z.boolean(),
   nextCursor: nonEmptyStringSchema.optional(),
+  // On a first page, while Mark all as read has something to mark: the request that marks
+  // every unread message up to the newest one this page lists, from the filtered sender.
+  readAll: mailboxReadAllRequestSchema.optional(),
 });
 export const mailboxPageQuerySchema = z.object({
   source: nonEmptyStringSchema.optional(),
@@ -108,6 +117,14 @@ export const mailboxReadRequestSchema = z.strictObject({ read: z.boolean() });
 export const mailboxReadResponseSchema = mailboxMessageResponseSchema.extend({
   badge: z.number().int().nonnegative(),
 });
+// `badge` is the unread count once the first batch is applied; `changed` counts that batch.
+export const mailboxReadAllResponseSchema = z
+  .object({
+    ok: z.literal(true),
+    badge: z.number().int().nonnegative(),
+    changed: z.number().int().nonnegative(),
+  })
+  .meta({ id: "MailboxReadAllResponse" });
 export const mailboxBatchQuerySchema = mailboxPageQuerySchema
   .omit({ cursor: true, limit: true })
   .extend({
@@ -120,6 +137,7 @@ export const mailboxBatchResponseSchema = z.object({
   nextOffset: z.number().int().nonnegative().optional(),
 });
 export type MailboxRow = z.infer<typeof mailboxRowSchema>;
+export type MailboxReadAllRequest = z.infer<typeof mailboxReadAllRequestSchema>;
 export type MailboxDetail = z.infer<typeof mailboxDetailSchema>;
 export type MailboxDelivery = z.infer<typeof mailboxDeliverySchema>;
 
