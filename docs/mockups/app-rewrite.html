@@ -314,6 +314,13 @@ figcaption{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:13px
 .desk .url{background:var(--sf)}
 /* Lists sit on the canvas; the message, item or incident being read sits on the lighter surface. */
 .desk.rd{background:var(--sf)}
+/* The page being read: a readable measure, the standing between hairlines, links as buttons. */
+.desk .rdm{max-width:600px;margin:0 auto}
+.desk .ans{display:grid;gap:9px;margin-top:16px;padding:12px 0;border-top:1px solid var(--ln);border-bottom:1px solid var(--ln)}
+.desk .ans b{display:flex;align-items:center;gap:8px;font-size:15px}.desk .ans b .s{margin-left:auto;font-weight:400}
+.desk .ans .dot.i{background:var(--info)}
+.desk .lks{padding:14px 0 0}.desk .lk{min-height:26px;padding:0 9px;border-radius:7px;background:var(--fill);font-weight:400}.desk .lk svg{width:11px;height:11px;color:var(--mut)}
+.desk h3.ti{font-size:22px;font-weight:600;margin:14px 0 2px}
 </style>
 </head>
 <body>
@@ -921,12 +928,21 @@ COWTAIL_OWNER_OIDC_SUBJECT</pre></div></div>
  <div class="row"><span class="src"><svg><use href="#box"/></svg></span><div class="g"><div class="s">Library · 10:12</div><div class="t">Your hold is ready for pickup.</div></div><button class="ib" title="Message actions">⋯</button></div>
  <div class="row"><span class="src"><svg><use href="#bell"/></svg></span><div class="g"><div class="s">Front door · 09:57</div><div class="t">Front door</div><div class="s">Someone rang the front doorbell.</div></div><button class="ib" title="Message actions">⋯</button></div>
  </div></div></div></figure>
-<figure id="web-message" class="w"><figcaption>Message detail, choosing how long to mute <span class="k">COW-88</span></figcaption><div class="dw"><div class="m desk rd">
- <div class="url">cowtail.example/messages/hold</div><div class="top mailbox-nav" data-on="Inbox" data-h></div><div class="pg" style="max-width:768px;margin:auto">
- <div class="chips" style="position:relative"><button class="ib" title="Back to messages"><svg><use href="#reply"/></svg></button><span class="g"></span><button class="ib" title="Mute Library"><svg><use href="#bell"/></svg></button><button class="ib" title="Mark unread"><svg><use href="#inbox"/></svg></button>
-  <div class="pop" style="right:0;top:100%;margin-top:6px"><label>Mute Library</label><div class="row"><span class="g">For 1 hour</span><span class="s tn">Today 11:12</span></div><div class="row"><span class="g">Until tomorrow morning</span><span class="s tn">Thu 08:00</span></div><div class="row"><span class="g">Until I turn it back on</span></div></div></div>
- <div class="row"><span class="src"><svg><use href="#box"/></svg></span><span>Library · 10:12</span></div><div class="s">Notified</div><p>Your hold is ready for pickup.</p><a>Pickup details</a></div></div></div>
-<p class="fn">The line under the sender and title says what became of the message's notification, as on <a href="#ios-message">iOS</a>. Mute opens how long, each choice with the time the server computed; unmuting saves at once.</p></figure>
+<figure id="web-message" class="w"><figcaption>Message of an item, choosing how long to mute <span class="k">COW-88</span><span class="k">COW-99</span></figcaption><div class="dw"><div class="m desk rd">
+ <div class="url">cowtail.example/messages/osd</div><div class="top mailbox-nav" data-on="Inbox" data-h></div><div class="pg rdm">
+ <div class="chips" style="position:relative"><button class="ib" title="Back to messages"><svg><use href="#reply"/></svg></button><span class="g"></span><button class="ib" title="Mute Alertmanager"><svg><use href="#bell"/></svg></button><button class="ib" title="Mark unread"><svg><use href="#inbox"/></svg></button>
+  <div class="pop" style="right:0;top:100%;margin-top:6px"><label>Mute Alertmanager</label><div class="row"><span class="g">For 1 hour</span><span class="s tn">Today 11:12</span></div><div class="row"><span class="g">Until tomorrow morning</span><span class="s tn">Thu 08:00</span></div><div class="row"><span class="g">Until I turn it back on</span></div></div></div>
+ <div class="row" style="border:0;margin-top:10px"><span class="src"><svg><use href="#bell"/></svg></span><span class="t">Alertmanager</span><span class="s tn">Dec 3, 10:12</span></div>
+ <h3 class="ti">CephOSDNearFull</h3><div class="s">Notified</div>
+ <p style="font-size:14px;margin:12px 0">OSD 4 is 88% full. Rebalance or add a disk before it reaches 95%.</p>
+ <div class="ans"><b><i class="dot i"></i>Hermes is investigating</b><div class="s">Checking which pools grew in the last day</div>
+  <div class="chips"><span class="chip">Alert</span><span class="chip c-now">Now</span><span class="chip">3 times</span><span class="g"></span><button class="ib" title="Acknowledge"><svg><use href="#ack"/></svg></button><button class="ib" title="Snooze"><svg><use href="#clock"/></svg></button></div></div>
+ <div class="lks"><span class="lk">Ceph dashboard<svg><use href="#link"/></svg></span></div>
+ <div class="lab"><span>Details</span></div><div class="chips" style="margin-top:8px"><span class="chip">namespace=storage</span><span class="chip">osd=4</span></div>
+ <div class="lab"><span>Timeline</span></div>
+ <ol class="tl"><li class="al"><time>10:12</time><div class="ty">Arrived</div>Created, open</li><li><time>10:12</time><div class="ty">Sent to Hermes</div>Investigation sent to Hermes</li><li><time>10:12</time><div class="ty">Notification</div>Push sent</li></ol>
+ </div></div></div>
+<p class="fn">The line under the title says what became of the message's notification, as on <a href="#ios-message">iOS</a>. A message of an item shows the item's standing, chips and actions, then its links, details, timeline, graph and past occurrences, the same block as <a href="#web-item">the item page</a>, with no link away to it. A message without an item shows its own links as buttons under its body. Mute opens how long, each choice with the time the server computed; unmuting saves at once.</p></figure>
 
 <figure id="web-activity" class="w"><figcaption>Activity <span class="k">COW-13</span><span class="k">COW-14</span><span class="k">COW-72</span></figcaption>
 <div class="dw"><div class="m desk">
@@ -991,59 +1007,53 @@ COWTAIL_OWNER_OIDC_SUBJECT</pre></div></div>
 </div></div>
 <p class="fn">History opens on the last 24 hours, shown as a removable <code>last 24h</code> chip; the server measures the window. The Range picker widens it, Any lists all time, and a From or To date replaces it.</p></figure>
 
-<figure id="web-item" class="w"><figcaption>Item detail <span class="k">COW-13</span><span class="k">COW-21</span><span class="k">COW-22</span><span class="k">COW-18</span></figcaption>
+<figure id="web-item" class="w"><figcaption>Item detail <span class="k">COW-13</span><span class="k">COW-21</span><span class="k">COW-22</span><span class="k">COW-18</span><span class="k">COW-99</span></figcaption>
 <div class="dw"><div class="m desk rd">
  <div class="url">cowtail.example/items/j57d2k</div>
  <div class="top" data-on="Inbox"></div>
- <div class="pg">
-  <div class="row" style="border-bottom:1px solid var(--ln2);padding:14px 0 12px;align-items:center"><span class="src" style="width:30px;height:30px"><svg><use href="#bell"/></svg></span><div class="g"><div class="s">Alertmanager · media / transcoder-7d9f</div><div class="t" style="font-size:17px">KubePodCrashLooping</div></div><button class="ib" title="Mute sender"><svg><use href="#bell"/></svg></button><span class="chips"><span class="chip">Alert</span><span class="chip c-now">Now</span><span class="chip c-ok">Resolved</span><span class="chip">×6</span><span class="chip"><svg><use href="#layers"/></svg>Media outage</span><span class="tag">COW-18</span></span><div class="acts" style="margin-left:14px"><button class="ib" title="Acknowledge"><svg><use href="#ack"/></svg></button><button class="ib" title="Snooze"><svg><use href="#clock"/></svg></button><button class="ib" title="Open in Grafana"><svg><use href="#link"/></svg></button></div></div>
-  <div class="cols" style="grid-template-columns:1fr 1fr">
-   <div>
-    <div class="lab"><span>Timeline</span></div>
-    <ol class="tl">
-     <li class="al"><time>09:12</time><div class="ty">Arrived</div>Fired, critical</li>
-     <li><time>09:12</time><div class="ty">Sent to Hermes</div>Investigation sent to Hermes</li>
-     <li><time>09:12</time><div class="ty">Notification</div>Push sent, time-sensitive</li>
-     <li class="al"><time>09:17</time><div class="ty">Happened again</div>Fired again, ×6</li>
-     <li class="u"><time>09:20</time><div class="ty">Answer</div>You acknowledged</li>
-     <li><time>09:20</time><div class="ty">State changed</div>open → acked</li>
-     <li class="h"><time>09:31</time><div class="ty">Hermes <span class="tag">COW-21</span></div>Raised the memory limit to 1Gi. Pod stable for 5m.
-      <details open><summary>Evidence · 3 steps</summary>
-       <div class="s" style="margin-top:6px">1 · Read the last termination state</div><pre>$ kubectl -n media describe pod transcoder-7d9f | grep -A3 "Last State"
+ <div class="pg rdm">
+  <div class="row" style="border:0;margin-top:6px"><span class="src"><svg><use href="#bell"/></svg></span><span class="t">Alertmanager</span><span class="s tn">Dec 3, 09:12</span><span class="g"></span><button class="ib" title="Mute Alertmanager"><svg><use href="#bell"/></svg></button></div>
+  <h3 class="ti">KubePodCrashLooping</h3><div class="s mono">media / transcoder-7d9f</div>
+  <p style="font-size:14px;margin:12px 0">Pod <span class="mono">transcoder-7d9f</span> restarted 6 times in 10 minutes.</p>
+  <div class="ans"><b><i class="dot"></i>Fixed<span class="s">after 19m</span></b>
+   <div><div class="s">Root cause</div>OOMKilled 4 times. Limit 512Mi, peak 610Mi.</div>
+   <div><div class="s">Action</div>Hermes raised the limit to 1Gi at 09:31.</div>
+   <div class="chips"><span class="chip">Alert</span><span class="chip c-now">Now</span><span class="chip">6 times</span><span class="chip"><svg><use href="#layers"/></svg>Media outage</span><span class="tag">COW-18</span></div></div>
+  <div class="lks"><span class="lk">Grafana panel<svg><use href="#link"/></svg></span><span class="lk">Runbook<svg><use href="#link"/></svg></span></div>
+  <div class="lab"><span>Details</span></div>
+  <div class="chips" style="margin-top:8px"><span class="chip">namespace=media</span><span class="chip">severity=critical</span><span class="chip">container=worker</span></div>
+  <div class="lab"><span>Fix</span></div>
+  <div class="kv"><span>Raise transcoder memory limit to 1Gi</span><span class="mono">a41c9e2</span></div>
+  <div class="lab"><span>Timeline</span></div>
+  <ol class="tl">
+   <li class="al"><time>09:12</time><div class="ty">Arrived</div>Fired, critical</li>
+   <li><time>09:12</time><div class="ty">Sent to Hermes</div>Investigation sent to Hermes</li>
+   <li><time>09:12</time><div class="ty">Notification</div>Push sent, time-sensitive</li>
+   <li class="al"><time>09:17</time><div class="ty">Happened again</div>Fired again, ×6</li>
+   <li class="h"><time>09:31</time><div class="ty">Hermes <span class="tag">COW-21</span></div>Raised the memory limit to 1Gi. Pod stable for 5m.
+    <details open><summary>Evidence · 2 steps</summary>
+     <div class="s" style="margin-top:6px">1 · Read the last termination state</div><pre>$ kubectl -n media describe pod transcoder-7d9f | grep -A3 "Last State"
 Last State:  Terminated
   Reason:    OOMKilled
   Exit Code: 137</pre>
-       <div class="s" style="margin-top:6px">2 · Compare usage with the limit</div><pre>$ kubectl -n media top pod transcoder-7d9f
-transcoder-7d9f   212m   610Mi      (limit 512Mi)</pre>
-       <div class="s" style="margin-top:6px">3 · Raise the limit in GitOps and wait for rollout</div></details></li>
-     <li class="o"><time>09:40</time><div class="ty">Resolved</div>Recovered · fixed</li>
-    </ol>
-   </div>
-   <div>
-    <div class="lab"><span>container_memory_working_set_bytes</span><span class="tag">COW-22</span><span class="seg" style="width:120px"><span>1h</span><span class="on">6h</span><span>24h</span></span></div>
-    <svg class="ch" viewBox="0 0 420 120" width="100%" role="img" aria-label="Memory over 6 hours, crossing the 512Mi threshold at 09:12">
-     <rect x="262" y="6" width="60" height="96" style="fill:var(--acc)" opacity=".16"/>
-     <line x1="0" y1="40" x2="420" y2="40" style="stroke:var(--acc)" stroke-dasharray="4 4" stroke-width="1"/>
-     <polyline fill="none" style="stroke:var(--tx)" stroke-width="1.6" points="0,82 30,80 60,78 90,74 120,71 150,66 180,60 210,54 240,46 262,38 275,24 285,44 295,22 305,42 322,30 340,62 370,64 400,63 420,64"/>
-     <text x="4" y="35" style="fill:var(--acc)" font-size="9">&gt; 512Mi</text>
-     <text x="264" y="114" style="fill:var(--mut)" font-size="9">firing 09:12–09:40</text>
-     <text x="0" y="114" style="fill:var(--mut)" font-size="9">04:00</text><text x="392" y="114" style="fill:var(--mut)" font-size="9">10:00</text>
-    </svg>
-    <div class="lab"><span>Details</span></div>
-    <p style="margin:8px 0">Pod <span class="mono">transcoder-7d9f</span> restarted 6 times in 10 minutes.</p>
-    <div class="chips"><span class="chip">namespace=media</span><span class="chip">severity=critical</span><span class="chip">container=worker</span></div>
-    <div class="kv" style="margin-top:8px"><span>Grafana panel</span><svg><use href="#link"/></svg></div>
-    <div class="kv"><span>Runbook</span><svg><use href="#link"/></svg></div>
-    <div class="lab"><span>Fix</span></div>
-    <div class="kv"><span>Raise transcoder memory limit to 1Gi</span><span class="mono">a41c9e2</span></div>
-    <div class="lab"><span>Past occurrences</span><span class="tag">COW-21</span></div>
-    <table><tr><td class="s tn">12 Nov</td><td><span class="chip c-ok">Fixed</span></td><td>OOMKilled at 256Mi</td><td class="mono s">7be01d4</td></tr>
-     <tr><td class="s tn">29 Oct</td><td><span class="chip c-info">Self-resolved</span></td><td>Node drain</td><td class="s">–</td></tr>
-     <tr><td class="s tn">03 Oct</td><td><span class="chip">Noise</span></td><td>Bad image tag, rolled back by hand</td><td class="s">–</td></tr></table>
-   </div>
-  </div>
+     <div class="s" style="margin-top:6px">2 · Raise the limit in GitOps and wait for rollout</div></details></li>
+   <li class="o"><time>09:40</time><div class="ty">Resolved</div>open → resolved · fixed</li>
+  </ol>
+  <div class="lab"><span>container_memory_working_set_bytes</span><span class="tag">COW-22</span><span class="seg" style="width:120px"><span>1h</span><span class="on">6h</span><span>24h</span></span></div>
+  <svg class="ch" viewBox="0 0 420 120" width="100%" role="img" aria-label="Memory over 6 hours, crossing the 512Mi threshold at 09:12">
+   <rect x="262" y="6" width="60" height="96" style="fill:var(--acc)" opacity=".16"/>
+   <line x1="0" y1="40" x2="420" y2="40" style="stroke:var(--acc)" stroke-dasharray="4 4" stroke-width="1"/>
+   <polyline fill="none" style="stroke:var(--tx)" stroke-width="1.6" points="0,82 30,80 60,78 90,74 120,71 150,66 180,60 210,54 240,46 262,38 275,24 285,44 295,22 305,42 322,30 340,62 370,64 400,63 420,64"/>
+   <text x="4" y="35" style="fill:var(--acc)" font-size="9">&gt; 512Mi</text>
+   <text x="264" y="114" style="fill:var(--mut)" font-size="9">firing 09:12–09:40</text>
+   <text x="0" y="114" style="fill:var(--mut)" font-size="9">04:00</text><text x="392" y="114" style="fill:var(--mut)" font-size="9">10:00</text>
+  </svg>
+  <div class="lab"><span>Past occurrences</span><span class="tag">COW-21</span></div>
+  <table><tr><td class="s tn">12 Nov</td><td><span class="chip c-ok">Fixed</span></td><td>OOMKilled at 256Mi</td><td class="mono s">7be01d4</td></tr>
+   <tr><td class="s tn">29 Oct</td><td><span class="chip">Noise</span></td><td>Bad image tag, rolled back by hand</td><td class="s">–</td></tr></table>
  </div>
-</div></div></figure>
+</div></div>
+<p class="fn">Answer first, as on <a href="#ios-item">iOS</a>. The heading under the body is the server's standing in the iOS app's words, never a client guess from state and outcome. The item's actions sit at the end of its chip row; a fixed item has none.</p></figure>
 
 <figure id="web-cluster" class="w"><figcaption>Cluster <span class="k">COW-13</span><span class="k">COW-11</span><span class="k">COW-20</span></figcaption>
 <div class="dw"><div class="m desk">
@@ -1224,7 +1234,7 @@ $ du -sh /var/lib/* | sort -h | tail -3
 <h2 id="rules">Rules</h2>
 <h3 class="rh" id="rules-both">Both</h3>
 <ul class="rules">
-<li>This page is the visual spec for COW-9, COW-12, COW-13, COW-14, COW-16, COW-17, COW-18, COW-19, COW-21, COW-22, COW-32, COW-34, COW-59, COW-60, COW-62, COW-63, COW-68, COW-72 and COW-98. A ticket decides behaviour, data and API. This page decides layout, grouping, order and controls.</li>
+<li>This page is the visual spec for COW-9, COW-12, COW-13, COW-14, COW-16, COW-17, COW-18, COW-19, COW-21, COW-22, COW-32, COW-34, COW-59, COW-60, COW-62, COW-63, COW-68, COW-72, COW-98 and COW-99. A ticket decides behaviour, data and API. This page decides layout, grouping, order and controls.</li>
 <li>Both clients share one look: the cowtail neutral palette, light and dark, and the system typeface. The web takes it from one token set in <code>web/src/index.css</code>, iOS from its theme system, and both follow the system appearance. The iOS and web figures draw light or dark from this page's appearance. The other iOS theme keeps this layout with its own palette.</li>
 <li>Two neutral surfaces carry the layout: lists sit on the canvas, and the page being read (a message, an item, an incident) sits on the lighter surface. The selected row, sender icons and chips are raised.</li>
 <li>Colour only carries a state: red unread or failed, green handled, amber waiting on the owner, blue Hermes at work. Controls, links and the current tab or nav item are ink. No grid, glow or gradient wash.</li>
@@ -1238,7 +1248,7 @@ $ du -sh /var/lib/* | sort -h | tail -3
 <li>Every action is an icon button with an accessible name and a tooltip. Text stays only on sign-in buttons, a question's answer options, a script action on an item, and the submit of a sheet or dialog.</li>
 <li>A web list filters through one filter icon button. Search and pickers sit in the popup it opens, active filters show as removable chips, and the filter is part of the address.</li>
 <li>Not drawn on web: the snooze picker is a popover from the Snooze button, Upcoming is a section after "Hermes is on it" on Home, and the maintenance window is a dialog from the wrench button with its banner above "Needs you".</li>
-<li>Item detail stacks header, timeline with evidence, metric graph, details, fix, past occurrences. Incident detail stacks header, timeline, postmortem, members.</li>
+<li>Item detail is one column in a readable measure, answer first: sender, time, title and body, then the standing block (the server's standing in the iOS app's words, root cause and action, the facts as chips and the item's actions as icon buttons), links as buttons, details, fix, timeline with evidence, metric graph, past occurrences. A message of an item shows the same block and everything after it under its own sender, time, title and body. Incident detail stacks header, timeline, postmortem, members.</li>
 <li>Below 960 px wide the web columns stack in source order, left column first, and a nav link keeps its label on the current page only. Below 600 px the top bar's Cluster and Hermes chips keep only their dots. Nothing scrolls sideways at 382 px.</li>
 </ul>
 <h3 class="rh" id="rules-ios">iOS</h3>

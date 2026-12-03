@@ -115,6 +115,7 @@ describe("signed out", () => {
 
 const fixed = item({
   id: "item-9",
+  standing: "fixed",
   state: "resolved",
   needsOwner: false,
   outcome: "fixed",
@@ -192,7 +193,7 @@ describe("each area's sections, in its figure's order", () => {
     ],
     [
       "/items/item-9",
-      ["Timeline", "container_memory_working_set_bytes", "Details", "Fix", "Past occurrences"],
+      ["Fixed", "Fix", "Timeline", "container_memory_working_set_bytes", "Past occurrences"],
     ],
     ["/settings", ["Notifications", "Services", "Account", "Urgency overrides"]],
   ])("%s", async (route, labels) => {
@@ -505,6 +506,38 @@ describe("the message page", () => {
       mutedUntil: morning,
       expectedRevision: 1,
     });
+  });
+
+  test("of an item shows where the item stands, its findings, timeline and actions in place", async () => {
+    stubApi({
+      ...routes(),
+      "GET /actions/api/me/messages/hold": {
+        ok: true,
+        message: { ...message, itemId: "item-9", links: [{ label: "Pickup", url: "https://x" }] },
+      },
+      "GET /actions/api/items/item-9": {
+        ok: true,
+        item: item({
+          id: "item-9",
+          standing: "investigating",
+          investigationResult: { rootCause: "OOMKilled 4 times", action: "Raised the limit" },
+          availableActions: [{ type: "ack" }],
+        }),
+        events: [
+          { id: "e-1", itemId: "item-9", at: NOW, type: "created", actor: "am", payload: {} },
+        ],
+      },
+    });
+    renderApp("/messages/hold");
+
+    expect(
+      await screen.findByRole("heading", { level: 2, name: "Hermes is investigating" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText("OOMKilled 4 times")).toBeInTheDocument();
+    expect(screen.getByText("Raised the limit")).toBeInTheDocument();
+    expect(screen.getByText("Arrived")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Acknowledge" })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /Item details|Pickup/ })).not.toBeInTheDocument();
   });
 });
 
@@ -1426,6 +1459,39 @@ describe("item detail", () => {
     return api;
   }
 
+  // The iOS app's words for each standing (`ItemStanding.title`).
+  test.each([
+    ["fixed", "Fixed"],
+    ["self-resolved", "Resolved on its own"],
+    ["escalated", "Escalated to you"],
+    ["noise", "Marked as noise"],
+    ["queued", "Waiting for Hermes"],
+    ["investigating", "Hermes is investigating"],
+    ["investigation-failed", "Investigation failed"],
+    ["needs-owner", "Needs you"],
+    ["open", "Open"],
+    ["acked", "Acknowledged"],
+    ["snoozed", "Snoozed"],
+    ["resolved", "Resolved"],
+    ["expired", "Expired"],
+  ] as const)(
+    "is headed by the server's standing %s, whatever the state",
+    async (standing, words) => {
+      stubApi(
+        signedIn({
+          "GET /actions/api/items/item-9": {
+            ok: true,
+            item: { ...fixed, standing, state: "snoozed", outcome: "other" },
+            events: [],
+          },
+        }),
+      );
+      renderApp("/items/item-9");
+
+      await waitFor(() => expect(sectionLabels()[0]).toBe(words));
+    },
+  );
+
   test("the metric graph draws the alert's threshold and firing interval", async () => {
     renderDetail({ "GET /actions/api/items/item-9/graph?range=6h": graph });
 
@@ -1469,7 +1535,7 @@ describe("item detail", () => {
     });
 
     await screen.findByRole("heading", { name: "Past occurrences" });
-    expect(sectionLabels()).toEqual(["Timeline", "Details", "Past occurrences"]);
+    expect(sectionLabels()).toEqual(["Fixed", "Timeline", "Past occurrences"]);
     expect(screen.queryByRole("img")).not.toBeInTheDocument();
   });
 
@@ -1728,7 +1794,7 @@ describe("incidents", () => {
     expect(screen.getByTestId("address")).toHaveTextContent("/incidents/incident-1");
   });
 
-  test("an item in an incident links to it from its header", async () => {
+  test("an item in an incident links to it from its standing", async () => {
     stubApi(
       signedIn({
         "GET /actions/api/items/item-9": {

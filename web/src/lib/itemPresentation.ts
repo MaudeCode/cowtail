@@ -7,6 +7,7 @@ import type {
   ItemInvestigationStep,
   ItemOutcome,
   ItemRecord,
+  ItemStanding,
   ItemState,
   ItemUrgency,
   MailboxDelivery,
@@ -58,6 +59,23 @@ export const outcomeTone: Record<ItemOutcome, Tone> = {
   noise: "muted",
   escalated: "today",
   other: "muted",
+};
+
+// The server's standing, which heads an item's page, in the iOS app's words.
+export const standingPresentation: Record<ItemStanding, { label: string; tone: Tone }> = {
+  fixed: { label: "Fixed", tone: "ok" },
+  "self-resolved": { label: "Resolved on its own", tone: "ok" },
+  escalated: { label: "Escalated to you", tone: "today" },
+  noise: { label: "Marked as noise", tone: "muted" },
+  queued: { label: "Waiting for Hermes", tone: "info" },
+  investigating: { label: "Hermes is investigating", tone: "info" },
+  "investigation-failed": { label: "Investigation failed", tone: "now" },
+  "needs-owner": { label: "Needs you", tone: "today" },
+  open: { label: "Open", tone: "muted" },
+  acked: { label: "Acknowledged", tone: "info" },
+  snoozed: { label: "Snoozed", tone: "muted" },
+  resolved: { label: "Resolved", tone: "ok" },
+  expired: { label: "Expired", tone: "muted" },
 };
 
 // The outcome bar's colours, in the mockup's order.
