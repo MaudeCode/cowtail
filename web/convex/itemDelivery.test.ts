@@ -97,7 +97,7 @@ const pushTitles = () => alertPushes().map((args) => args.title);
 
 async function setSenderSwitch(
   t: Backend,
-  field: "notificationsEnabled" | "allowUrgentWhileMuted",
+  field: "notificationsEnabled" | "allowUrgentWhileMuted" | "alertOnce",
   enabled: boolean,
   bearer?: string,
 ) {
@@ -896,6 +896,111 @@ describe("maintenance windows", () => {
       ["batched", undefined],
       ["skipped", "maintenance"],
     ]);
+  });
+});
+
+describe("service counts and Alert once", () => {
+  type ServiceRow = Record<string, unknown> & { slug: string };
+  async function services(t: Backend, query = "") {
+    const res = await request(t, "/api/me/notification-preferences/services" + query, {
+      bearer: await ownerSession(t),
+    });
+    expect(res.status).toBe(200);
+    return (res.json as { services: ServiceRow[]; nextCursor?: string }).services;
+  }
+  const counts = (rows: ServiceRow[]) =>
+    Object.fromEntries(rows.map((s) => [s.slug, [s.notificationCount, s.resendCount]]));
+  const directSend = async (t: Backend, source: string) => {
+    const res = await request(t, "/api/push/send", {
+      method: "POST",
+      bearer: SERVICE,
+      body: { userId: OWNER, source, title: "Notice", body: "Text" },
+    });
+    expect(res.status).toBe(200);
+  };
+  const delivered = (sent: number) => ({
+    ok: sent > 0,
+    userId: OWNER,
+    sent,
+    failed: sent > 0 ? 0 : 1,
+    skipped: 0,
+    results: [],
+  });
+
+  test("each service counts its visible pushes once, and a mixed batch once per source", async () => {
+    const t = await newBackendWithSources("cron");
+    const urgent = await createItem(t, { urgency: "now", title: "Urgent" });
+    for (let resend = 1; resend <= 3; resend++) await advance(t, 10 * MINUTE, { only: [] });
+    const ack = await request(t, `/api/me/items/${urgent}/actions`, {
+      method: "POST",
+      bearer: await ownerSession(t),
+      body: { type: "ack" },
+    });
+    expect(ack.status).toBe(200);
+    await createItem(t, { urgency: "today", title: "First" });
+    await createItem(t, { urgency: "today", title: "Second" });
+    await createItem(t, { source: "manual", urgency: "today", title: "Third" });
+    await advance(t, 5 * MINUTE);
+    sendPushToUser.mockResolvedValueOnce(delivered(2));
+    await directSend(t, "cron");
+    sendPushToUser.mockResolvedValueOnce(delivered(0));
+    await directSend(t, "alertmanager");
+    await createItem(t, { source: "alertmanager", urgency: "whenever", title: "Quiet" });
+    const test = await request(t, "/api/push/test", {
+      method: "POST",
+      bearer: SERVICE,
+      body: { userId: OWNER },
+    });
+    expect(test.status).toBe(200);
+    expect(syncPushes().length).toBeGreaterThan(0);
+
+    expect(counts(await services(t))).toEqual({
+      alertmanager: [0, 0],
+      cowtail: [0, 0],
+      cron: [1, 0],
+      hermes: [5, 3],
+      manual: [1, 0],
+    });
+  });
+
+  test("sorting by notifications lists the busiest first, over the last 7 days", async () => {
+    const t = await newBackendWithSources("cron");
+    await directSend(t, "cron");
+    await directSend(t, "cron");
+    await directSend(t, "manual");
+    const order = async () => (await services(t, "?sort=notifications")).map((s) => s.slug);
+    expect(await order()).toEqual(["cron", "manual", "alertmanager", "cowtail", "hermes"]);
+    expect((await services(t)).map((s) => s.slug)).toEqual([
+      "alertmanager",
+      "cowtail",
+      "cron",
+      "hermes",
+      "manual",
+    ]);
+
+    await advance(t, 7 * 24 * 60 * MINUTE + MINUTE, { only: [] });
+    await directSend(t, "manual");
+    expect(await order()).toEqual(["manual", "alertmanager", "cowtail", "cron", "hermes"]);
+  });
+
+  test("Alert once is offered to a re-sending service and stops its next re-send", async () => {
+    const t = await newBackendWithSources("cron");
+    const id = await createItem(t, { urgency: "now", title: "Urgent" });
+    const hermes = async () => (await services(t)).find((s) => s.slug === "hermes");
+    expect(await hermes()).toMatchObject({ alertOnce: false, alertOnceOffered: false });
+    await advance(t, 10 * MINUTE, { only: [] });
+    expect(await hermes()).toMatchObject({ alertOnce: false, alertOnceOffered: true });
+
+    await setSenderSwitch(t, "alertOnce", true);
+    expect(await hermes()).toMatchObject({ alertOnce: true, alertOnceOffered: true });
+    await advance(t, 30 * MINUTE, { only: [] });
+    expect(pushTitles()).toEqual(["Urgent", "Urgent"]);
+    expect((await decisions(t, id)).at(-1)).toMatchObject({
+      trigger: "resend",
+      attempt: 2,
+      decision: "skipped",
+      why: "alert_once",
+    });
   });
 });
 

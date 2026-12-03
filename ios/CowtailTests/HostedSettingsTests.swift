@@ -13,6 +13,14 @@ final class HostedSettingsTests: XCTestCase {
         XCTAssertNil(screen.element("toggle.service.alertmanager.urgent"))
     }
 
+    func testOnlyAServiceTheServerReportsAsResendingOffersAlertOnce() throws {
+        let screen = try HostedScreen.root(.notificationsReady, settings: true)
+        defer { screen.close() }
+        // The seeded server reports re-sends from Alertmanager and none from Backups.
+        screen.assertVisible(["toggle.service.alertmanager.alert-once", "button.settings.services-filter"])
+        XCTAssertNil(screen.element("toggle.service.backups.alert-once"))
+    }
+
     func testSettingsTabShowsItsSectionsInOrder() throws {
         let screen = try HostedScreen.root(.notificationsReady, settings: true)
         defer { screen.close() }

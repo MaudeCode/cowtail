@@ -2178,20 +2178,30 @@ internal enum Operations {
                 }
                 /// - Remark: Generated from `#/paths/me/notification-preferences/services/GET/query/mode`.
                 internal var mode: Operations.GetServiceNotificationPreferences.Input.Query.ModePayload?
+                /// - Remark: Generated from `#/paths/me/notification-preferences/services/GET/query/sort`.
+                internal enum SortPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                    case name = "name"
+                    case notifications = "notifications"
+                }
+                /// - Remark: Generated from `#/paths/me/notification-preferences/services/GET/query/sort`.
+                internal var sort: Operations.GetServiceNotificationPreferences.Input.Query.SortPayload?
                 /// Creates a new `Query`.
                 ///
                 /// - Parameters:
                 ///   - cursor:
                 ///   - q:
                 ///   - mode:
+                ///   - sort:
                 internal init(
                     cursor: Swift.String? = nil,
                     q: Swift.String? = nil,
-                    mode: Operations.GetServiceNotificationPreferences.Input.Query.ModePayload? = nil
+                    mode: Operations.GetServiceNotificationPreferences.Input.Query.ModePayload? = nil,
+                    sort: Operations.GetServiceNotificationPreferences.Input.Query.SortPayload? = nil
                 ) {
                     self.cursor = cursor
                     self.q = q
                     self.mode = mode
+                    self.sort = sort
                 }
             }
             internal var query: Operations.GetServiceNotificationPreferences.Input.Query

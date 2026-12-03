@@ -69,6 +69,8 @@ final class MailboxStore {
     // MARK: Services
 
     private(set) var senders: [SenderPreference] = []
+    /// The order the owner picked for the Services list; the server sorts it.
+    private(set) var senderSort = SenderPreference.Sort.name
     private(set) var sendersError: String?
     private(set) var senderErrors: [String: String] = [:]
     private var undo: SenderUndo?
@@ -536,6 +538,14 @@ final class MailboxStore {
         return undo
     }
 
+    /// Lists the services in another order, as the server sorts them.
+    func sortSenders(by sort: SenderPreference.Sort) async {
+        guard sort != senderSort else { return }
+        senderSort = sort
+        senderWriteGeneration += 1
+        await loadSenders()
+    }
+
     func loadSenders() async {
         guard let token = await sessionToken() else {
             sendersError = Self.signInMessage
@@ -543,7 +553,7 @@ final class MailboxStore {
         }
         let generation = senderWriteGeneration
         do {
-            let read = try await api.fetchSenderPreferences(sessionToken: token)
+            let read = try await api.fetchSenderPreferences(sort: senderSort, sessionToken: token)
             guard generation == senderWriteGeneration else { return }
             senders = read.map { pendingSenders[$0.id] ?? $0 }
             sendersError = nil
@@ -611,7 +621,7 @@ final class MailboxStore {
         } catch {
             // The change may have landed: read the server before keeping or restoring it.
             guard session == self.session else { return nil }
-            let read = try? await api.fetchSenderPreferences(sessionToken: token)
+            let read = try? await api.fetchSenderPreferences(sort: senderSort, sessionToken: token)
             guard session == self.session else { return nil }
             if let read {
                 settleSender(slug, read.first { $0.id == slug }.map { .confirmed($0) } ?? .refused)

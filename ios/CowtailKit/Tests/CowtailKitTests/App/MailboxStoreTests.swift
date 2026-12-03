@@ -273,6 +273,20 @@ final class MailboxStoreTests: XCTestCase {
         XCTAssertEqual(store.sender("backups")?.revision, 5)
     }
 
+    func testSortingServicesByNotificationsShowsTheServersOrder() async {
+        var busy = SenderPreference.fixture("doorbell", revision: 1)
+        busy.notificationCount = 9
+        let api = FakeMailboxAPI(senders: [.fixture("backups", revision: 1), busy])
+        let store = store(api: api)
+        await store.loadSenders()
+
+        await store.sortSenders(by: .notifications)
+
+        let sorts = await api.sortsRead
+        XCTAssertEqual(sorts, [.name, .notifications])
+        XCTAssertEqual(store.senders.map(\.id), ["doorbell", "backups"])
+    }
+
     func testAServiceChangeWhoseReplyWasLostShowsWhatTheServerSaved() async {
         let api = FakeMailboxAPI(senders: [.fixture("backups", revision: 3)])
         let store = store(api: api)
@@ -332,6 +346,7 @@ private actor FakeMailboxAPI: MailboxAPIClient {
     private var senders: [SenderPreference]
     private(set) var readWrites = 0
     private(set) var senderWrites: [SenderWrite] = []
+    private(set) var sortsRead: [SenderPreference.Sort] = []
 
     private var holdsWrites = false
     private var holdsListReads = false
@@ -445,8 +460,9 @@ private actor FakeMailboxAPI: MailboxAPIClient {
         return answer
     }
 
-    func fetchSenderPreferences(sessionToken _: String) async throws -> [SenderPreference] {
-        senders
+    func fetchSenderPreferences(sort: SenderPreference.Sort, sessionToken _: String) async throws -> [SenderPreference] {
+        sortsRead.append(sort)
+        return sort == .notifications ? senders.sorted { $0.notificationCount > $1.notificationCount } : senders
     }
 
     func setSenderPreference(

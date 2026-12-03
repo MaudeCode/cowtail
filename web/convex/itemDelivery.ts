@@ -18,7 +18,12 @@ import type { ApnsDelivery, ApsExtras } from "./apns";
 import { appendItemEvent, ownerBadgeCount, type ItemDeliveryReason } from "./items";
 import { itemIsLive, itemKindTakesAck } from "./itemModel";
 import { coveringWindow } from "./maintenance";
-import { effectivePreferences, preferencesRow, senderMutes } from "./notificationPreferences";
+import {
+  effectivePreferences,
+  preferencesRow,
+  senderAlertsOnce,
+  senderMutes,
+} from "./notificationPreferences";
 import { cowtailOwnerUserId } from "./owner";
 import { sendPushToUser } from "./pushDelivery";
 import { saveItemMessage } from "./mailbox";
@@ -341,9 +346,11 @@ export const planDelivery = internalMutation({
       return await skip("snoozed");
     }
 
-    // General-purpose messages normally interrupt once, immediately. Ordinary messages
-    // still join the held batch during the owner's quiet hours.
-    if (item.message && reason === "resend") return await skip("alert_once");
+    // General-purpose messages interrupt once, immediately, and so does a service the owner
+    // set to Alert once, checked again before each re-send. Ordinary messages still join the
+    // held batch during the owner's quiet hours.
+    if (reason === "resend" && (item.message || (await senderAlertsOnce(ctx, userId, item.source))))
+      return await skip("alert_once");
     const { quietHours } =
       item.message && item.urgency === "today"
         ? effectivePreferences(await preferencesRow(ctx, userId))
