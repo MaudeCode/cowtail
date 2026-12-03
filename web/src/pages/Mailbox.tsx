@@ -8,34 +8,16 @@ import ListFilter from "../components/ui/ListFilter";
 import { SourceRow } from "../components/items/ItemRow";
 import SourceIcon from "../components/items/SourceIcon";
 import { QuickMute } from "../components/items/SenderControls";
+import ItemDetailContent, { LinkButtons } from "../components/items/ItemDetailContent";
+import SenderTitle, { MessageTime, senderURL } from "../components/items/SenderTitle";
 import { deliveryLine } from "../lib/itemPresentation";
+import { itemQuery } from "../lib/queries";
 
 const listScrollPositions = new Map<string, number>();
 
 function messageURL(id: string) {
   return "/messages/" + encodeURIComponent(id);
 }
-function senderURL(slug: string) {
-  return "/?" + new URLSearchParams({ source: slug }).toString();
-}
-function MessageTime({ at }: { at: number }) {
-  const date = new Date(at);
-  return (
-    <time
-      dateTime={date.toISOString()}
-      title={date.toLocaleString()}
-      className="shrink-0 text-[0.7rem] text-gray-600"
-    >
-      {date.toLocaleString(undefined, {
-        month: "short",
-        day: "numeric",
-        hour: "numeric",
-        minute: "2-digit",
-      })}
-    </time>
-  );
-}
-
 function MessageRow({ message }: { message: MailboxRow }) {
   const read = useReadSwitch(message.id, message);
   const [menu, setMenu] = useState(false);
@@ -237,6 +219,8 @@ export function MessageDetail() {
   const message = useQuery(mailDetail(id));
   const detail = message.data;
   const read = useReadSwitch(id, detail);
+  const itemId = detail?.itemId ?? "";
+  const item = useQuery({ ...itemQuery(itemId), enabled: itemId !== "" });
   const opened = useRef<string | undefined>(undefined);
   useEffect(() => {
     if (detail && opened.current !== id) {
@@ -248,7 +232,7 @@ export function MessageDetail() {
   if (message.error && !detail) return <QueryError error={message.error} />;
   if (!detail) return <output>Loading message…</output>;
   return (
-    <article className="mx-auto max-w-3xl pt-6">
+    <article className="mx-auto max-w-3xl pt-6 pb-10">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line pb-3">
         <IconButton
           icon="reply"
@@ -264,34 +248,21 @@ export function MessageDetail() {
           />
         </div>
       </div>
-      <div className="mt-5 flex items-center gap-3">
-        <SourceIcon source={detail.source} large />
-        <Link to={senderURL(detail.source.slug)} className="font-medium hover:underline">
-          {detail.source.displayName}
-        </Link>
-        <MessageTime at={detail.receivedAt} />
-      </div>
-      {detail.hasTitle && (
-        <h1 className="mt-4 text-2xl font-semibold [overflow-wrap:anywhere]">{detail.title}</h1>
-      )}
-      <p className="mt-1 text-xs text-gray-600">
-        {deliveryLine(detail.delivery, detail.source.displayName)}
-      </p>
-      <p className="my-4 whitespace-pre-wrap text-base [overflow-wrap:anywhere]">{detail.body}</p>
-      {detail.links.map((link) => (
-        <p key={link.url + link.label}>
-          <a className="underline" href={link.url} target="_blank" rel="noreferrer">
-            {link.label}
-          </a>
+      <SenderTitle
+        source={detail.source}
+        at={detail.receivedAt}
+        title={detail.hasTitle ? detail.title : undefined}
+      >
+        <p className="mt-1 text-xs text-gray-600">
+          {deliveryLine(detail.delivery, detail.source.displayName)}
         </p>
-      ))}
-      {detail.itemId && (
-        <Link
-          className="mt-3 inline-flex items-center gap-2"
-          to={"/items/" + encodeURIComponent(detail.itemId)}
-        >
-          Item details <Icon name="chev" />
-        </Link>
+      </SenderTitle>
+      <p className="my-4 whitespace-pre-wrap text-base [overflow-wrap:anywhere]">{detail.body}</p>
+      {item.data ? (
+        <ItemDetailContent detail={item.data} showsBody={false} />
+      ) : (
+        // An item's links follow its standing. Without one, the message's own links show.
+        (!detail.itemId || item.error) && <LinkButtons links={detail.links} />
       )}
       <ActionError error={read.error} />
     </article>
