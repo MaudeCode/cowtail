@@ -239,6 +239,7 @@ figcaption{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:13px
 .ios .chip,.ios time,.ios .tl time,.ios .tl .ty,.ios .leg,.ios .mixl,.ios .vol div,.ios .abar .lbl,.ios .num,.ios .cnt b,.ios .tm{font-family:inherit;font-variant-numeric:tabular-nums}
 .ios .chip{border:0;background:var(--cell);font-size:10px;line-height:18px;padding:0 7px}
 .ios.form .chip,.ios .st .chip{background:var(--fill)}
+.ios .chip.kv{color:var(--ink)}.ios .chip.kv i{font-style:normal;color:var(--mut)}
 .ios .chip.c-now{background:#e6474d24}.ios .chip.c-today{background:#f5ad3324}.ios .chip.c-ok{background:#45bf7324}
 .ios .sh{text-transform:none;letter-spacing:0;font-size:12.5px;font-weight:600;color:var(--tx);padding:18px 4px 5px}
 .ios .sh>:last-child:not(:first-child){font-weight:400;color:var(--mut)}
@@ -532,7 +533,7 @@ figcaption{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:13px
   </div>
   <div class="lks"><span class="lk">Grafana panel<svg><use href="#link"/></svg></span><span class="lk">Runbook<svg><use href="#link"/></svg></span><span class="lk">Cowtail Web<svg><use href="#link"/></svg></span></div>
   <div class="sh"><span>Details</span></div>
-  <div class="chips" style="padding:0 4px"><span class="chip">namespace=media</span><span class="chip">severity=critical</span><span class="chip">container=worker</span></div>
+  <div class="chips" style="padding:0 4px"><span class="chip kv"><i>namespace</i>media</span><span class="chip kv"><i>severity</i>critical</span><span class="chip kv"><i>container</i>worker</span></div>
   <div class="sh"><span>Timeline</span></div>
   <ol class="tl" style="margin:0 4px">
    <li class="al"><time>09:12</time><div class="ty">Arrived</div></li>
@@ -550,7 +551,7 @@ figcaption{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:13px
  </div>
  <div class="abar"><button class="bc" title="Acknowledge"><svg><use href="#ack"/></svg></button><button class="bc" title="Snooze"><svg><use href="#clock"/></svg></button><span class="sp" style="flex:1"></span><button class="bc" title="Retry investigation"><svg><use href="#refresh"/></svg></button><button class="bc" title="Mark as noise"><svg><use href="#mute"/></svg></button><button class="bc" title="Escalate"><svg><use href="#up"/></svg></button></div>
 </div>
-<p class="fn">Answer first. Sender, title and body, then one card with the item's standing in words: its outcome, else what Hermes is doing, else whether it needs you. The card holds the root cause, the action and the item's facts as chips. Links are chips. Details, timeline, graph and past occurrences follow. The actions float over the bottom of the page as glass buttons and never scroll away.</p></figure>
+<p class="fn">Answer first. Sender, title and body, then one card with the item's standing in words: its outcome, else what Hermes is doing, else whether it needs you. The card holds the root cause, the action and the item's facts as chips; a finished item's state is not repeated as a chip. Links are chips. Details follow as chips, each label's name quiet before its value, then the timeline, graph and past occurrences. The actions float over the bottom of the page as glass buttons and never scroll away.</p></figure>
 
 <figure id="ios-item-actions"><figcaption>Item action area, by kind <span class="k">COW-59</span><span class="k">COW-16</span></figcaption>
 <div class="m phone ios short">
@@ -567,8 +568,9 @@ figcaption{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:13px
 <div class="m phone ios rd" data-tab="Activity">
  <div class="nb"><span class="bk"><svg><use href="#back"/></svg>Activity</span><span class="sp"></span><span class="tg"><button class="tb" title="Add an item"><svg><use href="#plus"/></svg></button><button class="tb" title="Request postmortem again"><svg><use href="#refresh"/></svg></button><button class="tb" title="Resolve"><svg><use href="#check"/></svg></button></span></div>
  <div class="lst">
-  <div class="cell tp" style="padding:4px 4px 0"><span class="src"><svg><use href="#layers"/></svg></span><div class="g"><div class="s">Incident · 09:12 – now</div><div class="t" style="font-size:17px;font-weight:700">Storage outage</div></div></div>
-  <div class="chips" style="padding:8px 4px 0"><span class="chip">open</span><span class="chip">11 items</span><span class="chip c-now">now</span><span class="chip">47m</span></div>
+  <div class="hdr"><span class="src"><svg><use href="#layers"/></svg></span><div class="g"><div class="t" style="font-weight:600">Incident</div><div class="s">09:12 – now</div></div></div>
+  <div class="h1">Storage outage</div>
+  <div class="chips" style="padding:8px 4px 0"><span class="chip c-now">Open</span><span class="chip">11 items</span><span class="chip c-now">Urgent</span><span class="chip">47m</span></div>
   <div class="sh"><span>Timeline</span></div>
   <div class="grp" style="padding:10px 12px">
    <ol class="tl" style="margin:0">

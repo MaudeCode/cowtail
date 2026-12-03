@@ -4,6 +4,15 @@ import SwiftUI
 // name and colour them.
 
 extension ItemUrgency {
+    /// How soon, as a chip says it.
+    var label: String {
+        switch self {
+        case .now: "Urgent"
+        case .today: "Today"
+        case .whenever: "Whenever"
+        }
+    }
+
     func tint(_ palette: ThemePalette) -> Color {
         switch self {
         case .now: palette.accent

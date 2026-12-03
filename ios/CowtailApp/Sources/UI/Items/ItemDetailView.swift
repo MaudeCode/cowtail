@@ -216,7 +216,8 @@ struct ItemDetailContent: View {
             CowtailSectionHeader(title: "Details")
             FlowLayout(spacing: 6) {
                 ForEach(item.contextOrder, id: \.self) { key in
-                    CowtailStatusBadge(title: "\(key)=\(item.context[key] ?? "")")
+                    CowtailStatusBadge(title: item.context[key] ?? "", tint: palette.ink, caption: key)
+                        .accessibilityElement(children: .combine)
                 }
             }
         }
@@ -262,9 +263,10 @@ struct ItemDetailContent: View {
             FlowLayout(spacing: 6) {
                 CowtailStatusBadge(title: item.kind.rawValue.capitalized)
                 if item.urgency != .whenever {
-                    CowtailStatusBadge(title: item.urgency == .now ? "Urgent" : "Today", tint: item.urgency.tint(palette))
+                    CowtailStatusBadge(title: item.urgency.label, tint: item.urgency.tint(palette))
                 }
-                if item.state != .open {
+                // The heading already says how a finished item ended.
+                if item.state != .open, item.outcome == nil, ItemStanding(rawValue: item.state.rawValue) != standing {
                     CowtailStatusBadge(title: item.state.rawValue.capitalized, tint: item.state.tint(palette))
                 }
                 if item.occurrenceCount > 1 {
@@ -349,6 +351,7 @@ struct ItemDetailContent: View {
             CowtailCaption(text: title)
             Text(text)
                 .cowtailFont(15)
+                .lineSpacing(2)
                 .foregroundStyle(palette.ink)
         }
     }

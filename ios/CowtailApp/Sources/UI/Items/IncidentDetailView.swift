@@ -54,7 +54,7 @@ struct IncidentDetailView: View {
         } content: {
             header
                 .listRowBackground(Color.clear)
-                .listRowInsets(EdgeInsets(top: 0, leading: 4, bottom: 0, trailing: 4))
+                .listRowInsets(EdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 20))
             Section("Timeline") {
                 ItemTimeline(events: detail.events, showsHeader: false)
             }
@@ -68,28 +68,25 @@ struct IncidentDetailView: View {
 
     private var header: some View {
         VStack(alignment: .leading, spacing: 6) {
-            HStack(alignment: .top, spacing: 10) {
-                ItemSourceIcon(symbol: "square.3.layers.3d", name: "Incident")
-                VStack(alignment: .leading, spacing: 3) {
-                    Text("Incident · \(summary.span)")
-                        .cowtailFont(12)
-                        .foregroundStyle(palette.mutedInk)
-                    Text(summary.title)
-                        .cowtailFont(18, weight: .bold)
-                        .foregroundStyle(palette.ink)
-                        .accessibilityIdentifier("text.incident.title")
-                }
-            }
+            // The same top an item's page has.
+            SenderTitle(
+                iconURL: nil,
+                symbol: "square.3.layers.3d",
+                name: "Incident",
+                detail: summary.span,
+                title: summary.title,
+                titleIdentifier: "text.incident.title"
+            ) { EmptyView() }
 
             FlowLayout(spacing: 6) {
-                CowtailStatusBadge(title: summary.state.rawValue, tint: summary.state.tint(palette))
+                CowtailStatusBadge(title: summary.state.rawValue.capitalized, tint: summary.state.tint(palette))
                 CowtailStatusBadge(title: summary.memberCountText)
-                if let worst = summary.worstUrgency {
-                    CowtailStatusBadge(title: worst.rawValue, tint: worst.tint(palette))
+                if let worst = summary.worstUrgency, worst != .whenever {
+                    CowtailStatusBadge(title: worst.label, tint: worst.tint(palette))
                 }
                 CowtailStatusBadge(title: ItemFormat.duration(summary.duration))
             }
-            .padding(.top, 4)
+            .padding(.top, 8)
 
             if let error = store.incidentErrors[summary.id] {
                 Text(error)
@@ -98,7 +95,7 @@ struct IncidentDetailView: View {
                     .accessibilityIdentifier("text.incident.error")
             }
         }
-        .padding(.top, 8)
+        .padding(.bottom, 8)
     }
 
     /// The page's actions, in the navigation bar.
