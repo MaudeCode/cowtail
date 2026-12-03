@@ -8,6 +8,7 @@ struct SettingsView: View {
     @EnvironmentObject private var notificationManager: NotificationManager
     @EnvironmentObject private var themeSettings: ThemeSettings
     @Environment(CowtailStore.self) private var store
+    @Environment(MailboxStore.self) private var mailbox
     @EnvironmentObject private var router: UniversalLinkRouter
 
     @State private var isAddingOverride = false
@@ -15,6 +16,7 @@ struct SettingsView: View {
     var body: some View {
         Form {
             Section { account } header: { sectionTitle("Account") }
+            Section { ServicePreferenceRows() } header: { sectionTitle("Services") }
             Section { notifications } header: { sectionTitle("Notifications") }
             Section { urgencyOverrides } header: {
                 HStack {
@@ -37,7 +39,6 @@ struct SettingsView: View {
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("screen.settings")
         .navigationTitle("Settings")
-        .navigationBarTitleDisplayMode(.inline)
         .sheet(isPresented: $isAddingOverride) {
             UrgencyOverrideSheet { key, urgency in
                 var overrides = notificationManager.preferences.urgencyOverrides
@@ -54,6 +55,7 @@ struct SettingsView: View {
             _ = await appSessionManager.refreshSessionIfPossible()
             await notificationManager.loadDailyRoundupPreference()
             await store.loadDevices()
+            await mailbox.loadSenders()
         }
     }
 

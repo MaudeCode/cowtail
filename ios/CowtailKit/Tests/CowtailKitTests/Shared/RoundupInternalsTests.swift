@@ -13,8 +13,8 @@ final class RoundupInternalsTests: XCTestCase {
         let router = UniversalLinkRouter.shared
 
         XCTAssertTrue(router.handle(handled))
-        XCTAssertEqual(router.selectedTab, .history)
-        XCTAssertEqual(router.historyPath, [.roundup(RoundupRoute(from: "2026-04-10", to: "2026-04-11"))])
+        XCTAssertEqual(router.selectedTab, .activity)
+        XCTAssertEqual(router.activityPath, [.history, .roundup(RoundupRoute(from: "2026-04-10", to: "2026-04-11"))])
     }
 
     func testRoundupURLFallsBackMissingToDateFromFromDate() throws {

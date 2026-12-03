@@ -5,6 +5,7 @@ final class AppRuntime {
     let appleAccountManager: AppleAccountManager
     let appSessionManager: AppSessionManager
     let cowtailStore: CowtailStore
+    let mailboxStore: MailboxStore
     let oidcSignIn: OIDCSignIn
     let notificationManager: NotificationManager
     let themeSettings: ThemeSettings
@@ -17,6 +18,7 @@ final class AppRuntime {
         appleAccountManager: AppleAccountManager,
         appSessionManager: AppSessionManager,
         cowtailStore: CowtailStore,
+        mailboxStore: MailboxStore,
         oidcSignIn: OIDCSignIn,
         notificationManager: NotificationManager,
         themeSettings: ThemeSettings,
@@ -26,6 +28,7 @@ final class AppRuntime {
         self.appleAccountManager = appleAccountManager
         self.appSessionManager = appSessionManager
         self.cowtailStore = cowtailStore
+        self.mailboxStore = mailboxStore
         self.oidcSignIn = oidcSignIn
         self.notificationManager = notificationManager
         self.themeSettings = themeSettings
@@ -67,6 +70,7 @@ final class AppRuntime {
                     api: api,
                     inboxCacheURL: URL.cachesDirectory.appending(path: "cowtail-inbox.json")
                 ),
+                mailboxStore: MailboxStore(api: api),
                 oidcSignIn: OIDCSignIn(api: api),
                 notificationManager: notificationManager,
                 themeSettings: themeSettings,
@@ -113,7 +117,7 @@ final class AppRuntime {
                 dailyRoundupPreferenceError: scenario.seed.notification.dailyRoundupPreferenceError
             )
             universalLinkRouter.applyUITestStartupSelection(
-                selectedTab: configuration.selectedTab,
+                startScreen: configuration.startScreen,
                 deepLinkURL: configuration.deepLinkURL
             )
             let inboxCacheURL = makeUITestInboxCache(for: scenario)
@@ -130,6 +134,7 @@ final class AppRuntime {
                     inboxCacheURL: inboxCacheURL,
                     authenticator: SeededApprovalAuthenticator()
                 ),
+                mailboxStore: MailboxStore(api: seededAPI),
                 oidcSignIn: OIDCSignIn(api: seededAPI, presenter: SeededWebAuthenticationPresenter()),
                 notificationManager: notificationManager,
                 themeSettings: themeSettings,

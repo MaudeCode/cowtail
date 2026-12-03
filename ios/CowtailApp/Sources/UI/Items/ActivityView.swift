@@ -1,41 +1,47 @@
 import SwiftUI
 
-struct InboxView: View {
+/// What is in motion behind the messages: what needs the owner, what Hermes has and what is
+/// coming back, under the pages for the cluster, Hermes and history.
+struct ActivityView: View {
     @Environment(CowtailStore.self) private var store
-    @EnvironmentObject private var router: UniversalLinkRouter
     @Environment(\.cowtailPalette) private var palette
     @State private var isStartingMaintenance = false
 
     var body: some View {
-        CowtailScreen(title: "Inbox", identifier: "screen.inbox", isList: true) {
-            if let health = store.health {
-                CowtailStatusBadge(title: "cluster", tint: clusterTint(health), showsDot: true)
-                    .accessibilityLabel("Cluster \(health.cephStatus)")
-                    .accessibilityIdentifier("chip.inbox.cluster")
-            }
-            if let hermes = store.hermes {
-                let level = hermes.heartbeat?.level
-                CowtailStatusBadge(title: "hermes", tint: level?.tint(palette), showsDot: true)
-                    .accessibilityLabel("Hermes \(level?.rawValue ?? "not reporting")")
-                    .accessibilityIdentifier("chip.inbox.hermes")
-            }
+        CowtailScreen(title: "Activity", identifier: "screen.activity", isList: true) {
+            EmptyView()
         } actions: {
             CowtailIconButton(title: "Start a maintenance window", systemImage: "wrench.adjustable", style: .borderless) {
                 isStartingMaintenance = true
             }
-            .accessibilityIdentifier("button.inbox.maintenance")
-            CowtailIconButton(title: "Settings", systemImage: "gearshape", style: .borderless) {
-                router.openSettings()
-            }
-            .accessibilityIdentifier("button.inbox.settings")
+            .accessibilityIdentifier("button.activity.maintenance")
         } content: {
+            Section {
+                page("Cluster", systemImage: "server.rack", route: .cluster) {
+                    if let health = store.health {
+                        CowtailStatusBadge(title: health.cephStatus, tint: clusterTint(health), showsDot: true)
+                            .accessibilityLabel(health.cephStatus)
+                            .accessibilityIdentifier("chip.activity.cluster")
+                    }
+                }
+                page("Hermes", systemImage: "sparkles", route: .hermes) {
+                    if let hermes = store.hermes {
+                        let level = hermes.heartbeat?.level
+                        CowtailStatusBadge(title: level?.rawValue ?? "not reporting", tint: level?.tint(palette), showsDot: true)
+                            .accessibilityLabel(level?.rawValue ?? "not reporting")
+                            .accessibilityIdentifier("chip.activity.hermes")
+                    }
+                }
+                page("History", systemImage: "clock.arrow.circlepath", route: .history) { EmptyView() }
+            }
+
             let inbox = store.inbox ?? .empty
 
             switch store.inboxState {
             case .loading:
-                ProgressView("Loading inbox")
+                ProgressView("Loading activity")
                     .listRowBackground(Color.clear)
-                    .accessibilityIdentifier("progress.inbox")
+                    .accessibilityIdentifier("progress.activity")
             case .stale(let receivedAt, let error):
                 RefreshFailureBanner(receivedAt: receivedAt, error: error) { await store.refresh() }
             case .failed(let error):
@@ -63,7 +69,7 @@ struct InboxView: View {
                 Section {
                     ContentUnavailableView("All clear", systemImage: "checkmark.circle", description: Text("Nothing needs you."))
                         .listRowBackground(Color.clear)
-                        .accessibilityIdentifier("empty.inbox.all-clear")
+                        .accessibilityIdentifier("empty.activity.all-clear")
                 }
             }
             section("Needs you", inbox.needsYou, count: inbox.counts.needsYou, style: .needsYou)
@@ -74,6 +80,28 @@ struct InboxView: View {
         .sheet(isPresented: $isStartingMaintenance) {
             MaintenanceSheet()
         }
+    }
+
+    /// A row that opens one of Activity's pages, with that page's status at its trailing edge.
+    private func page(
+        _ title: String,
+        systemImage: String,
+        route: AppRoute,
+        @ViewBuilder status: () -> some View
+    ) -> some View {
+        let status = status()
+        return CowtailRouteLink(value: route) {
+            HStack(spacing: 10) {
+                Image(systemName: systemImage)
+                    .foregroundStyle(palette.mutedInk)
+                    .frame(width: 22)
+                    .accessibilityHidden(true)
+                Text(title).font(.cowtailSans(15, weight: .medium, relativeTo: .subheadline))
+                Spacer()
+                status
+            }
+        }
+        .accessibilityIdentifier("row.activity.\(title.lowercased())")
     }
 
     /// An empty section is hidden.

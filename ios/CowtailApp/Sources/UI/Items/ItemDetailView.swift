@@ -49,7 +49,7 @@ struct ItemDestinationView: View {
     private var routeKey: String {
         switch route {
         case .item(let id), .alert(let id): id
-        case .incident, .roundup, .settings: ""
+        default: ""
         }
     }
 
@@ -57,7 +57,7 @@ struct ItemDestinationView: View {
         switch route {
         case .item(let id): id
         case .alert(let alertID): store.itemIDsByAlertID[alertID]
-        case .incident, .roundup, .settings: nil
+        default: nil
         }
     }
 
@@ -65,7 +65,37 @@ struct ItemDestinationView: View {
         switch route {
         case .item(let id): await store.loadDetail(itemID: id)
         case .alert(let alertID): await store.loadDetail(alertID: alertID)
-        case .incident, .roundup, .settings: break
+        default: break
+        }
+    }
+}
+
+/// An item's actions, pinned above the tab bar on its page and on the page of its message: the
+/// text actions (a question's answers, a script), then the icon actions and the owner's alert
+/// calls, wrapping to the next line rather than clipping. Nothing shows for an item with none.
+struct ItemActionArea: View {
+    let item: Item
+
+    @Environment(CowtailStore.self) private var store
+    @Environment(\.cowtailPalette) private var palette
+
+    var body: some View {
+        if !item.availableActions.isEmpty || !item.alertActions.isEmpty || store.actionErrors[item.id] != nil {
+            VStack(alignment: .leading, spacing: 8) {
+                ItemActionButtons(item: item)
+                if let error = store.actionErrors[item.id] {
+                    Text(error)
+                        .font(.cowtailSans(12, relativeTo: .footnote))
+                        .foregroundStyle(palette.accent)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, CowtailDesignGuide.pageHorizontalPadding)
+            .padding(.vertical, 8)
+            .background(.bar)
+            .overlay(alignment: .top) { Divider() }
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("area.item.actions")
         }
     }
 }
@@ -92,31 +122,7 @@ struct ItemDetailView: View {
             ItemGraphSection(itemID: item.id)
             priorOccurrences
         }
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            if !item.availableActions.isEmpty || !item.alertActions.isEmpty || store.actionErrors[item.id] != nil {
-                actionArea
-            }
-        }
-    }
-
-    /// The text actions (a question's answers, a script), then the icon actions and the owner's
-    /// alert calls, wrapping to the next line rather than clipping.
-    private var actionArea: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            ItemActionButtons(item: item)
-            if let error = store.actionErrors[item.id] {
-                Text(error)
-                    .font(.cowtailSans(12, relativeTo: .footnote))
-                    .foregroundStyle(palette.accent)
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, CowtailDesignGuide.pageHorizontalPadding)
-        .padding(.vertical, 8)
-        .background(.bar)
-        .overlay(alignment: .top) { Divider() }
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("area.item.actions")
+        .safeAreaInset(edge: .bottom, spacing: 0) { ItemActionArea(item: item) }
     }
 
     private var header: some View {

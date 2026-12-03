@@ -9,7 +9,8 @@ struct AppLaunchConfiguration: Equatable {
     let mode: Mode
     let resetPersistentState: Bool
     let deepLinkURL: URL?
-    let selectedTab: AppTab?
+    /// The tab or the page of Activity a UI test opens on.
+    let startScreen: String?
 
     static func current(processInfo: ProcessInfo = .processInfo) -> AppLaunchConfiguration {
         make(environment: processInfo.environment, arguments: processInfo.arguments)
@@ -21,7 +22,7 @@ struct AppLaunchConfiguration: Equatable {
                 mode: .normal,
                 resetPersistentState: false,
                 deepLinkURL: nil,
-                selectedTab: nil
+                startScreen: nil
             )
         }
 
@@ -33,7 +34,7 @@ struct AppLaunchConfiguration: Equatable {
             mode: .uiTesting(scenario),
             resetPersistentState: environment["UI_TEST_RESET_STATE"] == "1",
             deepLinkURL: normalizedDeepLinkURL(for: environment["UI_TEST_DEEP_LINK_URL"]),
-            selectedTab: selectedTab(from: environment["UI_TEST_START_TAB"])
+            startScreen: startScreen(from: environment["UI_TEST_START_TAB"])
         )
     }
 
@@ -50,7 +51,8 @@ struct AppLaunchConfiguration: Equatable {
         return AppConfig.resolvePublicURL(from: normalized)
     }
 
-    private static func selectedTab(from value: String?) -> AppTab? {
-        AppTab(rawValue: normalizedValue(for: value).lowercased())
+    private static func startScreen(from value: String?) -> String? {
+        let name = normalizedValue(for: value).lowercased()
+        return name.isEmpty ? nil : name
     }
 }

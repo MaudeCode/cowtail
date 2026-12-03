@@ -148,6 +148,34 @@ final class HostedScreen {
         }
     }
 
+    /// The order these elements come in down the screen's list, scrolled from top to bottom: a
+    /// list renders only the rows on screen, so a tall one never shows every element at once.
+    func scrolledOrder(of identifiers: [String], file: StaticString = #filePath, line: UInt = #line) throws -> [String] {
+        let list = try XCTUnwrap(firstView(ofType: UICollectionView.self), file: file, line: line)
+        var observed: [String] = []
+        let top = -list.adjustedContentInset.top
+        let step = list.bounds.height / 2
+        XCTAssertGreaterThan(step, 0, file: file, line: line)
+        guard step > 0 else { return [] }
+        var offset = top
+        while true {
+            list.setContentOffset(CGPoint(x: list.contentOffset.x, y: offset), animated: false)
+            list.layoutIfNeeded()
+            let visible = identifiers.compactMap { identifier -> (String, CGFloat)? in
+                guard let element = element(identifier) else { return nil }
+                return (identifier, element.accessibilityFrame.minY)
+            }
+            for (identifier, _) in visible.sorted(by: { $0.1 < $1.1 }) where !observed.contains(identifier) {
+                observed.append(identifier)
+            }
+            // Read after each step: a list estimates its height until its rows have been laid out.
+            let bottom = list.contentSize.height - list.bounds.height + list.adjustedContentInset.bottom
+            guard offset < bottom else { break }
+            offset = min(offset + step, bottom)
+        }
+        return observed
+    }
+
     func firstView<T: UIView>(ofType type: T.Type) -> T? {
         var pending: [UIView] = [window]
         while let view = pending.popLast() {

@@ -1,0 +1,255 @@
+import SwiftUI
+
+/// The Inbox: every message from every service, newest first.
+struct MessagesView: View {
+    @Environment(MailboxStore.self) private var mailbox
+    @Environment(\.cowtailPalette) private var palette
+
+    @Binding var filter: MailboxFilter
+    @State private var isFiltering = false
+
+    var body: some View {
+        CowtailScreen(title: "Inbox", identifier: "screen.inbox", isList: true) {
+            EmptyView()
+        } actions: {
+            if mailbox.messages.contains(where: \.unread) {
+                CowtailIconButton(title: "Mark all as read", systemImage: "envelope.open", style: .borderless) {
+                    Task { await mailbox.markAllRead() }
+                }
+                .accessibilityIdentifier("button.inbox.mark-all-read")
+            }
+            CowtailIconButton(title: "Filter", systemImage: "line.3.horizontal.decrease", style: .borderless) {
+                isFiltering = true
+            }
+            .accessibilityIdentifier("button.inbox.filter")
+        } content: {
+            chips
+
+            if let error = mailbox.listError {
+                RefreshFailureBanner(receivedAt: mailbox.receivedAt, error: error) { await mailbox.load(filter) }
+            }
+            ForEach(mailbox.senderErrors.sorted { $0.key < $1.key }, id: \.key) { error in
+                Text(error.value)
+                    .font(.cowtailSans(12, relativeTo: .footnote))
+                    .foregroundStyle(palette.accent)
+                    .accessibilityIdentifier("text.inbox.sender-error")
+            }
+
+            if mailbox.receivedAt == nil {
+                if mailbox.listError == nil {
+                    ProgressView("Loading messages")
+                        .listRowBackground(Color.clear)
+                        .accessibilityIdentifier("progress.inbox")
+                }
+            } else if mailbox.messages.isEmpty {
+                empty
+            } else {
+                messages
+            }
+        }
+        .searchable(text: $filter.search, placement: .navigationBarDrawer)
+        .sheet(isPresented: $isFiltering) {
+            MessageFilterSheet(filter: $filter, senders: mailbox.senders.map(\.sender))
+                .presentationDetents([.medium])
+        }
+        .safeAreaInset(edge: .bottom, spacing: 0) { SenderUndoBar() }
+        .task(id: filter) {
+            // Typing in the search field settles before the list reloads.
+            if !filter.search.isEmpty {
+                try? await Task.sleep(for: .milliseconds(300))
+                guard !Task.isCancelled else { return }
+            }
+            while !Task.isCancelled {
+                await mailbox.load(filter)
+                try? await Task.sleep(for: .seconds(30))
+            }
+        }
+        .task { await mailbox.loadSenders() }
+        .refreshable { await mailbox.load(filter) }
+    }
+
+    private var chips: some View {
+        var chips: [FilterChip] = []
+        if let slug = filter.senderSlug {
+            chips.append(FilterChip(key: "sender", title: mailbox.sender(slug)?.sender.name ?? slug) {
+                filter.senderSlug = nil
+            })
+        }
+        if filter.unreadOnly {
+            chips.append(FilterChip(key: "unread", title: "Unread") { filter.unreadOnly = false })
+        }
+        return FilterChips(list: "inbox", chips: chips)
+    }
+
+    @ViewBuilder
+    private var empty: some View {
+        Section {
+            if filter.isActive {
+                ContentUnavailableView(
+                    "No matches",
+                    systemImage: "magnifyingglass",
+                    description: Text("No message matches these filters.")
+                )
+                .accessibilityIdentifier("empty.inbox.no-matches")
+            } else {
+                ContentUnavailableView(
+                    "No messages",
+                    systemImage: "tray",
+                    description: Text(
+                        mailbox.historyPending
+                            ? "Earlier messages are still being brought in."
+                            : "Messages from your services arrive here."
+                    )
+                )
+                .accessibilityIdentifier("empty.inbox")
+            }
+        }
+        .listRowBackground(Color.clear)
+    }
+
+    @ViewBuilder
+    private var messages: some View {
+        let unread = mailbox.unreadCount ?? 0
+        Section(filter.isActive ? "Matching" : "Messages", detail: unread > 0 ? "\(unread) unread" : nil) {
+            ForEach(mailbox.messages) { message in
+                MessageRow(message: message) { filter.senderSlug = message.sender.slug }
+                    .onAppear {
+                        if message.id == mailbox.messages.last?.id, mailbox.hasMore {
+                            Task { await mailbox.loadMore() }
+                        }
+                    }
+            }
+        }
+        if mailbox.hasMore {
+            CowtailIconButton(title: "Load older messages", systemImage: "arrow.down") {
+                Task { await mailbox.loadMore() }
+            }
+            .frame(maxWidth: .infinity)
+            .listRowBackground(Color.clear)
+            .accessibilityIdentifier("button.inbox.load-more")
+        } else if mailbox.historyPending {
+            Text("Earlier messages are still being brought in.")
+                .font(.cowtailSans(12, relativeTo: .footnote))
+                .foregroundStyle(palette.mutedInk)
+                .listRowBackground(Color.clear)
+        }
+    }
+}
+
+/// One message in a list: who sent it, when, and its title or the start of its body. The row
+/// opens the message. A swipe or the menu marks it read or unread, or mutes its sender.
+struct MessageRow: View {
+    let message: MailboxMessage
+    /// Narrows the list to this sender, where the list can.
+    var showSender: (() -> Void)?
+
+    @Environment(MailboxStore.self) private var mailbox
+    @Environment(\.cowtailPalette) private var palette
+
+    private var sender: MessageSender { message.sender }
+
+    var body: some View {
+        CowtailRouteLink(value: AppRoute.message(message.id)) {
+            HStack(alignment: .top, spacing: 10) {
+                Circle()
+                    .fill(message.unread ? palette.accent : .clear)
+                    .frame(width: 8, height: 8)
+                    .padding(.top, 7)
+                    .accessibilityLabel("Unread")
+                    .accessibilityHidden(!message.unread)
+                ItemSourceIcon(iconURL: sender.iconURL, symbol: sender.symbol, name: sender.name)
+                VStack(alignment: .leading, spacing: 3) {
+                    HStack(alignment: .firstTextBaseline) {
+                        // The icon already reads as the sender's name.
+                        Text(sender.name)
+                            .font(.cowtailSans(12, weight: message.unread ? .semibold : .regular, relativeTo: .caption))
+                            .lineLimit(1)
+                            .accessibilityHidden(true)
+                        Spacer()
+                        Text(ItemFormat.when(message.receivedAt))
+                            .font(.cowtailMono(11, relativeTo: .caption2))
+                    }
+                    .foregroundStyle(palette.mutedInk)
+                    Text(message.hasTitle ? message.title : message.bodyPreview)
+                        .font(.cowtailSans(15, weight: message.unread ? .semibold : .regular, relativeTo: .subheadline))
+                        .foregroundStyle(palette.ink)
+                        .lineLimit(2)
+                    if message.hasTitle, !message.bodyPreview.isEmpty {
+                        Text(message.bodyPreview)
+                            .font(.cowtailSans(13, relativeTo: .footnote))
+                            .foregroundStyle(palette.mutedInk)
+                            .lineLimit(2)
+                    }
+                    if let error = mailbox.readErrors[message.id] {
+                        Text(error)
+                            .font(.cowtailSans(12, relativeTo: .footnote))
+                            .foregroundStyle(palette.accent)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+        .accessibilityIdentifier("row.message.\(message.id)")
+        .swipeActions(edge: .trailing, allowsFullSwipe: true) {
+            readButton.tint(palette.accent)
+            MuteSenderButton(sender: sender)
+        }
+        .contextMenu {
+            readButton
+            MuteSenderButton(sender: sender)
+            if let showSender {
+                Button("Messages from \(sender.name)", systemImage: "line.3.horizontal.decrease", action: showSender)
+                    .accessibilityIdentifier("button.message.from-sender.\(message.id)")
+            }
+        }
+    }
+
+    private var readButton: some View {
+        ReadToggle(message: message).accessibilityIdentifier("button.message.read.\(message.id)")
+    }
+}
+
+/// Marks one message read or unread: a labelled button for a swipe, a menu or a toolbar.
+struct ReadToggle: View {
+    let message: MailboxMessage
+
+    @Environment(MailboxStore.self) private var mailbox
+
+    var body: some View {
+        Button(
+            message.unread ? "Mark as read" : "Mark as unread",
+            systemImage: message.unread ? "envelope.open" : "envelope.badge"
+        ) {
+            Task { await mailbox.setRead(message.unread, messageID: message.id) }
+        }
+    }
+}
+
+struct MessageFilterSheet: View {
+    @Binding var filter: MailboxFilter
+    let senders: [MessageSender]
+
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Picker("From", selection: $filter.senderSlug) {
+                    Text("Anyone").tag(String?.none)
+                    ForEach(senders, id: \.slug) { Text($0.name).tag(Optional($0.slug)) }
+                }
+                .accessibilityIdentifier("picker.inbox.sender")
+                Toggle("Unread only", isOn: $filter.unreadOnly)
+                    .accessibilityIdentifier("toggle.inbox.unread")
+            }
+            .navigationTitle("Filter")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") { dismiss() }
+                        .accessibilityIdentifier("button.inbox.filter-done")
+                }
+            }
+        }
+    }
+}

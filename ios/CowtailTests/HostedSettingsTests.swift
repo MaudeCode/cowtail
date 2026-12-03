@@ -5,34 +5,24 @@ import XCTest
 
 @MainActor
 final class HostedSettingsTests: XCTestCase {
-    func testInboxToolbarOpensSettingsWithSectionsInOrder() throws {
-        let screen = try HostedScreen.root(.notificationsReady)
+    func testOnlyAMutedServiceOffersTheUrgentSwitch() throws {
+        let screen = try HostedScreen.root(.notificationsReady, settings: true)
         defer { screen.close() }
-        try screen.activate("button.inbox.settings")
-        let sections = ["Account", "Notifications", "Urgency overrides", "Appearance", "Devices", "Developer", "Links"]
-            .map { "section.\($0)" }
-        screen.assertVisible(Array(sections.prefix(3)) + ["button.settings.add-override"])
-        XCTAssertEqual(screen.element("button.settings.add-override")?.accessibilityLabel, "Add override")
+        // The seeded server mutes Backups and leaves Alertmanager on.
+        screen.assertVisible(["toggle.service.alertmanager", "toggle.service.backups", "toggle.service.backups.urgent"])
+        XCTAssertNil(screen.element("toggle.service.alertmanager.urgent"))
+    }
 
-        let form = try XCTUnwrap(screen.firstView(ofType: UICollectionView.self))
-        var observed: [String] = []
-        let top = -form.adjustedContentInset.top
-        let bottom = max(top, form.contentSize.height - form.bounds.height + form.adjustedContentInset.bottom)
-        let step = form.bounds.height / 2
-        XCTAssertGreaterThan(step, 0)
-        guard step > 0 else { return }
-        for offset in Array(stride(from: top, to: bottom, by: step)) + [bottom] {
-            form.setContentOffset(CGPoint(x: form.contentOffset.x, y: offset), animated: false)
-            form.layoutIfNeeded()
-            let visible = sections.compactMap { identifier -> (String, CGFloat)? in
-                guard let element = screen.element(identifier) else { return nil }
-                return (identifier, element.accessibilityFrame.minY)
-            }
-            for (identifier, _) in visible.sorted(by: { $0.1 < $1.1 }) where !observed.contains(identifier) {
-                observed.append(identifier)
-            }
-        }
-        XCTAssertEqual(observed, sections)
+    func testSettingsTabShowsItsSectionsInOrder() throws {
+        let screen = try HostedScreen.root(.notificationsReady, settings: true)
+        defer { screen.close() }
+        let sections = [
+            "Account", "Services", "Notifications", "Urgency overrides", "Appearance", "Devices", "Developer", "Links",
+        ]
+        .map { "section.\($0)" }
+        screen.assertVisible(Array(sections.prefix(1)))
+
+        XCTAssertEqual(try screen.scrolledOrder(of: sections), sections)
     }
 
     func testDailyRoundupToggleChangesValue() throws {

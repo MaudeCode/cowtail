@@ -32,7 +32,7 @@ final class UITestScenarioTests: XCTestCase {
             dailyRoundupPreferenceError: "stale-preference-error"
         )
         UniversalLinkRouter.shared.applyUITestStartupSelection(
-            selectedTab: .history,
+            startScreen: "history",
             deepLinkURL: URL(string: "https://example.com/alerts/stale-alert")
         )
 
@@ -41,7 +41,7 @@ final class UITestScenarioTests: XCTestCase {
                 mode: .uiTesting(.notificationsReady),
                 resetPersistentState: true,
                 deepLinkURL: nil,
-                selectedTab: .settings
+                startScreen: "settings"
             )
         )
 
@@ -59,9 +59,9 @@ final class UITestScenarioTests: XCTestCase {
         XCTAssertEqual(runtime.notificationManager.serverRegistrationState, .registered)
         XCTAssertEqual(runtime.notificationManager.deviceToken, "ui-test-device-token")
         XCTAssertTrue(runtime.notificationManager.dailyRoundupEnabled)
-        // Settings is no tab: its launch value opens it on Inbox.
-        XCTAssertEqual(runtime.universalLinkRouter.selectedTab, .inbox)
-        XCTAssertEqual(runtime.universalLinkRouter.inboxPath, [.settings])
+        // The launch's own start screen replaces the stale link and page.
+        XCTAssertEqual(runtime.universalLinkRouter.selectedTab, .settings)
+        XCTAssertEqual(runtime.universalLinkRouter.activityPath, [])
     }
 
     @MainActor
@@ -71,7 +71,7 @@ final class UITestScenarioTests: XCTestCase {
                 mode: .uiTesting(.notificationsReady),
                 resetPersistentState: true,
                 deepLinkURL: nil,
-                selectedTab: .settings
+                startScreen: "settings"
             )
         )
 

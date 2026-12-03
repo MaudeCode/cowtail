@@ -3,7 +3,7 @@ import XCTest
 @MainActor
 final class IncidentFlowTests: XCTestCase {
     private func launchIncidents() -> XCUIApplication {
-        let app = AppLaunching.configuredApp(scenario: "inbox_incidents")
+        let app = AppLaunching.configuredApp(scenario: "inbox_incidents", startTab: "activity")
         app.launch()
         return app
     }

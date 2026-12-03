@@ -1,0 +1,88 @@
+import Foundation
+
+/// Synthetic messages and services for previews and the seeded UI-test server.
+extension CowtailPreviewFixtures {
+    static let deployer = MessageSender(slug: "mac-deployer", name: "Mac deployer", iconURL: deployerIcon)
+    static let backups = MessageSender(slug: "backups", name: "Backups")
+    static let doorbell = MessageSender(slug: "doorbell", name: "Doorbell")
+    static let hermesSender = MessageSender(slug: "hermes", name: "Hermes")
+    static let alertmanager = MessageSender(slug: "alertmanager", name: "Alertmanager")
+
+    private static func message(
+        _ id: String,
+        from sender: MessageSender,
+        title: String? = nil,
+        body: String,
+        minutesAgo: Double,
+        unread: Bool = false,
+        itemID: String? = nil,
+        links: [ItemLink] = []
+    ) -> MailboxMessageDetail {
+        MailboxMessageDetail(
+            message: MailboxMessage(
+                id: id,
+                sender: sender,
+                title: title ?? "",
+                hasTitle: title != nil,
+                bodyPreview: body,
+                receivedAt: .now.addingTimeInterval(-minutesAgo * 60),
+                unread: unread,
+                itemID: itemID
+            ),
+            body: body,
+            links: links
+        )
+    }
+
+    /// Newest first, as the server lists them.
+    static let messages = [
+        message(
+            "message-approval",
+            from: hermesSender,
+            title: approval.title,
+            body: "Hermes wants to restart the ingress deployment in edge.",
+            minutesAgo: 1,
+            unread: true,
+            itemID: approval.id
+        ),
+        message(
+            "message-deploy",
+            from: deployer,
+            title: "cowtail v0.23.1 installed",
+            body: "Installed the CLI and verified `cowtail --version`.",
+            minutesAgo: 12,
+            unread: true,
+            links: [ItemLink(label: "Release notes", url: URL(string: "https://example.com/releases/v0.23.1")!)]
+        ),
+        message("message-doorbell", from: doorbell, body: "Someone is at the front door.", minutesAgo: 47, unread: true),
+        message(
+            "message-crashloop",
+            from: alertmanager,
+            title: crashLoop.title,
+            body: "The pod restarted 6 times in 10 minutes.",
+            minutesAgo: 95,
+            itemID: crashLoop.id
+        ),
+        message(
+            "message-backup",
+            from: backups,
+            title: "Nightly backup finished",
+            body: "42 GiB in 18 minutes. No errors.",
+            minutesAgo: 9 * 60
+        ),
+        message("message-backup-prune", from: backups, body: "Pruned 3 snapshots older than 30 days.", minutesAgo: 33 * 60),
+    ]
+
+    /// One grouped push and the messages it announced.
+    static let batches = ["batch-morning": ["message-deploy", "message-doorbell"]]
+
+    static let senderPreferences = [alertmanager, backups, doorbell, hermesSender, deployer].map { sender in
+        SenderPreference(
+            sender: sender,
+            revision: 1,
+            notificationsEnabled: sender.slug != "backups",
+            allowUrgentWhileMuted: true,
+            mode: sender.slug == "backups" ? .urgentOnly : .all
+        )
+    }
+}

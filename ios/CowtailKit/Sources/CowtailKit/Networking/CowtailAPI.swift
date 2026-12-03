@@ -113,7 +113,7 @@ actor CowtailAPI: CowtailAPIClient, AuthAPIClient {
         Client(serverURL: AppConfig.alertAPIBaseURL, transport: transport)
     }
 
-    private func sessionClient(sessionToken: String) -> Client {
+    func sessionClient(sessionToken: String) -> Client {
         Client(
             serverURL: AppConfig.alertAPIBaseURL,
             transport: transport,
@@ -1130,7 +1130,7 @@ struct NotificationPreferencesChange: Encodable, Sendable {
     }
 }
 
-private struct APIErrorEnvelope: Decodable {
+struct APIErrorEnvelope: Decodable {
     let ok: Bool
     let error: String
 }
