@@ -36,7 +36,8 @@ tag=$(git describe --tags --exact-match --exclude '*-*' HEAD) # the stable vX.Y.
 prefix="$HOME/.local/share/cowtail-cli"
 bin="$HOME/.local/bin/cowtail"
 
-npm install --global --prefix "$prefix" --no-audit --no-fund "@maudecode/cowtail-cli@${tag#v}"
+# Deployer can see a fresh tag before the cached npm package index expires.
+npm install --global --prefix "$prefix" --prefer-online --no-audit --no-fund "@maudecode/cowtail-cli@${tag#v}"
 
 # `node` here is the version .node-version pins, which the CLI requires; the shell's default Node may be older.
 # ponytail: pins that Node's full path; if mise removes that version, rerun this script.

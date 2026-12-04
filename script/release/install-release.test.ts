@@ -103,7 +103,7 @@ exit "\${CALLBACK_STATUS:-0}"
 }
 
 describe("install-release", () => {
-  test("installs the exact CLI version by default", () => {
+  test("revalidates registry metadata and installs the exact CLI version by default", () => {
     const { home, run } = fixture();
     expect(run()).toMatchObject({
       status: 0,
@@ -113,6 +113,7 @@ describe("install-release", () => {
         "--global",
         "--prefix",
         join(home, ".local/share/cowtail-cli"),
+        "--prefer-online",
         "--no-audit",
         "--no-fund",
         "@maudecode/cowtail-cli@1.2.3",
