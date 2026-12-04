@@ -33,11 +33,23 @@ case "${COWTAIL_DEPLOY_TARGET:-cli}" in
 esac
 
 tag=$(git describe --tags --exact-match --exclude '*-*' HEAD) # the stable vX.Y.Z tag, as the deployer installs
+version=${tag#v}
+package="@maudecode/cowtail-cli@$version"
 prefix="$HOME/.local/share/cowtail-cli"
 bin="$HOME/.local/bin/cowtail"
 
-# Deployer can see a fresh tag before the cached npm package index expires.
-npm install --global --prefix "$prefix" --prefer-online --no-audit --no-fund "@maudecode/cowtail-cli@${tag#v}"
+# The tag can reach Deployer before npm's registry lists the published package.
+attempt=1
+until published_version=$(npm view --prefer-online --fetch-retries=0 --fetch-timeout=10000 "$package" version 2>/dev/null) &&
+  [ "$published_version" = "$version" ]; do
+  [ "$attempt" -lt 20 ] || fail "npm did not list $package after $attempt lookups"
+  if [ "$attempt" -eq 1 ]; then
+    echo "install-release: waiting for npm to list $package"
+  fi
+  attempt=$((attempt + 1))
+  sleep 15
+done
+npm install --global --prefix "$prefix" --prefer-online --no-audit --no-fund "$package"
 
 # `node` here is the version .node-version pins, which the CLI requires; the shell's default Node may be older.
 # ponytail: pins that Node's full path; if mise removes that version, rerun this script.
