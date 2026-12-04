@@ -50,12 +50,20 @@ function fixture() {
     `#!/bin/sh
 set -eu
 printf '%s\n' "$@" >> "$CLI_ARGS"
+if [ "$1" = view ]; then
+  lookups=$(grep -c '^view$' "$CLI_ARGS")
+  [ "$lookups" -gt "\${REGISTRY_MISSES:-0}" ] || exit 1
+  printf '%s\n' "\${FIXTURE_TAG#v}"
+  exit 0
+fi
+[ "$1" = install ]
 package="$HOME/.local/share/cowtail-cli/lib/node_modules/@maudecode/cowtail-cli/dist"
 mkdir -p "$package"
 printf 'console.log("%s");\n' "$FIXTURE_TAG" > "$package/cowtail.js"
 `,
     { mode: 0o755 },
   );
+  writeFileSync(join(bin, "sleep"), "#!/bin/sh\nexit 0\n", { mode: 0o755 });
   writeFileSync(
     callback,
     `#!/bin/sh
@@ -83,6 +91,7 @@ exit "\${CALLBACK_STATUS:-0}"
       cwd: root,
       env: { ...env, ...overrides },
       encoding: "utf8",
+      timeout: 15_000,
     });
     if (result.error) throw result.error;
     return {
@@ -109,6 +118,12 @@ describe("install-release", () => {
       status: 0,
       stdout: `install-release: cowtail ${tag} installed\n`,
       cliArgs: [
+        "view",
+        "--prefer-online",
+        "--fetch-retries=0",
+        "--fetch-timeout=10000",
+        "@maudecode/cowtail-cli@1.2.3",
+        "version",
         "install",
         "--global",
         "--prefix",
@@ -120,6 +135,26 @@ describe("install-release", () => {
       ],
       callbackArgs: [],
     });
+  });
+
+  test("waits for the registry to list the tagged version before installing", () => {
+    const { run } = fixture();
+    const result = run({ REGISTRY_MISSES: "1" });
+    expect(result.status).toBe(0);
+    expect(result.cliArgs.filter((arg) => arg === "view" || arg === "install")).toEqual([
+      "view",
+      "view",
+      "install",
+    ]);
+  });
+
+  test("refuses to install when the tagged version stays unavailable", () => {
+    const { run } = fixture();
+    const result = run({ REGISTRY_MISSES: "20" });
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain("npm did not list @maudecode/cowtail-cli@1.2.3");
+    expect(result.cliArgs).not.toContain("install");
+    expect(result.cliArgs.filter((arg) => arg === "view")).toHaveLength(20);
   });
 
   test("hands off the checked-out tag and full commit without installing the CLI", () => {
