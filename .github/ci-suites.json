@@ -29,7 +29,10 @@
     },
     { "paths": ["protocol/**", "protocol/**/.*"], "suites": ["global", "web", "cli", "ios"] },
     { "paths": [".github/actions/setup-ios/**"], "suites": ["ios", "ios-sim"] },
-    { "paths": [".github/workflows/global-verify.yml", ".github/ci-suites.json"], "suites": ["global"] },
+    {
+      "paths": [".github/workflows/global-verify.yml", ".github/ci-suites.json", "install-release"],
+      "suites": ["global"]
+    },
     { "paths": [".github/workflows/web-verify.yml"], "suites": ["web"] },
     { "paths": [".github/workflows/cli-verify.yml", ".github/workflows/cli-build.yml"], "suites": ["cli"] },
     { "paths": [".github/workflows/ios-verify.yml", ".github/workflows/ios-build.yml"], "suites": ["ios"] },
@@ -42,8 +45,7 @@
         ".github/workflows/release-freeze.yml",
         ".github/actionlint.yaml",
         ".codex/**",
-        ".githooks/**",
-        "install-release"
+        ".githooks/**"
       ],
       "suites": []
     },

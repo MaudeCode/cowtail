@@ -87,6 +87,28 @@ For an **already deadlettered** exact job, `job.handoff` runs the same boundary/
 
 This action is idempotent for the same affected lifecycles and boundary. It does not accept a claimed job as an alternative terminal escape.
 
+## Deployer registration
+
+Register the CLI and the Hermes plugin under distinct names in Deployer's `conf.d`. Each registration tracks its own last attempted tag and install result. Both use the same Cowtail repository.
+
+`cowtail-cli.env` uses the default npm installer.
+
+```dotenv
+REPOSITORY=https://github.com/MaudeCode/cowtail.git
+```
+
+`cowtail-hermes-plugin.env` uses the host-owned guarded installer. Substitute its absolute executable path when registering the plugin on the Hermes host.
+
+```dotenv
+REPOSITORY=https://github.com/MaudeCode/cowtail.git
+COWTAIL_DEPLOY_TARGET=hermes-plugin
+COWTAIL_HERMES_PLUGIN_INSTALLER=/absolute/path/to/guarded-plugin-installer
+```
+
+Deployer runs the tagged checkout's `install-release`. Plugin mode requires a detached checkout whose commit has exactly one stable `vX.Y.Z` tag. It runs the callback from the checkout root with `--tag <vX.Y.Z> --commit <full-sha>` and returns the callback's exit status. The callback owns validation, atomic activation, guarded gateway turnover, and runtime verification. It may return success if the exact release is already active. Deployer records each tag before trying the installer, so durable retries of failed or deferred activations belong to the host callback or its updater.
+
+Register the plugin target after a stable release includes it. For the first event-driven rollout, match an accepted signed GitHub tag-create delivery to the plugin registration's attempt in the Deployer log. Verify that the event woke Deployer before the next poll and that the gateway loaded the exact commit after draining active work. Keep the daily updater until both webhook delivery and recovery from a failed activation have been verified.
+
 ## Verification and activation
 
 From `hermes-plugin/`:

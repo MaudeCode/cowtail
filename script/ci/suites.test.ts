@@ -80,6 +80,10 @@ describe(".github/ci-suites.json", () => {
     expect(selected(".github/ci-suites.json")).toEqual(["global"]);
   });
 
+  test("an installer change runs its script tests", () => {
+    expect(selected("install-release")).toEqual(["global"]);
+  });
+
   test("a Markdown change runs no suite", () => {
     expect(selected("README.md")).toEqual([]);
   });
