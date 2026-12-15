@@ -1,6 +1,5 @@
 import type {
   ItemBatchPushData,
-  ItemKind,
   ItemNotificationCategory,
   ItemPushData,
   ItemSyncPushData,
@@ -16,7 +15,7 @@ import { internalAction, internalMutation } from "./_generated/server";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
 import type { ApnsDelivery, ApsExtras } from "./apns";
 import { appendItemEvent, ownerBadgeCount, type ItemDeliveryReason } from "./items";
-import { itemIsLive, itemKindTakesAck } from "./itemModel";
+import { itemIsLive } from "./itemModel";
 import { coveringWindow } from "./maintenance";
 import {
   effectivePreferences,
@@ -42,10 +41,18 @@ const interruptionLevels = {
   whenever: "passive",
 } as const satisfies Record<ItemUrgency, ApsExtras["interruptionLevel"]>;
 
-export function itemCategory(kind: ItemKind, approvalNeedsAuth = false): ItemNotificationCategory {
-  if (itemKindTakesAck(kind)) return "ITEM_ACK";
-  if (kind === "approval") return approvalNeedsAuth ? "ITEM_APPROVAL_AUTH" : "ITEM_APPROVAL";
-  return "ITEM_QUESTION";
+// Every category offers Acknowledge and Snooze. Only a question its producer takes a reply to
+// gets Reply; any other question is acknowledged like a notice.
+export function itemCategory(
+  item: Pick<PushItem, "kind" | "actions" | "approvalNeedsAuth">,
+): ItemNotificationCategory {
+  if (item.kind === "approval") {
+    return item.approvalNeedsAuth ? "ITEM_APPROVAL_AUTH" : "ITEM_APPROVAL";
+  }
+  if (item.kind === "question" && item.actions.some((action) => action.type === "reply")) {
+    return "ITEM_QUESTION";
+  }
+  return "ITEM_ACK";
 }
 
 export type Push = {
@@ -57,7 +64,16 @@ export type Push = {
 
 type PushItem = Pick<
   Doc<"items">,
-  "_id" | "kind" | "urgency" | "title" | "body" | "dedupeKey" | "alertId" | "message" | "mailboxId"
+  | "_id"
+  | "kind"
+  | "urgency"
+  | "title"
+  | "body"
+  | "dedupeKey"
+  | "alertId"
+  | "message"
+  | "mailboxId"
+  | "actions"
 > & { sourceInfo: SourceInfo; approvalNeedsAuth?: boolean };
 
 // The owner's setting decides the approval category, so every device protects it alike.
@@ -106,7 +122,7 @@ export function itemPush(item: PushItem, badge: number): Push {
       interruptionLevel: interruptionLevels[item.urgency],
       threadId: fit(item.dedupeKey ?? String(item._id), THREAD_BYTES),
       badge,
-      ...(item.message ? {} : { category: itemCategory(item.kind, item.approvalNeedsAuth) }),
+      ...(item.message ? {} : { category: itemCategory(item) }),
     },
   };
 }

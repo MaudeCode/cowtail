@@ -128,7 +128,9 @@ export const notificationPreferencesSchema = z.object({
 
 // The iOS notification category each item push carries; the app registers one per value.
 // An approval goes as ITEM_APPROVAL_AUTH while the owner requires Face ID for approvals, so
-// every device asks for it on the lock screen whatever settings it last loaded.
+// every device asks for it on the lock screen whatever settings it last loaded. ITEM_QUESTION
+// goes only with a question its producer takes a reply to; every other item goes as ITEM_ACK.
+// Each category offers Acknowledge and Snooze.
 export const itemNotificationCategories = [
   "ITEM_APPROVAL",
   "ITEM_APPROVAL_AUTH",

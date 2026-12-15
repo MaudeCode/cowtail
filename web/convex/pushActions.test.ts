@@ -102,6 +102,7 @@ describe("item push payloads", () => {
     title: "Restart ingress in edge?",
     body: "kubectl rollout restart deploy/ingress -n edge",
     dedupeKey,
+    actions: kind === "question" ? [{ type: "reply" as const }] : [],
     sourceInfo: hermes,
   });
   const payload = (pushed: ReturnType<typeof itemPush>) =>
@@ -136,6 +137,11 @@ describe("item push payloads", () => {
 
     expect(payload(itemPush(protectedApproval, 0)).aps.category).toBe("ITEM_APPROVAL_AUTH");
     expect(payload(itemPush(protectedAlert, 0)).aps.category).toBe("ITEM_ACK");
+  });
+
+  test("a question without Reply carries the ack category, so its push offers Acknowledge", () => {
+    const unanswerable = { ...item("question", "now"), actions: [] };
+    expect(payload(itemPush(unanswerable, 0)).aps.category).toBe("ITEM_ACK");
   });
 
   test("a push for the longest item a producer may send stays inside APNs' 4 KB", () => {

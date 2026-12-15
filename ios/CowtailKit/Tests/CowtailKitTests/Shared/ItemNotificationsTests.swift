@@ -15,12 +15,13 @@ final class ItemNotificationsTests: XCTestCase {
             Set(ItemNotifications.categories().map(\.identifier)),
             ["ITEM_APPROVAL", "ITEM_APPROVAL_AUTH", "ITEM_QUESTION", "ITEM_ACK"]
         )
-        XCTAssertEqual(actions("ITEM_APPROVAL").map(\.title), ["Approve", "Deny"])
-        XCTAssertEqual(actions("ITEM_APPROVAL_AUTH").map(\.title), ["Approve", "Deny"])
+        // Every category acknowledges and snoozes, after its answers.
+        XCTAssertEqual(actions("ITEM_APPROVAL").map(\.title), ["Approve", "Deny", "Acknowledge", "Snooze 1h"])
+        XCTAssertEqual(actions("ITEM_APPROVAL_AUTH").map(\.title), ["Approve", "Deny", "Acknowledge", "Snooze 1h"])
         XCTAssertEqual(actions("ITEM_ACK").map(\.title), ["Acknowledge", "Snooze 1h"])
 
         let reply = actions("ITEM_QUESTION")
-        XCTAssertEqual(reply.map(\.title), ["Reply"])
+        XCTAssertEqual(reply.map(\.title), ["Reply", "Acknowledge", "Snooze 1h"])
         XCTAssertEqual((reply.first as? UNTextInputNotificationAction)?.textInputButtonTitle, "Send")
     }
 

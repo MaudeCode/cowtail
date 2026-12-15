@@ -904,14 +904,14 @@ svg.stm:not(.ch){width:12px;height:12px;margin-right:4px;vertical-align:-1px}
  <div class="lock" style="padding-top:14px">
   <div class="ts" style="padding:4px 4px 0">ITEM_APPROVAL</div>
   <div class="nf"><span class="av"><svg><use href="#spark"/></svg><b>C</b></span><div class="g"><div class="nh">Hermes <span>now</span></div>Restart ingress in edge?</div></div>
-  <div class="na"><div>Approve <svg><use href="#face"/></svg></div><div class="c-now">Deny <svg><use href="#face"/></svg></div></div>
+  <div class="na"><div>Approve <svg><use href="#face"/></svg></div><div class="c-now">Deny <svg><use href="#face"/></svg></div><div>Acknowledge</div><div>Snooze 1h</div></div>
   <div class="ts" style="padding:16px 4px 0">ITEM_QUESTION</div>
   <div class="nf"><span class="av"><svg><use href="#spark"/></svg><b>C</b></span><div class="g"><div class="nh">Hermes <span>1m</span></div>OSD 4 is 88% full. Rebalance now or wait for the new disk?</div></div>
-  <div class="na"><div><span style="color:#fff8">Reply</span><span class="c-info">Send</span></div></div>
+  <div class="na"><div><span style="color:#fff8">Reply</span><span class="c-info">Send</span></div><div>Acknowledge</div><div>Snooze 1h</div></div>
   <div class="ts" style="padding:16px 4px 0">ITEM_ACK</div>
   <div class="nf"><span class="av"><svg><use href="#bell"/></svg><b>C</b></span><div class="g"><div class="nh">Alertmanager <span>2m</span></div>KubePodCrashLooping · media / transcoder</div></div>
   <div class="na"><div>Acknowledge</div><div>Snooze 1h</div></div>
-  <div class="s" style="color:#fff9;padding:12px 4px 0">Face ID marks appear only while "Require Face ID for approvals" is on.</div>
+  <div class="s" style="color:#fff9;padding:12px 4px 0">Face ID marks appear only while "Require Face ID for approvals" is on. ITEM_QUESTION goes only with a question that takes a reply; any other question goes as ITEM_ACK. Opening any of these pushes acknowledges its item.</div>
  </div>
 </div></figure>
 </div>
