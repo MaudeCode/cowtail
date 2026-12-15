@@ -71,7 +71,40 @@ final class NotificationAnswerTests: XCTestCase {
             action: ItemNotifications.Action.acknowledge.rawValue
         )
 
-        let completedOnMainThread = await withCheckedContinuation { continuation in
+        let completedOnMainThread = await Self.respond(notifications, to: response)
+
+        XCTAssertTrue(completedOnMainThread)
+        XCTAssertEqual(transport.requests(Self.actionRoute).count, 1)
+    }
+
+    /// Opening an item's push acknowledges the item; a refusal stays quiet, since the owner is
+    /// already looking at it. Opening Cowtail's own failure notice acknowledges nothing.
+    func testOpeningAnItemPushAcknowledgesItAndOpeningAFailureNoticeDoesNot() async throws {
+        let transport = RecordingTransport(routes: [
+            Self.actionRoute: .init(status: .conflict, json: #"{"ok":false,"error":"Item is closed"}"#),
+        ])
+        let center = FakeNotificationCenter()
+        let notifications = NotificationManager(api: CowtailAPI(transport: transport), notificationCenter: center)
+
+        for category in [ItemNotifications.Category.question, ""] {
+            let response = try Self.response(
+                to: Self.notification(categoryIdentifier: category),
+                action: UNNotificationDefaultActionIdentifier
+            )
+            _ = await Self.respond(notifications, to: response)
+        }
+
+        let sent = transport.requests(Self.actionRoute)
+        XCTAssertEqual(sent.count, 1)
+        XCTAssertEqual(try JSONSerialization.jsonObject(with: XCTUnwrap(sent.first).body) as? [String: String], ["type": "ack"])
+        let posted = await center.posted
+        XCTAssertEqual(posted, [])
+    }
+
+    /// Delivers a response through the delegate's Objective-C entry point, as iOS does; true when
+    /// the completion handler ran on the main thread.
+    private static func respond(_ notifications: NotificationManager, to response: UNNotificationResponse) async -> Bool {
+        await withCheckedContinuation { continuation in
             typealias DidReceive = @convention(c) (
                 NSObject, Selector, NSObject, UNNotificationResponse, @convention(block) () -> Void
             ) -> Void
@@ -83,9 +116,6 @@ final class NotificationAnswerTests: XCTestCase {
                 notifications, selector, NSObject(), response, completionHandler
             )
         }
-
-        XCTAssertTrue(completedOnMainThread)
-        XCTAssertEqual(transport.requests(Self.actionRoute).count, 1)
     }
 
     func testAPushShownInTheForegroundCompletesOnTheMainThread() async throws {

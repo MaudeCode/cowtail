@@ -162,7 +162,7 @@ export const itemRecordSchema = z.object({
   // needs them while its producer applies the answer.
   answeredAt: timestampSchema.optional(),
   // What the owner can do with the item now: the producer's `actions`, with Acknowledge and
-  // Snooze added while it is open and unanswered (no Acknowledge on an approval or question),
+  // Snooze added while it is open and unanswered, whatever its kind,
   // Unsnooze while it is snoozed, and no Acknowledge once acked. None once the item is closed
   // but its links, and no further answer once the owner answered. Always sent; optional so a
   // client still decodes a server from before it, and offers nothing then.

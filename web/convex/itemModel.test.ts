@@ -26,8 +26,8 @@ describe("itemAvailableActions", () => {
   test.each([
     ["approval", [approve, deny]],
     ["question", [reply]],
-  ] as const)("an open %s offers Snooze but no Acknowledge", (kind, actions) => {
-    expect(offered(kind, "open", [...actions])).toEqual([...actions, snooze]);
+  ] as const)("an open %s offers Acknowledge and Snooze after its answers", (kind, actions) => {
+    expect(offered(kind, "open", [...actions])).toEqual([...actions, ack, snooze]);
   });
 
   test("an action the producer declared keeps its place and lists once", () => {

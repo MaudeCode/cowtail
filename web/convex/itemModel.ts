@@ -94,15 +94,11 @@ export function alertOwnerActions(jobs: { status: string }[]) {
 
 const answerTypes = new Set(["approve", "deny", "choose", "reply"]);
 
-// Approvals and questions wait on the owner's answer, so an ack would drop them unanswered;
-// every other kind is acknowledged, from the push and from the item alike.
-export function itemKindTakesAck(kind: ItemKind): boolean {
-  return kind !== "approval" && kind !== "question";
-}
-
 // What the owner can do with an item now: what its producer declared, and Cowtail's own
-// Acknowledge, Snooze and Unsnooze wherever applyAction takes them. A closed item keeps only
-// its links, and an answered item takes no second answer and gets no Acknowledge or Snooze.
+// Acknowledge, Snooze and Unsnooze wherever applyAction takes them. Every kind takes an ack, a
+// question or approval answered elsewhere included; an acked item keeps its answers. A closed
+// item keeps only its links, and an answered item takes no second answer and gets no
+// Acknowledge or Snooze.
 export function itemAvailableActions(item: {
   kind: ItemKind;
   state: ItemState;
@@ -122,7 +118,7 @@ export function itemAvailableActions(item: {
   const declares = (type: string) => declared.some((action) => action.type === type);
   return [
     ...declared,
-    ...(itemKindTakesAck(item.kind) && !declares("ack") ? [{ type: "ack" } as const] : []),
+    ...(declares("ack") ? [] : [{ type: "ack" } as const]),
     ...(declares("snooze") ? [] : [{ type: "snooze" } as const]),
   ];
 }

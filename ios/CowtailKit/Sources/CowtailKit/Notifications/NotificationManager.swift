@@ -205,6 +205,22 @@ final class NotificationManager: NSObject, ObservableObject {
         await notificationCenter.post(notice)
     }
 
+    /// The owner opened the item's push, so it is handled. The item is on screen already: a
+    /// refusal, such as an item closed meanwhile, is only logged.
+    private func acknowledgeOpened(itemID: String) async {
+        guard let sessionToken = await appSessionManager.refreshSessionIfPossible() else { return }
+        do {
+            _ = try await api.performItemAction(
+                itemID: itemID,
+                request: .ack,
+                authenticated: nil,
+                sessionToken: sessionToken
+            )
+        } catch {
+            logger.error("acknowledging an opened push failed: \(error.localizedDescription, privacy: .public)")
+        }
+    }
+
     func refreshAuthorizationStatus() async {
         guard !isUITesting else {
             return
@@ -821,6 +837,12 @@ extension NotificationManager: @MainActor UNUserNotificationCenterDelegate {
         }
 
         didOpenNotification(payload)
+        if response.actionIdentifier == UNNotificationDefaultActionIdentifier,
+           ItemNotifications.isItemCategory(content.categoryIdentifier),
+           let itemID = payload.userInfo["itemId"] {
+            await acknowledgeOpened(itemID: itemID)
+            NotificationCenter.default.post(name: .cowtailPushReceived, object: nil)
+        }
     }
 }
 

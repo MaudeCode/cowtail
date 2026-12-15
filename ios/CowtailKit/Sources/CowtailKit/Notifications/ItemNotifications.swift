@@ -42,52 +42,48 @@ enum ItemNotifications {
         }
     }
 
-    /// Every item category. The server picks the approval one per push from the owner's
-    /// setting, so each device protects Approve and Deny alike.
+    /// Every item category: its answers, then Acknowledge and Snooze. The server picks the
+    /// approval one per push from the owner's setting, so each device protects Approve and Deny
+    /// alike; Acknowledge and Snooze answer nothing and never ask for Face ID.
     static func categories() -> Set<UNNotificationCategory> {
         [
-            approvalCategory(Category.approval, options: []),
-            approvalCategory(Category.approvalWithAuth, options: [.authenticationRequired]),
-            UNNotificationCategory(
-                identifier: Category.question,
-                actions: [
-                    UNTextInputNotificationAction(
-                        identifier: Action.reply.rawValue,
-                        title: "Reply",
-                        options: [],
-                        textInputButtonTitle: "Send",
-                        textInputPlaceholder: "Reply"
-                    ),
-                ],
-                intentIdentifiers: []
-            ),
-            UNNotificationCategory(
-                identifier: Category.ack,
-                actions: [
-                    UNNotificationAction(identifier: Action.acknowledge.rawValue, title: "Acknowledge", options: []),
-                    UNNotificationAction(identifier: Action.snooze.rawValue, title: "Snooze 1h", options: []),
-                ],
-                intentIdentifiers: []
-            ),
+            category(Category.approval, answers: approvalActions(options: [])),
+            category(Category.approvalWithAuth, answers: approvalActions(options: [.authenticationRequired])),
+            category(Category.question, answers: [
+                UNTextInputNotificationAction(
+                    identifier: Action.reply.rawValue,
+                    title: "Reply",
+                    options: [],
+                    textInputButtonTitle: "Send",
+                    textInputPlaceholder: "Reply"
+                ),
+            ]),
+            category(Category.ack, answers: []),
         ]
     }
 
-    private static func approvalCategory(
-        _ identifier: String,
-        options: UNNotificationActionOptions
-    ) -> UNNotificationCategory {
+    /// Whether a tap on a notification of this category opens an item push, which acknowledges
+    /// the item. Cowtail's own failure notices carry no category.
+    static func isItemCategory(_ identifier: String) -> Bool {
+        [Category.approval, Category.approvalWithAuth, Category.question, Category.ack].contains(identifier)
+    }
+
+    private static func category(_ identifier: String, answers: [UNNotificationAction]) -> UNNotificationCategory {
         UNNotificationCategory(
             identifier: identifier,
-            actions: [
-                UNNotificationAction(identifier: Action.approve.rawValue, title: "Approve", options: options),
-                UNNotificationAction(
-                    identifier: Action.deny.rawValue,
-                    title: "Deny",
-                    options: options.union(.destructive)
-                ),
+            actions: answers + [
+                UNNotificationAction(identifier: Action.acknowledge.rawValue, title: "Acknowledge", options: []),
+                UNNotificationAction(identifier: Action.snooze.rawValue, title: "Snooze 1h", options: []),
             ],
             intentIdentifiers: []
         )
+    }
+
+    private static func approvalActions(options: UNNotificationActionOptions) -> [UNNotificationAction] {
+        [
+            UNNotificationAction(identifier: Action.approve.rawValue, title: "Approve", options: options),
+            UNNotificationAction(identifier: Action.deny.rawValue, title: "Deny", options: options.union(.destructive)),
+        ]
     }
 
     /// The action a notification button sends; nil for a tap, a dismissal or an empty reply.
