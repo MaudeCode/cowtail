@@ -1,6 +1,6 @@
 # Cowtail
 
-Alert investigation log and cluster health dashboard for Kubernetes. Built to give visibility into what alerts fired, what caused them, and what was done about it.
+Cowtail brings service notifications, human decisions and Kubernetes investigations into one inbox.
 
 ![Preview](cowtail.png)
 
@@ -176,11 +176,26 @@ Each service that posts items is a registered source with its own token, display
 cowtail sources add deployer --name "Mac deployer" --icon deployer.png
 ```
 
-The service then posts with `Authorization: Bearer cts_…` to `POST /actions/api/items`, and Cowtail sets the item's `source` from the token. A source token reaches only item ingest and its own items' events. `cowtail sources rotate` issues a new token and `cowtail sources disable` stops the source. The release seeds the built-in sources `alertmanager`, `hermes`, `cowtail` and `manual`, which post with the service token.
+The service then posts with `Authorization: Bearer cts_…` to `POST /actions/api/items`, and Cowtail sets the item's `source` from the token. A source token can also send ordinary messages and post events to its own items. `cowtail sources rotate` issues a new token and `cowtail sources disable` stops the source. The release seeds the built-in sources `alertmanager`, `hermes`, `cowtail` and `manual`, which post with the service token.
 
-## Design
+### Send a message
 
-A calm native inbox: neutral surfaces, the system typeface, and colour only where it carries a state. Red marks unread and failure, green handled, amber waiting on you.
+For scripts that only need to notify you, use the source token with `POST /actions/api/messages`. Only `message` is required.
+
+```sh
+curl --fail-with-body "$COWTAIL_URL/actions/api/messages" \
+  --header "Authorization: Bearer $COWTAIL_SOURCE_TOKEN" \
+  --header 'Content-Type: application/json' \
+  --data '{"message":"42 GiB verified","title":"Nightly backup finished","priority":"normal","idempotencyKey":"backup-run-147"}'
+```
+
+Use a new key for each event and reuse it for retries. A successful response means Cowtail saved the message. Delivery to a phone depends on its registration and notification settings. Normal messages wait during quiet hours. Urgent messages can interrupt, and silent ones go straight to the Inbox. Use an item for approvals, replies or explicit snoozes.
+
+### Clearing notifications
+
+The iPhone app icon and Inbox count unread messages across senders, including silent and muted messages. The number inside Activity counts pending work. Reading a request leaves its decision open. Acknowledge it in Activity to take it out of Needs you without answering it.
+
+Hold the app icon and choose **Mark All as Read** to clear the Inbox across senders. Open **Unread Messages** or **Needs You** to review a subset. In an expanded notification, **Mark Batch as Read** covers only the announced batch. **Mute Sender for 1h** honors the urgent exception and leaves longer mutes in place. iOS reports explicit dismissals but does not report a temporary banner being flicked away.
 
 ## License
 

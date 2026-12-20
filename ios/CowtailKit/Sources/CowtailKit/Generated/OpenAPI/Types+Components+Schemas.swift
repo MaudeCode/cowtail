@@ -3111,15 +3111,23 @@ extension Components {
         internal struct MailboxReadRequest: Codable, Hashable, Sendable {
             /// - Remark: Generated from `#/components/schemas/MailboxReadRequest/read`.
             internal var read: Swift.Bool
+            /// - Remark: Generated from `#/components/schemas/MailboxReadRequest/muteSenderForHour`.
+            internal var muteSenderForHour: Swift.Bool?
             /// Creates a new `MailboxReadRequest`.
             ///
             /// - Parameters:
             ///   - read:
-            internal init(read: Swift.Bool) {
+            ///   - muteSenderForHour:
+            internal init(
+                read: Swift.Bool,
+                muteSenderForHour: Swift.Bool? = nil
+            ) {
                 self.read = read
+                self.muteSenderForHour = muteSenderForHour
             }
             internal enum CodingKeys: String, CodingKey {
                 case read
+                case muteSenderForHour
             }
             internal init(from decoder: any Swift.Decoder) throws {
                 let container = try decoder.container(keyedBy: CodingKeys.self)
@@ -3127,8 +3135,13 @@ extension Components {
                     Swift.Bool.self,
                     forKey: .read
                 )
+                self.muteSenderForHour = try container.decodeIfPresent(
+                    Swift.Bool.self,
+                    forKey: .muteSenderForHour
+                )
                 try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "read"
+                    "read",
+                    "muteSenderForHour"
                 ])
             }
         }

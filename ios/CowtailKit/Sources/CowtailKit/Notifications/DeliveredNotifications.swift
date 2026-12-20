@@ -8,6 +8,7 @@ struct DeliveredItemNotification: Equatable, Sendable {
     let identifier: String
     let itemIDs: [String]
     var messageID: String?
+    var batchID: String?
 
     init(identifier: String, itemIDs: [String], messageID: String? = nil) {
         self.identifier = identifier
@@ -22,6 +23,9 @@ struct DeliveredItemNotification: Equatable, Sendable {
             itemIDs: itemIDs ?? [],
             messageID: userInfo["mailboxMessageId"] as? String
         )
+        if messageID == nil, userInfo["type"] as? String == "item_batch" {
+            batchID = userInfo["batchId"] as? String
+        }
     }
 }
 
@@ -78,33 +82,38 @@ struct SystemNotificationCenter: DeliveredNotificationCenter {
 /// The server decides the badge and which items stay live; the app only applies them. An item
 /// notification goes once none of its items is live, so a batch stays while any of its items does.
 enum DeliveredNotifications {
-    /// Applied on every inbox load, which every return to the foreground runs: the guarantee.
-    static func show(badge: Int, liveItemIDs: Set<String>, in center: any DeliveredNotificationCenter) async {
-        await update(badge: badge, in: center) { !liveItemIDs.contains($0) }
+    /// Activity owns the live item list. Its possibly older read cannot set the mailbox badge.
+    static func reconcile(liveItemIDs: Set<String>, in center: any DeliveredNotificationCenter) async {
+        await remove(in: center) { !$0.itemIDs.isEmpty && $0.itemIDs.allSatisfy { !liveItemIDs.contains($0) } }
+    }
+
+    /// Snapshot only Cowtail messages and digests. Local errors, roundups and test
+    /// notifications are not part of the mailbox.
+    static func mailboxIDs(in center: any DeliveredNotificationCenter) async -> [String] {
+        await center.deliveredItemNotifications()
+            .filter { $0.messageID != nil || $0.batchID != nil }
+            .map(\.identifier)
     }
 
     /// Applied on every read of All messages and every read-state write: the badge is the
     /// server's unread count, and a notification goes once the message it carried is read.
-    static func show(unreadCount: Int, readMessageIDs: Set<String>, in center: any DeliveredNotificationCenter) async {
+    static func show(
+        unreadCount: Int, readMessageIDs: Set<String>, previous: [String] = [], in center: any DeliveredNotificationCenter
+    ) async {
         await center.setBadgeCount(unreadCount)
-        guard !readMessageIDs.isEmpty else { return }
-        let read = await center.deliveredItemNotifications()
-            .filter { $0.messageID.map(readMessageIDs.contains) ?? false }
-            .map(\.identifier)
-        if !read.isEmpty {
-            await center.removeDeliveredNotifications(withIdentifiers: read)
+        if unreadCount == 0, !previous.isEmpty {
+            await center.removeDeliveredNotifications(withIdentifiers: previous)
+            return
         }
+        guard !readMessageIDs.isEmpty else { return }
+        await remove(in: center) { $0.messageID.map(readMessageIDs.contains) ?? false }
     }
 
-    fileprivate static func update(
-        badge: Int,
+    fileprivate static func remove(
         in center: any DeliveredNotificationCenter,
-        handled: (String) -> Bool
+        matching: (DeliveredItemNotification) -> Bool
     ) async {
-        await center.setBadgeCount(badge)
-        let stale = await center.deliveredItemNotifications()
-            .filter { !$0.itemIDs.isEmpty && $0.itemIDs.allSatisfy(handled) }
-            .map(\.identifier)
+        let stale = await center.deliveredItemNotifications().filter(matching).map(\.identifier)
         if !stale.isEmpty {
             await center.removeDeliveredNotifications(withIdentifiers: stale)
         }
@@ -117,6 +126,8 @@ enum DeliveredNotifications {
 struct ItemSyncPush: Equatable, Sendable {
     let badge: Int
     let itemIDs: Set<String>
+    let readMessages: Set<String>
+    let readBatches: Set<String>
 
     init?(userInfo: [AnyHashable: Any]) {
         guard userInfo["type"] as? String == "item_sync",
@@ -127,9 +138,21 @@ struct ItemSyncPush: Equatable, Sendable {
         }
         self.badge = badge
         self.itemIDs = Set(itemIDs)
+        readMessages = Set(userInfo["readMessageIds"] as? [String] ?? [])
+        readBatches = Set(userInfo["readBatchIds"] as? [String] ?? [])
     }
 
     func apply(in center: any DeliveredNotificationCenter) async {
-        await DeliveredNotifications.update(badge: badge, in: center) { itemIDs.contains($0) }
+        await center.setBadgeCount(badge)
+        guard !itemIDs.isEmpty || !readMessages.isEmpty || !readBatches.isEmpty else { return }
+        await DeliveredNotifications.remove(in: center) { notification in
+            if let id = notification.messageID, readMessages.contains(id) {
+                return true
+            }
+            if let id = notification.batchID, readBatches.contains(id) {
+                return true
+            }
+            return !notification.itemIDs.isEmpty && notification.itemIDs.allSatisfy(itemIDs.contains)
+        }
     }
 }

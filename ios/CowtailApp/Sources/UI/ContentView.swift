@@ -7,6 +7,7 @@ struct RootView: View {
     @EnvironmentObject private var appleAccountManager: AppleAccountManager
     @EnvironmentObject private var appSessionManager: AppSessionManager
     @EnvironmentObject private var notificationManager: NotificationManager
+    @EnvironmentObject private var router: UniversalLinkRouter
     @Environment(CowtailStore.self) private var store
     @Environment(MailboxStore.self) private var mailbox
     @State private var asksForNotifications = false
@@ -19,12 +20,6 @@ struct RootView: View {
                 NotificationStepView { asksForNotifications = false }
             } else {
                 ContentView()
-                    .background {
-                        TextInputServicesWarmupView()
-                            .frame(width: 0, height: 0)
-                            .accessibilityHidden(true)
-                            .allowsHitTesting(false)
-                    }
             }
         }
         .onChange(of: scenePhase) { _, phase in
@@ -36,6 +31,7 @@ struct RootView: View {
             if !isSignedIn {
                 store.discardInbox()
                 mailbox.discard()
+                router.messageFilter = MailboxFilter()
             }
             // Only a sign-in asks, and only while the system has not asked yet.
             asksForNotifications = isSignedIn && notificationManager.authorizationStatus == .notDetermined
@@ -50,7 +46,6 @@ struct ContentView: View {
     @EnvironmentObject private var universalLinkRouter: UniversalLinkRouter
     @Environment(CowtailStore.self) private var store
     @Environment(MailboxStore.self) private var mailbox
-    @State private var messageFilter = MailboxFilter()
     @State private var historyFilter = HistoryFilter()
 
     var body: some View {
@@ -64,15 +59,15 @@ struct ContentView: View {
                         ServiceSortMenu()
                     } content: {
                         ServicePreferenceRows(select: { sender in
-                            messageFilter = MailboxFilter(senderSlug: sender)
+                            universalLinkRouter.messageFilter = MailboxFilter(senderSlug: sender)
                         })
                     }
                     .refreshable { await mailbox.loadSenders() }
                 },
                 destination: destination
             ) {
-                MessagesView(filter: $messageFilter)
-                    .onChange(of: messageFilter) { _, _ in
+                MessagesView(filter: $universalLinkRouter.messageFilter)
+                    .onChange(of: universalLinkRouter.messageFilter) { _, _ in
                         universalLinkRouter.inboxPath.removeAll()
                     }
             }
@@ -94,7 +89,6 @@ struct ContentView: View {
             }
             .tag(AppTab.activity)
             .tabItem { Label("Activity", systemImage: "bolt") }
-            .badge(store.inbox?.counts.needsYou ?? 0)
             .accessibilityIdentifier("tab.activity")
 
             NavigationStack {
@@ -121,8 +115,11 @@ struct ContentView: View {
         }
         .onChange(of: store.actionFeedback) { _, feedback in
             if feedback?.succeeded == true {
-                Task { await mailbox.load(messageFilter) }
+                Task { await mailbox.load(universalLinkRouter.messageFilter) }
             }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .cowtailSenderMuted)) { _ in
+            Task { await mailbox.loadSenders() }
         }
         .onReceive(NotificationCenter.default.publisher(for: .cowtailPushReceived)) { _ in
             refresh()
@@ -132,7 +129,7 @@ struct ContentView: View {
     /// Both lists reload when the app returns and when a push lands, whichever tab is showing.
     private func refresh() {
         Task { await store.refresh() }
-        Task { await mailbox.load(messageFilter) }
+        Task { await mailbox.load(universalLinkRouter.messageFilter) }
     }
 
     @ViewBuilder

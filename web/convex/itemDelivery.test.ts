@@ -154,7 +154,9 @@ describe("item delivery", () => {
     ).toEqual(["Build finished"]);
     await advance(t, 5 * MINUTE, { only: [] });
     expect(syncPushes()).toContainEqual(
-      expect.objectContaining({ data: { type: "item_sync", badge: 1, itemIds: [] } }),
+      expect.objectContaining({
+        data: { type: "item_sync", badge: 1, itemIds: [], readMessageIds: [mid] },
+      }),
     );
     const unread = await request(t, `/api/me/messages/${mid}/read`, {
       method: "PUT",
@@ -419,6 +421,7 @@ describe("item delivery", () => {
     });
     await advance(t, 26 * MINUTE, { only: [] });
     expect(pushTitles()).toEqual(["Another account", "Critical", "2 new messages"]);
+    expect(alertPushes()[2].body).toBe("Manual · Backup\nManual · Deploy");
     const { batchId } = alertPushes()[2].data as { batchId: string };
     const batch = await request(t, `/api/me/messages/batches/${batchId}`, { bearer });
     expect(batch.json).toMatchObject({ messages: [{ id: first }, { id: second }] });
@@ -454,6 +457,41 @@ describe("item delivery", () => {
     expect((await list()).json).toMatchObject({ messages: [] });
   });
 
+  test("the notification mute reads only the recipient's message and respects an existing longer mute", async () => {
+    const t = await newBackendWithSources("cron");
+    const bearer = await ownerSession(t);
+    const send = async (title: string) => {
+      const reply = await request(t, "/api/push/send", {
+        method: "POST",
+        bearer: SERVICE,
+        body: {
+          userId: OWNER,
+          source: "hermes",
+          title,
+          body: "Ready",
+          data: { source: "cron" },
+        },
+      });
+      return (reply.json as { messageId: string }).messageId;
+    };
+    const id = await send("First");
+    const mute = (token: string) =>
+      request(t, `/api/me/messages/${id}/read`, {
+        method: "PUT",
+        bearer: token,
+        body: { read: true, muteSenderForHour: true },
+      });
+    expect((await mute(await seedSession(t, "reader"))).status).toBe(404);
+    expect((await mute(bearer)).json).toMatchObject({ badge: 0, message: { id, unread: false } });
+    await send("Held");
+    expect(pushTitles()).toEqual(["First"]);
+    await setSenderSwitch(t, "notificationsEnabled", false);
+    await mute(bearer);
+    await advance(t, 61 * MINUTE, { only: [] });
+    await send("Still muted");
+    expect(pushTitles()).toEqual(["First"]);
+  });
+
   test("direct sends retain an account-owned message and a keyed retry reuses its delivery", async () => {
     const t = await newBackendWithSources("cron");
     const body = {
@@ -473,7 +511,7 @@ describe("item delivery", () => {
     expect(alertPushes()).toHaveLength(1);
     expect(alertPushes()[0]).toMatchObject({
       userId: "reader",
-      aps: { category: "MAILBOX" },
+      aps: { category: "MAILBOX", mutableContent: 1, threadId: "source:hermes" },
       data: { ...body.data, mailboxMessageId: accepted.messageId },
     });
     const url = `/api/me/messages/${accepted.messageId}`;
@@ -573,7 +611,7 @@ describe("item delivery", () => {
     await createItem(t, { urgency: "today", title: "Second" });
     await advance(t, 5 * MINUTE);
     const push = alertPushes()[0];
-    expect(push.aps).toMatchObject({ category: "MAILBOX" });
+    expect(push.aps).toMatchObject({ category: "MAILBOX_BATCH" });
     const { batchId } = push.data as { batchId: string };
     await createItem(t, { urgency: "today", title: "Later" });
     const read = (bearer: string) =>
@@ -582,6 +620,8 @@ describe("item delivery", () => {
     const bearer = await ownerSession(t);
     expect((await read(bearer)).json).toMatchObject({ changed: 2, badge: 1 });
     expect((await read(bearer)).json).toMatchObject({ changed: 0, badge: 1 });
+    await advance(t, 1_001, { only: [] });
+    expect(syncPushes().at(-1)).toMatchObject({ data: { badge: 1, readBatchIds: [batchId] } });
   });
 
   test("with repeats enabled a now item pushes at once and again every 10 minutes, three more times at most", async () => {
@@ -641,7 +681,7 @@ describe("item delivery", () => {
     expect(alertPushes()).toHaveLength(1);
     expect(alertPushes()[0]).toMatchObject({
       title: "3 new items",
-      body: "Backup verify failed, Merge queue stalled, 1 more",
+      body: "Hermes · Backup verify failed\nHermes · Merge queue stalled\n+1 more",
       data: { type: "item_batch", count: 3 },
       aps: { interruptionLevel: "active" },
     });

@@ -3249,7 +3249,7 @@ app.put("/api/me/messages/:id/read", async (c) => {
   const updated = await c.env.runMutation((internal as any).mailbox.setRead, {
     userId: auth.userId,
     id: c.req.param("id"),
-    read: parsed.data.read,
+    ...parsed.data,
   });
   if (!updated) return jsonError("Message not found", 404);
   return c.json(

@@ -213,6 +213,29 @@ final class MailboxStoreTests: XCTestCase {
         XCTAssertEqual(store.unreadCount, 0)
     }
 
+    func testHomeScreenReadClearsBeyondTheLastFilterAndLeavesOtherNotifications() async {
+        let api = FakeMailboxAPI(messages: (0 ... 40).map { .fixture("m\($0)", unread: true) })
+        let center = FakeNotificationCenter(delivered: [
+            DeliveredItemNotification(identifier: "old", userInfo: ["mailboxMessageId": "m40"]),
+            DeliveredItemNotification(identifier: "summary", userInfo: ["type": "item_batch", "batchId": "batch"]),
+            DeliveredItemNotification(identifier: "roundup", itemIDs: []),
+        ])
+        let store = store(api: api, notificationCenter: center)
+        let router = UniversalLinkRouter.makeForTesting()
+        router.messageFilter = MailboxFilter(senderSlug: "other")
+        await store.load(router.messageFilter)
+        router.openActivity()
+        let handled = await router.handleShortcut("inbox.markAllRead", mailbox: store)
+        XCTAssertTrue(handled)
+        XCTAssertEqual(router.selectedTab, .inbox)
+        XCTAssertEqual(router.messageFilter, MailboxFilter())
+        let writes = await api.readAllWrites
+        XCTAssertEqual(writes, [MailboxReadAll(before: MailboxMessageDetail.receivedAt)])
+        XCTAssertEqual(store.unreadCount, 0)
+        let remaining = await center.delivered.map(\.identifier)
+        XCTAssertEqual(remaining, ["roundup"])
+    }
+
     func testARefusedMarkAllReadPutsBackEveryUnreadMarkAndShowsTheServersError() async {
         let api = FakeMailboxAPI(messages: [.fixture("m1", unread: true), .fixture("m2", unread: true)])
         let store = store(api: api)

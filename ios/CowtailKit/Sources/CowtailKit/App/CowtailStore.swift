@@ -387,7 +387,7 @@ final class CowtailStore {
                 }
             }
             unconfirmedItemIDs.removeAll()
-            await DeliveredNotifications.show(badge: read.badge, liveItemIDs: read.liveItemIDs, in: notificationCenter)
+            await DeliveredNotifications.reconcile(liveItemIDs: read.liveItemIDs, in: notificationCenter)
             return true
         } catch {
             guard generation == inboxGeneration, !NetworkErrorClassifier.isCancellation(error) else { return false }

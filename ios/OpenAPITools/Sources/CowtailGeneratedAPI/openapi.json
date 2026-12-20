@@ -2015,6 +2015,9 @@
         "properties": {
           "read": {
             "type": "boolean"
+          },
+          "muteSenderForHour": {
+            "type": "boolean"
           }
         },
         "required": [

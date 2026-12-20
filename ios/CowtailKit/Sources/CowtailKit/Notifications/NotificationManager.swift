@@ -208,13 +208,20 @@ final class NotificationManager: NSObject, ObservableObject {
     /// Clearing a notification reads exactly what it announced. It never answers a question,
     /// acknowledges an item, or routes the app. A direct sender can supply custom fields, so
     /// its server-assigned mailbox id always takes precedence over any batch metadata.
-    private func readDismissed(_ info: [String: String]) async {
-        guard let token = await appSessionManager.refreshSessionIfPossible() else { return }
+    private func readNotification(_ info: [String: String], action: String, thread: String) async {
+        let mute = action == ItemNotifications.muteHour
+        let explicit = action != UNNotificationDismissActionIdentifier
         do {
+            guard let token = await appSessionManager.refreshSessionIfPossible() else {
+                throw CowtailAPIError.refused(MailboxStore.signInMessage)
+            }
             if let id = info["mailboxMessageId"] {
-                let reply = try await api.setMessageRead(id: id, read: true, sessionToken: token)
+                let reply = try await api.setMessageRead(id: id, read: true, muteSenderForHour: mute, sessionToken: token)
                 await DeliveredNotifications.show(unreadCount: reply.unreadCount, readMessageIDs: [id], in: notificationCenter)
-            } else if info["type"] == "item_batch", let id = info["batchId"] {
+                if mute {
+                    NotificationCenter.default.post(name: .cowtailSenderMuted, object: nil)
+                }
+            } else if !mute, info["type"] == "item_batch", let id = info["batchId"] {
                 let badge = try await api.markBatchRead(id: id, sessionToken: token)
                 await notificationCenter.setBadgeCount(badge)
             } else {
@@ -222,7 +229,15 @@ final class NotificationManager: NSObject, ObservableObject {
             }
             NotificationCenter.default.post(name: .cowtailPushReceived, object: nil)
         } catch {
-            logger.error("Marking a dismissed notification read failed: \(error.localizedDescription, privacy: .private)")
+            logger.error("Notification read action failed: \(error.localizedDescription, privacy: .private)")
+            guard explicit else { return }
+            NotificationCenter.default.post(name: .cowtailPushReceived, object: nil)
+            await notificationCenter.post(LocalNotification(
+                title: mute ? "Couldn’t confirm the mute" : "Couldn’t mark as read",
+                body: "Open Cowtail to check the message.",
+                threadIdentifier: thread,
+                userInfo: info.filter { ["mailboxMessageId", "type", "batchId"].contains($0.key) }
+            ))
         }
     }
 
@@ -833,11 +848,11 @@ extension NotificationManager: @MainActor UNUserNotificationCenterDelegate {
         didReceive response: UNNotificationResponse
     ) async {
         let payload = Self.notificationOpenPayload(from: response)
-        if response.actionIdentifier == UNNotificationDismissActionIdentifier {
-            await readDismissed(payload.userInfo)
+        let content = response.notification.request.content
+        if [UNNotificationDismissActionIdentifier, ItemNotifications.read, ItemNotifications.muteHour].contains(response.actionIdentifier) {
+            await readNotification(payload.userInfo, action: response.actionIdentifier, thread: content.threadIdentifier)
             return
         }
-        let content = response.notification.request.content
         let request = ItemNotifications.request(
             actionIdentifier: response.actionIdentifier,
             replyText: (response as? UNTextInputNotificationResponse)?.userText,
@@ -872,6 +887,7 @@ extension NotificationManager: @MainActor UNUserNotificationCenterDelegate {
 }
 
 extension Notification.Name {
+    static let cowtailSenderMuted = Notification.Name("cowtailSenderMuted")
     /// A push arrived or was answered: the app reloads its items.
     static let cowtailPushReceived = Notification.Name("cowtailPushReceived")
 }

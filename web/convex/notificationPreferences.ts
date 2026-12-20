@@ -8,7 +8,7 @@ import { v } from "convex/values";
 
 import type { Doc, Id } from "./_generated/dataModel";
 import { internalMutation, internalQuery } from "./_generated/server";
-import type { QueryCtx } from "./_generated/server";
+import type { MutationCtx, QueryCtx } from "./_generated/server";
 import { itemUrgencyValidator, quietHoursValidator } from "./itemValidators";
 import { localTimeOn } from "./itemModel";
 import { resolveRoundupTimeZone } from "./roundup";
@@ -280,6 +280,43 @@ export const listServices = internalQuery({
   },
 });
 
+async function saveSwitches(
+  ctx: MutationCtx,
+  userId: string,
+  source: string,
+  row: Doc<"serviceNotificationPreferences"> | null,
+  next: Switches,
+) {
+  const stored = {
+    ...next,
+    repeatUrgent: !next.alertOnce,
+    mutedWorkloads: row?.mutedWorkloads,
+    revision: (row?.revision ?? 0) + 1,
+  };
+  if (row) await ctx.db.patch(row._id, stored);
+  else await ctx.db.insert("serviceNotificationPreferences", { userId, source, ...stored });
+  return stored;
+}
+
+// This is in the same transaction as the read. Never turn a longer or indefinite
+// mute into an hour, or change the owner's exception for urgent alerts.
+export async function muteMessageSender(ctx: MutationCtx, userId: string, source: string) {
+  const row = await senderPreferences(ctx, userId, source);
+  const now = Date.now();
+  const current = effectiveSwitches(row, now);
+  const until = now + HOUR_MS;
+  if (
+    !current.notificationsEnabled &&
+    (current.mutedUntil === undefined || current.mutedUntil >= until)
+  )
+    return;
+  await saveSwitches(ctx, userId, source, row, {
+    ...current,
+    notificationsEnabled: false,
+    mutedUntil: until,
+  });
+}
+
 // With `workload`, the switch is that workload's notifications inside the service.
 export const updateService = internalMutation({
   args: {
@@ -348,14 +385,7 @@ export const updateService = internalMutation({
       next.mutedUntil === current.mutedUntil
     )
       return senderRow(registered, row, now, options, counts);
-    const stored = {
-      ...next,
-      repeatUrgent: !next.alertOnce,
-      mutedWorkloads: row?.mutedWorkloads,
-      revision: revision + 1,
-    };
-    if (row) await ctx.db.patch(row._id, stored);
-    else await ctx.db.insert("serviceNotificationPreferences", { userId, source, ...stored });
+    const stored = await saveSwitches(ctx, userId, source, row, next);
     return senderRow(registered, stored, now, options, counts);
   },
 });

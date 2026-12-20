@@ -278,7 +278,7 @@ final class MailboxStore {
             let unread = taken == readsSettled ? first.unreadCount : serverUnreadCount ?? first.unreadCount
             serverUnreadCount = unread
             historyPending = first.historyPending
-            readAll = first.readAll
+            readAll = readAllOnItsWay == nil ? first.readAll : nil
             receivedAt = .now
             listError = nil
             await DeliveredNotifications.show(
@@ -514,11 +514,47 @@ final class MailboxStore {
         }
     }
 
+    /// The Home Screen action starts without a list, or with a filtered list from
+    /// another visit. Always get a fresh global cutoff, independently of UI refreshes.
+    func markInboxRead() async {
+        let session = session
+        readAllError = nil
+        guard let token = await sessionToken() else {
+            if session == self.session {
+                readAllError = Self.signInMessage
+            }
+            return
+        }
+        guard session == self.session else { return }
+        do {
+            let previous = await DeliveredNotifications.mailboxIDs(in: notificationCenter)
+            guard session == self.session else { return }
+            let page = try await api.fetchMessages(MailboxFilter(), cursor: nil, limit: 1, sessionToken: token)
+            guard session == self.session else { return }
+            if let request = page.readAll, request.senderSlug == nil {
+                await markAllRead(request, previous: previous)
+            } else if page.unreadCount == 0 {
+                await DeliveredNotifications.show(unreadCount: 0, readMessageIDs: [], previous: previous, in: notificationCenter)
+            }
+            if session == self.session {
+                await load(filter)
+            }
+        } catch {
+            if session == self.session {
+                readAllError = error.localizedDescription
+            }
+        }
+    }
+
     /// Sends the request the server offered: every unread message from the filtered sender, or from
     /// anyone, up to the newest one listed. One write: the server reaches the messages not loaded
     /// yet too. The listed ones show read at once.
     func markAllRead() async {
         guard let request = readAll else { return }
+        await markAllRead(request)
+    }
+
+    private func markAllRead(_ request: MailboxReadAll, previous: [String]? = nil) async {
         let ids = messages.filter { $0.unread && request.covers($0) }.map(\.id)
         readAll = nil
         readAllError = nil
@@ -530,7 +566,7 @@ final class MailboxStore {
         // Every listed message it reaches, read or not: a later write to one goes after it.
         let reached = messages.filter(request.covers).map { "read:\($0.id)" }
         await inLine(reached + [Self.readAllLine]) {
-            await self.sendReadAll(request, ids: ids, session: session)
+            await self.sendReadAll(request, ids: ids, session: session, snapshot: previous)
             if session == self.session, self.readAllOnItsWay == request {
                 self.readAllOnItsWay = nil
             }
@@ -538,32 +574,45 @@ final class MailboxStore {
         }
     }
 
-    private func sendReadAll(_ request: MailboxReadAll, ids: [String], session: Int) async {
+    private func sendReadAll(_ request: MailboxReadAll, ids: [String], session: Int, snapshot: [String]?) async {
         func settle(_ outcome: WriteOutcome<Bool>) {
             for id in ids {
                 settleRead(true, messageID: id, outcome)
             }
         }
+        func refuse(_ message: String) {
+            settle(.refused)
+            if filter.senderSlug == request.senderSlug, filter.scope != .needsYou, filter.trimmedSearch == nil {
+                readAll = readAll ?? request
+            }
+            readAllError = message
+        }
         guard let token = await sessionToken() else {
             guard session == self.session else { return }
-            settle(.refused)
-            readAll = readAll ?? request
-            readAllError = Self.signInMessage
+            refuse(Self.signInMessage)
             return
         }
         guard session == self.session else { return }
 
         do {
+            // Snapshot before sending. A later delivery must survive even if the
+            // server's response says zero and that notification is already visible.
+            let previous: [String] = if let snapshot {
+                snapshot
+            } else {
+                request.senderSlug == nil ? await DeliveredNotifications.mailboxIDs(in: notificationCenter) : []
+            }
+            guard session == self.session else { return }
             let unread = try await api.markAllRead(request, sessionToken: token)
             guard session == self.session else { return }
             serverUnreadCount = unread
             settle(.confirmed(false))
-            await DeliveredNotifications.show(unreadCount: unread, readMessageIDs: Set(ids), in: notificationCenter)
+            await DeliveredNotifications.show(
+                unreadCount: unread, readMessageIDs: Set(ids), previous: previous, in: notificationCenter
+            )
         } catch CowtailAPIError.refused(let message) {
             guard session == self.session else { return }
-            settle(.refused)
-            readAll = readAll ?? request
-            readAllError = message
+            refuse(message)
         } catch {
             // The write may or may not have landed. The list as the server holds it says which.
             guard session == self.session else { return }

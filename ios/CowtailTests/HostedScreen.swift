@@ -23,8 +23,6 @@ final class HostedScreen {
         let scene = try Self.foregroundScene()
         _ = Self.enableAccessibility
         previousKeyWindow = scene.keyWindow
-        // The app's text-input warm-up raises the system keyboard, which busies the main thread mid-test.
-        TextInputServicesWarmupHostView.didWarmTextInputServices = true
         window = UIWindow(windowScene: scene)
         window.rootViewController = UIHostingController(rootView: content)
         window.makeKeyAndVisible()

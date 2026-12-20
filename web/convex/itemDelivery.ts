@@ -1,4 +1,4 @@
-import { mailboxNotificationCategory } from "@maudecode/cowtail-protocol";
+import { mailboxNotificationCategory, mailboxBatchCategory } from "@maudecode/cowtail-protocol";
 import type {
   ItemBatchPushData,
   MailboxPushRouting,
@@ -122,7 +122,9 @@ export function itemPush(item: PushItem, badge: number): Push {
     aps: {
       mutableContent: 1,
       interruptionLevel: interruptionLevels[item.urgency],
-      threadId: fit(item.dedupeKey ?? String(item._id), THREAD_BYTES),
+      threadId: item.message
+        ? `source:${item.sourceInfo.slug}`
+        : fit(item.dedupeKey ?? String(item._id), THREAD_BYTES),
       badge,
       category: item.message ? mailboxNotificationCategory : itemCategory(item),
     },
@@ -138,7 +140,8 @@ export function batchPush(
 ): Push {
   if (items.length === 1) return itemPush(items[0], badge);
   return summaryPush(
-    items,
+    items.slice(0, 2),
+    items.length,
     badge,
     cowtail,
     batchId,
@@ -147,32 +150,39 @@ export function batchPush(
 }
 
 function summaryPush(
-  items: { title: string }[],
+  previews: { title: string; body: string; sourceInfo: SourceInfo }[],
+  count: number,
   badge: number,
   cowtail: SourceInfo,
   batchId?: string,
   itemIds?: string[],
 ): Push {
-  const shown = items.slice(0, 2).map((item) => item.title);
-  const more = items.length - shown.length;
-  const suffix = more > 0 ? `, ${more} more` : "";
+  // Give each sender one line and its own budget. A long first title cannot
+  // crowd out the second alert, and untitled messages show their actual text.
+  const shown = previews.map(({ title, body, sourceInfo }) => {
+    const name = sourceInfo.displayName;
+    const summary = title === name || !title.trim() ? body : title;
+    return fit([name, summary].filter(Boolean).join(" · ").replace(/\s+/g, " ").trim(), 240);
+  });
+  const more = count - shown.length;
+  if (more > 0) shown.push(`+${more} more`);
   const data: ItemBatchPushData = {
     type: "item_batch",
-    count: items.length,
+    count,
     source: cowtail,
     ...(batchId ? { batchId } : {}),
   };
   if (itemIds && encoder.encode(JSON.stringify(itemIds)).length <= BATCH_IDS_BYTES)
     data.itemIds = itemIds;
   return {
-    title: `${items.length} new ${itemIds ? "items" : "messages"}`,
-    body: fit(shown.join(", "), BODY_BYTES - jsonBytes(suffix)) + suffix,
+    title: `${count} new ${itemIds ? "items" : "messages"}`,
+    body: shown.join("\n"),
     data,
     aps: {
       mutableContent: 1,
       interruptionLevel: "active",
       badge,
-      category: mailboxNotificationCategory,
+      category: mailboxBatchCategory,
     },
   };
 }
@@ -383,7 +393,19 @@ async function planDirectBatch(
           data: JSON.parse(first.dataJson ?? "{}"),
           badge,
         })
-      : summaryPush(due, badge, await sourceInfo(ctx, "cowtail"), String(batch._id));
+      : summaryPush(
+          await Promise.all(
+            due.slice(0, 2).map(async (message) => ({
+              title: message.title,
+              body: message.body,
+              sourceInfo: await sourceInfo(ctx, message.source),
+            })),
+          ),
+          due.length,
+          badge,
+          await sourceInfo(ctx, "cowtail"),
+          String(batch._id),
+        );
   return { userId, push, itemIds: [], directIds };
 }
 

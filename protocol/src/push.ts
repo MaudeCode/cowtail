@@ -119,7 +119,11 @@ export const mailboxPageQuerySchema = z.object({
   cursor: nonEmptyStringSchema.optional(),
   limit: z.coerce.number().int().min(1).max(100).optional(),
 });
-export const mailboxReadRequestSchema = z.strictObject({ read: z.boolean() });
+export const mailboxReadRequestSchema = z
+  .strictObject({ read: z.boolean(), muteSenderForHour: z.boolean().optional() })
+  .refine((body) => !body.muteSenderForHour || body.read, {
+    message: "A sender mute marks the message read",
+  });
 export const mailboxReadResponseSchema = mailboxMessageResponseSchema.extend({
   badge: z.number().int().nonnegative(),
 });

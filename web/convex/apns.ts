@@ -74,6 +74,8 @@ export function directPush(message: {
     aps: {
       ...(message.urgent ? { interruptionLevel: "time-sensitive" as const } : {}),
       category: mailboxNotificationCategory,
+      mutableContent: 1 as const,
+      threadId: `source:${message.source.slug}`,
       badge: message.badge,
     },
   };

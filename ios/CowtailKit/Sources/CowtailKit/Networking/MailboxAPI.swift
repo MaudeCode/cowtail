@@ -95,9 +95,13 @@ extension CowtailAPI: MailboxAPIClient {
     }
 
     func setMessageRead(id: String, read: Bool, sessionToken: String) async throws -> MailboxReadReply {
+        try await setMessageRead(id: id, read: read, muteSenderForHour: false, sessionToken: sessionToken)
+    }
+
+    func setMessageRead(id: String, read: Bool, muteSenderForHour: Bool, sessionToken: String) async throws -> MailboxReadReply {
         let output = try await sessionClient(sessionToken: sessionToken).setMailboxRead(
             path: .init(id: id),
-            body: .json(.init(read: read))
+            body: .json(.init(read: read, muteSenderForHour: muteSenderForHour ? true : nil))
         )
         switch output {
         case .ok(let response):

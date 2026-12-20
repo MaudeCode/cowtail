@@ -148,7 +148,7 @@ final class CowtailStoreTests: XCTestCase {
         XCTAssertNil(subject.errorMessage)
     }
 
-    func testAnInboxLoadSetsTheServersBadgeAndKeepsOnlyLiveItemsNotifications() async {
+    func testActivityKeepsOnlyLiveItemsNotificationsWithoutOverwritingTheUnreadBadge() async {
         var inbox = ItemInbox(needsYou: [approval], withHermes: [])
         inbox.badge = 1
         // The open `today` fyi does not need the owner, and is still live.
@@ -160,11 +160,12 @@ final class CowtailStoreTests: XCTestCase {
             DeliveredItemNotification(identifier: "roundup", itemIDs: []),
         ])
 
+        await center.setBadgeCount(7)
         await store(api: FakeItemAPI(inbox: inbox), notificationCenter: center).refresh()
 
         let badge = await center.badge
         let remaining = await center.delivered.map(\.identifier)
-        XCTAssertEqual(badge, 1)
+        XCTAssertEqual(badge, 7)
         XCTAssertEqual(remaining, ["approval", "fyi", "roundup"])
     }
     func testRemovingAMemberShowsAtOnceAndARefusalPutsItBack() async {

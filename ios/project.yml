@@ -50,6 +50,16 @@ targets:
         # Communication Notifications: the extension shows a push's source as its sender.
         NSUserActivityTypes:
           - INSendMessageIntent
+        UIApplicationShortcutItems:
+          - UIApplicationShortcutItemType: inbox.markAllRead
+            UIApplicationShortcutItemTitle: Mark All as Read
+            UIApplicationShortcutItemIconSymbolName: envelope.open
+          - UIApplicationShortcutItemType: inbox.unread
+            UIApplicationShortcutItemTitle: Unread Messages
+            UIApplicationShortcutItemIconSymbolName: envelope.badge
+          - UIApplicationShortcutItemType: inbox.needsYou
+            UIApplicationShortcutItemTitle: Needs You
+            UIApplicationShortcutItemIconSymbolName: hand.raised
         UIApplicationSceneManifest:
           UIApplicationSupportsMultipleScenes: true
         # Background pushes wake the app to set the badge and drop pushes for handled items.

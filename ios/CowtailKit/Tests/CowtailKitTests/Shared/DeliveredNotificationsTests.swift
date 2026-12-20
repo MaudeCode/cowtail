@@ -24,7 +24,7 @@ final class DeliveredNotificationsTests: XCTestCase {
             DeliveredItemNotification(identifier: "batch-handled", itemIDs: ["item-3", "item-4"]),
         ])
 
-        await DeliveredNotifications.show(badge: 0, liveItemIDs: ["item-2"], in: center)
+        await DeliveredNotifications.reconcile(liveItemIDs: ["item-2"], in: center)
 
         let remaining = await center.delivered.map(\.identifier)
         XCTAssertEqual(remaining, ["batch-open"])
@@ -34,10 +34,14 @@ final class DeliveredNotificationsTests: XCTestCase {
         let userInfo: [AnyHashable: Any] = [
             "type": "item_sync",
             "badge": 2,
+            "readMessageIds": ["m1"],
+            "readBatchIds": ["b1"],
             "itemIds": ["item-1", "item-3"],
             "aps": ["content-available": 1],
         ]
         let center = FakeNotificationCenter(delivered: [
+            DeliveredItemNotification(identifier: "read", userInfo: ["mailboxMessageId": "m1"]),
+            DeliveredItemNotification(identifier: "read-batch", userInfo: ["type": "item_batch", "batchId": "b1"]),
             DeliveredItemNotification(identifier: "handled", itemIDs: ["item-1"]),
             DeliveredItemNotification(identifier: "open", itemIDs: ["item-2"]),
             DeliveredItemNotification(identifier: "batch", itemIDs: ["item-3", "item-4"]),

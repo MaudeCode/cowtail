@@ -360,6 +360,8 @@ export default defineSchema({
     historyComplete: v.optional(v.boolean()),
     importJob: v.optional(v.id("_scheduled_functions")),
     badgePending: v.optional(v.boolean()),
+    pendingReadIds: v.optional(v.array(v.id("mailboxMessages"))),
+    pendingBatchIds: v.optional(v.array(v.id("itemPushBatches"))),
   }).index("by_user", ["userId"]),
   mailboxMessages: defineTable({
     receivedAt: v.optional(v.number()),

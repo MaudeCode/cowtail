@@ -13,21 +13,22 @@ final class ItemNotificationsTests: XCTestCase {
     func testRegistersEveryItemCategoryTheServerSendsWithItsActions() {
         XCTAssertEqual(
             Set(ItemNotifications.categories().map(\.identifier)),
-            ["ITEM_APPROVAL", "ITEM_APPROVAL_AUTH", "ITEM_QUESTION", "ITEM_ACK", "MAILBOX"]
+            ["ITEM_APPROVAL", "ITEM_APPROVAL_AUTH", "ITEM_QUESTION", "ITEM_ACK", "MAILBOX", "MAILBOX_BATCH"]
         )
         XCTAssertTrue(ItemNotifications.categories().allSatisfy { $0.options.contains(.customDismissAction) })
-        XCTAssertTrue(actions("MAILBOX").isEmpty)
+        XCTAssertEqual(actions("MAILBOX").map(\.title), ["Mark as Read", "Mute Sender for 1h"])
+        XCTAssertEqual(actions("MAILBOX_BATCH").map(\.title), ["Mark Batch as Read"])
         // Every item category acknowledges and snoozes, after its answers.
         XCTAssertEqual(actions("ITEM_APPROVAL").map(\.title), ["Approve", "Deny", "Acknowledge", "Snooze 1h"])
         XCTAssertEqual(actions("ITEM_APPROVAL_AUTH").map(\.title), ["Approve", "Deny", "Acknowledge", "Snooze 1h"])
-        XCTAssertEqual(actions("ITEM_ACK").map(\.title), ["Acknowledge", "Snooze 1h"])
+        XCTAssertEqual(actions("ITEM_ACK").map(\.title), ["Mark as Read", "Acknowledge", "Snooze 1h"])
 
         let reply = actions("ITEM_QUESTION")
-        XCTAssertEqual(reply.map(\.title), ["Reply", "Acknowledge", "Snooze 1h"])
+        XCTAssertEqual(reply.map(\.title), ["Reply", "Mark as Read", "Acknowledge", "Snooze 1h"])
         XCTAssertEqual((reply.first as? UNTextInputNotificationAction)?.textInputButtonTitle, "Send")
     }
 
-    func testOnlyTheProtectedApprovalCategoryRequiresAuthentication() {
+    func testApprovalAuthenticationAndSenderChangesAreProtected() {
         let authenticated = ItemNotifications.categories()
             .flatMap { category in
                 category.actions
@@ -35,7 +36,7 @@ final class ItemNotificationsTests: XCTestCase {
                     .map { "\(category.identifier) \($0.title)" }
             }
             .sorted()
-        XCTAssertEqual(authenticated, ["ITEM_APPROVAL_AUTH Approve", "ITEM_APPROVAL_AUTH Deny"])
+        XCTAssertEqual(authenticated, ["ITEM_APPROVAL_AUTH Approve", "ITEM_APPROVAL_AUTH Deny", "MAILBOX Mute Sender for 1h"])
         // Each answer tells the server whether its category asked for Face ID.
         XCTAssertEqual(
             ["ITEM_APPROVAL_AUTH", "ITEM_APPROVAL", "ITEM_ACK"].map { ItemNotifications.authenticated(categoryIdentifier: $0) },

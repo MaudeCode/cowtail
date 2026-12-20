@@ -933,6 +933,19 @@ svg.stm:not(.ch){width:12px;height:12px;margin-right:4px;vertical-align:-1px}
 </div>
 <p class="fn">Quiet hours collect ordinary direct messages into a digest per recipient. Read or muted messages drop out before it goes out. Clearing a notification marks its message or batch read without answering an item. Urgent alerts arrive once by default. Even with repeats on, a read message stays quiet.</p></figure>
 
+<figure id="push-mailbox"><figcaption>Messages and Home Screen <span class="k">COW-105</span></figcaption>
+<div class="m phone">
+ <div class="lock" style="padding-top:18px">
+  <div class="nf"><span class="av"><svg><use href="#box"/></svg><b>C</b></span><div class="g"><div class="nh">Backups <span>now</span></div>Nightly backup finished<br>42 GiB verified</div></div>
+  <div class="na"><div>Mark as Read <svg><use href="#mail"/></svg></div><div>Mute Sender for 1h <svg><use href="#belloff"/></svg></div></div>
+  <div class="nf" style="margin-top:20px"><span class="av">C</span><div class="g"><div class="nh">2 new messages <span>07:00</span></div>Backups · Nightly backup finished<br>Deployer · Version installed</div></div>
+  <div class="na"><div>Mark Batch as Read <svg><use href="#mail"/></svg></div></div>
+  <div class="ts" style="padding:24px 4px 0">HOME SCREEN</div>
+  <div class="na"><div>Mark All as Read <svg><use href="#mail"/></svg></div><div>Unread Messages <svg><use href="#inbox"/></svg></div><div>Needs You <svg><use href="#need"/></svg></div></div>
+ </div>
+</div>
+<p class="fn">The app icon and Inbox show unread messages. Hold the app icon to clear the entire Inbox, even after filtering. Activity keeps its pending count inside the tab. Marking messages read never answers an approval. The sender mute keeps the existing urgent exception.</p></figure>
+
 <figure id="push-actions"><figcaption>Actions on a held notification <span class="k">COW-9</span></figcaption>
 <div class="m phone">
  <div class="lock" style="padding-top:14px">
@@ -941,10 +954,10 @@ svg.stm:not(.ch){width:12px;height:12px;margin-right:4px;vertical-align:-1px}
   <div class="na"><div>Approve <svg><use href="#face"/></svg></div><div class="c-now">Deny <svg><use href="#face"/></svg></div><div>Acknowledge</div><div>Snooze 1h</div></div>
   <div class="ts" style="padding:16px 4px 0">ITEM_QUESTION</div>
   <div class="nf"><span class="av"><svg><use href="#spark"/></svg><b>C</b></span><div class="g"><div class="nh">Hermes <span>1m</span></div>OSD 4 is 88% full. Rebalance now or wait for the new disk?</div></div>
-  <div class="na"><div><span style="color:#fff8">Reply</span><span class="c-info">Send</span></div><div>Acknowledge</div><div>Snooze 1h</div></div>
+  <div class="na"><div><span style="color:#fff8">Reply</span><span class="c-info">Send</span></div><div>Mark as Read</div><div>Acknowledge</div><div>Snooze 1h</div></div>
   <div class="ts" style="padding:16px 4px 0">ITEM_ACK</div>
   <div class="nf"><span class="av"><svg><use href="#bell"/></svg><b>C</b></span><div class="g"><div class="nh">Alertmanager <span>2m</span></div>KubePodCrashLooping · media / transcoder</div></div>
-  <div class="na"><div>Acknowledge</div><div>Snooze 1h</div></div>
+  <div class="na"><div>Mark as Read</div><div>Acknowledge</div><div>Snooze 1h</div></div>
   <div class="s" style="color:#fff9;padding:12px 4px 0">Face ID marks appear only while "Require Face ID for approvals" is on. ITEM_QUESTION goes only with a question that takes a reply; any other question goes as ITEM_ACK. Opening any of these pushes acknowledges its item.</div>
  </div>
 </div></figure>
@@ -1307,7 +1320,7 @@ $ du -sh /var/lib/* | sort -h | tail -3
 <li>Two neutral surfaces carry the layout. Lists sit on the canvas, and the page being read sits on the lighter surface. Cards, the selected row, sender icons and chips use the raised surface. There is no grid, gradient or tinted wash.</li>
 <li>Sender symbols have distinct tints. Blue marks unread and the selected message, red marks failure, green handled and amber waiting on you. Controls, links and the selected tab are ink, never the accent.</li>
 <li>Wording is plain language. A status reads as a sentence case phrase such as Healthy, Fixed or Investigation failed, never a raw value such as HEALTH_OK or hermes_update. Labels are sentence case, never uppercase.</li>
-<li>Three tabs: Inbox, Activity, Settings. Inbox is every message from every service. Activity is the work behind them: rows for Cluster, Hermes and History, each with its status, above Needs you, Hermes is on it and Upcoming. A notification opens the exact message it delivered, or exactly the messages a grouped one announced, and Back returns to the Inbox.</li>
+<li>The three tabs are Inbox, Activity and Settings. Only Inbox carries the unread badge. Inbox is every message from every service. Activity is the work behind them: rows for Cluster, Hermes and History, each with its status, above Needs you, Hermes is on it and Upcoming. A notification opens the exact message it delivered, or exactly the messages a grouped one announced, and Back returns to the Inbox.</li>
 <li>Inbox and Activity use a <code>NavigationSplitView</code>. It places the list next to the selection at regular width and pushes the selection at compact width. The list never hides, so an empty second column is never the whole screen. Navigation-bar titles are large on a tab’s root.</li>
 <li>Content is a <code>List</code>, or a scrolling page of rows, with section headings. Either is plain: rows on the canvas, separated by hairlines, with a rounded blue tint on the selected row. Only a sheet keeps a grouped <code>Form</code>. Settings is such a page with Account, Services, Notifications, Urgency overrides, Appearance, Devices, Developer and Links, in that order, and two columns of them when unfolded. Services lists every registered service with its notification switch and, under a muted one, Allow urgent alerts; each change saves at once. A row holds a name and its control, and help sits behind a question mark. A section's count sits in its header.</li>
 <li>Page actions are toolbar items in the navigation bar: Mark all as read and the filter on Inbox, Mark as read or unread and Mute on a message, maintenance on Activity, the filter on History, Add, Request postmortem and Resolve on an incident.</li>
