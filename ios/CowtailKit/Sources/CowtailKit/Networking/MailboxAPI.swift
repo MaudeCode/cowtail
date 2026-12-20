@@ -109,6 +109,17 @@ extension CowtailAPI: MailboxAPIClient {
         }
     }
 
+    func markBatchRead(id: String, sessionToken: String) async throws -> Int {
+        switch try await sessionClient(sessionToken: sessionToken).markMailboxBatchRead(path: .init(id: id)) {
+        case .ok(let response):
+            return try response.body.json.badge
+        case .notFound(let response):
+            throw CowtailAPIError.refused(try response.body.json.error)
+        case .undocumented(let statusCode, let payload):
+            throw await Self.failure("Marking the batch read", statusCode, payload)
+        }
+    }
+
     func markAllRead(_ request: MailboxReadAll, sessionToken: String) async throws -> Int {
         let output = try await sessionClient(sessionToken: sessionToken).markAllMailboxRead(
             body: .json(.init(source: request.senderSlug, before: Self.milliseconds(request.before)))

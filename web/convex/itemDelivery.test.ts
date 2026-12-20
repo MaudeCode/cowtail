@@ -110,6 +110,12 @@ async function setSenderSwitch(
   return res.json;
 }
 
+async function backendWithUrgentRepeats() {
+  const t = await newBackendWithSources("cron");
+  await setSenderSwitch(t, "alertOnce", false);
+  return t;
+}
+
 describe("item delivery", () => {
   test("the mailbox interleaves direct messages and items, and reading syncs its unread badge", async () => {
     const t = await newBackendWithSources("cron");
@@ -311,7 +317,7 @@ describe("item delivery", () => {
   });
 
   test("a service mute filters a pending mixed batch and checks the urgent exception again on repeat", async () => {
-    const t = await newBackendWithSources("cron");
+    const t = await backendWithUrgentRepeats();
     const settings = await request(t, "/api/me/notification-preferences/services", {
       bearer: await ownerSession(t),
     });
@@ -401,6 +407,7 @@ describe("item delivery", () => {
     expect(alertPushes()).toHaveLength(1);
     expect(alertPushes()[0]).toMatchObject({
       userId: "reader",
+      aps: { category: "MAILBOX" },
       data: { ...body.data, mailboxMessageId: accepted.messageId },
     });
     const url = `/api/me/messages/${accepted.messageId}`;
@@ -442,7 +449,7 @@ describe("item delivery", () => {
         title: "Library",
         body: message,
         data: expect.objectContaining({ itemId: first }),
-        aps: expect.objectContaining({ interruptionLevel: "active" }),
+        aps: expect.objectContaining({ interruptionLevel: "active", category: "MAILBOX" }),
       }),
     ]);
     const acknowledgement = await request(t, `/api/me/items/${first}/actions`, {
@@ -459,8 +466,60 @@ describe("item delivery", () => {
     expect(pushTitles()).toEqual(["Library", "Library"]);
   });
 
-  test("a now item pushes at once and again every 10 minutes, three more times at most", async () => {
+  test("urgent alerts interrupt once by default", async () => {
     const t = await newBackendWithSources("cron");
+    // The old default was persisted even when the owner only changed a mute.
+    await t.run(async (ctx) => {
+      await ctx.db.insert("serviceNotificationPreferences", {
+        userId: OWNER,
+        source: "hermes",
+        notificationsEnabled: true,
+        allowUrgentWhileMuted: true,
+        alertOnce: false,
+      });
+    });
+    await createItem(t, { urgency: "now", title: "Urgent" });
+    await advance(t, 30 * MINUTE, { only: [] });
+    expect(pushTitles()).toEqual(["Urgent"]);
+  });
+
+  test("reading stops opted-in retries and removes only the read member of a pending batch", async () => {
+    const t = await backendWithUrgentRepeats();
+    const bearer = await ownerSession(t);
+    const urgent = await createItem(t, { urgency: "now", title: "Urgent" });
+    const held = await createItem(t, { urgency: "today", title: "Held" });
+    await createItem(t, { urgency: "today", title: "Still unread" });
+    for (const id of [urgent, held]) {
+      const result = await request(t, `/api/me/messages/${id}/read`, {
+        method: "PUT",
+        bearer,
+        body: { read: true },
+      });
+      expect(result.status).toBe(200);
+    }
+    await advance(t, 10 * MINUTE, { only: [] });
+    expect(pushTitles()).toEqual(["Urgent", "Still unread"]);
+  });
+
+  test("clearing a batch reads only its recipient's announced messages once", async () => {
+    const t = await newBackendWithSources("cron");
+    await createItem(t, { urgency: "today", title: "First" });
+    await createItem(t, { urgency: "today", title: "Second" });
+    await advance(t, 5 * MINUTE);
+    const push = alertPushes()[0];
+    expect(push.aps).toMatchObject({ category: "MAILBOX" });
+    const { batchId } = push.data as { batchId: string };
+    await createItem(t, { urgency: "today", title: "Later" });
+    const read = (bearer: string) =>
+      request(t, `/api/me/messages/batches/${batchId}/read`, { method: "PUT", bearer });
+    expect((await read(await seedSession(t, "other"))).status).toBe(404);
+    const bearer = await ownerSession(t);
+    expect((await read(bearer)).json).toMatchObject({ changed: 2, badge: 1 });
+    expect((await read(bearer)).json).toMatchObject({ changed: 0, badge: 1 });
+  });
+
+  test("with repeats enabled a now item pushes at once and again every 10 minutes, three more times at most", async () => {
+    const t = await backendWithUrgentRepeats();
     const id = await createItem(t, { urgency: "now", title: "Restart ingress in edge?" });
     expect(alertPushes()).toHaveLength(1);
     expect(alertPushes()[0]).toMatchObject({
@@ -482,7 +541,7 @@ describe("item delivery", () => {
   });
 
   test("acking a now item stops its re-sends", async () => {
-    const t = await newBackendWithSources("cron");
+    const t = await backendWithUrgentRepeats();
     const id = await createItem(t, { urgency: "now" });
     await advance(t, 10 * MINUTE);
     expect(alertPushes()).toHaveLength(2);
@@ -568,7 +627,7 @@ describe("item delivery", () => {
     });
 
     await advance(t, 20 * MINUTE);
-    expect(pushTitles()).toEqual(["Urgent", "Urgent", "Urgent", "Held"]);
+    expect(pushTitles()).toEqual(["Urgent", "Held"]);
     expect((await decisions(t, now))[0]).toMatchObject({ decision: "pushed", attempt: 0 });
   });
 
@@ -675,7 +734,7 @@ describe("reminders", () => {
   });
 
   test("a now item snoozed between its re-sends pushes its reminder and no older re-send", async () => {
-    const t = await newBackendWithSources("cron");
+    const t = await backendWithUrgentRepeats();
     const id = await createItem(t, { urgency: "now", title: "Restart ingress in edge?" });
     await request(t, `/api/me/items/${id}/actions`, {
       method: "POST",
@@ -987,7 +1046,7 @@ describe("service counts and Alert once", () => {
   });
 
   test("each service counts its visible pushes once, and a mixed batch once per source", async () => {
-    const t = await newBackendWithSources("cron");
+    const t = await backendWithUrgentRepeats();
     const urgent = await createItem(t, { urgency: "now", title: "Urgent" });
     for (let resend = 1; resend <= 3; resend++) await advance(t, 10 * MINUTE, { only: [] });
     const ack = await request(t, `/api/me/items/${urgent}/actions`, {
@@ -1043,10 +1102,10 @@ describe("service counts and Alert once", () => {
   });
 
   test("Alert once is offered to a re-sending service and stops its next re-send", async () => {
-    const t = await newBackendWithSources("cron");
+    const t = await backendWithUrgentRepeats();
     const id = await createItem(t, { urgency: "now", title: "Urgent" });
     const hermes = async () => (await services(t)).find((s) => s.slug === "hermes");
-    expect(await hermes()).toMatchObject({ alertOnce: false, alertOnceOffered: false });
+    expect(await hermes()).toMatchObject({ alertOnce: false, alertOnceOffered: true });
     await advance(t, 10 * MINUTE, { only: [] });
     expect(await hermes()).toMatchObject({ alertOnce: false, alertOnceOffered: true });
 

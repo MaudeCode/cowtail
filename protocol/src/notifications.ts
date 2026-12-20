@@ -42,7 +42,7 @@ export const serviceNotificationPreferenceSchema = sourceInfoSchema
     allowUrgentWhileMuted: z.boolean(),
     // Stop at the first push of an urgent item instead of re-sending it.
     alertOnce: z.boolean(),
-    // Whether the Alert once switch applies: the service re-sent in the window, or it is on.
+    // Whether to show the switch. The owner can opt into urgent repeats before the first one.
     alertOnceOffered: z.boolean(),
     mode: serviceModeSchema,
     // Visible pushes that reached a device in the window, and how many of them were re-sends.
@@ -125,6 +125,9 @@ export const notificationPreferencesSchema = z.object({
   urgencyOverrides: urgencyOverridesSchema,
   requireAuthForApprovals: z.boolean(),
 });
+
+// Message-only and batch pushes report dismissal without offering item actions.
+export const mailboxNotificationCategory = "MAILBOX";
 
 // The iOS notification category each item push carries; the app registers one per value.
 // An approval goes as ITEM_APPROVAL_AUTH while the owner requires Face ID for approvals, so

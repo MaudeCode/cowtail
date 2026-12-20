@@ -549,6 +549,19 @@ registry.registerPath({
   },
 });
 registry.registerPath({
+  method: "put",
+  path: "/me/messages/batches/{id}/read",
+  operationId: "markMailboxBatchRead",
+  tags: ["messages"],
+  summary: "Mark only the messages announced in one notification read",
+  security: [{ appSession: [] }],
+  request: { params: z.object({ id: nonEmptyStringSchema }) },
+  responses: {
+    200: jsonResponse("The remaining unread badge.", mailboxReadAllResponseSchema),
+    404: jsonResponse("Unknown batch.", ErrorResponse),
+  },
+});
+registry.registerPath({
   method: "get",
   path: "/me/messages/batches/{id}",
   operationId: "getMailboxBatch",

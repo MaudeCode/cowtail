@@ -435,7 +435,6 @@ export const readAll = internalMutation({
       cursor: cursor ?? null,
     });
     const marked = page.page.filter((m) => (m.readChangedAt ?? 0) < startedAt);
-    for (const m of marked) await ctx.db.patch(m._id, { read: true });
     if (!page.isDone)
       await ctx.scheduler.runAfter(0, continueReadAll, {
         userId,
@@ -444,10 +443,41 @@ export const readAll = internalMutation({
         cursor: page.continueCursor,
         ...(source !== undefined ? { source } : {}),
       });
-    const badge = marked.length
-      ? await changeUnread(ctx, userId, -marked.length)
-      : ((await accountFor(ctx, userId))?.unread ?? 0);
-    return { badge, changed: marked.length };
+    return markUnreadRowsRead(ctx, userId, marked);
+  },
+});
+
+async function markUnreadRowsRead(
+  ctx: MutationCtx,
+  userId: string,
+  marked: Doc<"mailboxMessages">[],
+) {
+  for (const m of marked) await ctx.db.patch(m._id, { read: true });
+  const badge = marked.length
+    ? await changeUnread(ctx, userId, -marked.length)
+    : ((await accountFor(ctx, userId))?.unread ?? 0);
+  return { badge, changed: marked.length };
+}
+
+async function announcedMessages(ctx: QueryCtx, userId: string, id: string) {
+  const key = ctx.db.normalizeId("itemPushBatches", id);
+  const batch = key && (await ctx.db.get(key));
+  return batch && batch.recipient === userId ? batch.sentMailboxIds : undefined;
+}
+
+export const readBatch = internalMutation({
+  args: { userId: v.string(), id: v.string() },
+  returns: v.union(v.null(), v.object({ badge: v.number(), changed: v.number() })),
+  handler: async (ctx, { userId, id }) => {
+    const ids = await announcedMessages(ctx, userId, id);
+    if (!ids) return null;
+    if (!(await accountFor(ctx, userId))?.active) await importPage(ctx, userId);
+    const marked = [];
+    for (const mid of ids) {
+      const message = await ctx.db.get(mid);
+      if (message?.userId === userId && message.read === false) marked.push(message);
+    }
+    return markUnreadRowsRead(ctx, userId, marked);
   },
 });
 
@@ -466,11 +496,10 @@ export const batch = internalQuery({
     unread: v.optional(v.boolean()),
   },
   handler: async (ctx, { userId, id, offset, limit, source, q, unread }) => {
-    const key = ctx.db.normalizeId("itemPushBatches", id);
-    const b = key && (await ctx.db.get(key));
-    if (!b || b.recipient !== userId || !b.sentMailboxIds) return null;
+    const ids = await announcedMessages(ctx, userId, id);
+    if (!ids) return null;
     const needle = q?.trim().toLowerCase();
-    const slice = b.sentMailboxIds.slice(offset, offset + limit);
+    const slice = ids.slice(offset, offset + limit);
     const messages = [];
     for (const mid of slice) {
       const m = await ctx.db.get(mid);
@@ -484,7 +513,7 @@ export const batch = internalQuery({
     }
     return {
       messages,
-      nextOffset: offset + limit < b.sentMailboxIds.length ? offset + limit : undefined,
+      nextOffset: offset + limit < ids.length ? offset + limit : undefined,
     };
   },
 });

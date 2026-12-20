@@ -97,6 +97,7 @@ import {
   mailboxReadAllResponseSchema,
   mailboxBatchQuerySchema,
   mailboxBatchResponseSchema,
+  mailboxNotificationCategory,
   mailboxPushRoutingSchema,
   pushTestRequestSchema,
   pushUnregisterRequestSchema,
@@ -3153,6 +3154,7 @@ app.post("/api/push/send", async (c) => {
     body: messageBody,
     aps: {
       ...(accepted.urgent ? { interruptionLevel: "time-sensitive" as const } : {}),
+      category: mailboxNotificationCategory,
       badge: accepted.badge,
     },
     data: {
@@ -3191,6 +3193,17 @@ app.get("/api/me/messages", async (c) => {
       return jsonError("Invalid cursor");
     throw error;
   }
+});
+
+app.put("/api/me/messages/batches/:id/read", async (c) => {
+  const auth = await requireAppSession(c);
+  if ("error" in auth) return auth.error;
+  const result = await c.env.runMutation((internal as any).mailbox.readBatch, {
+    userId: auth.userId,
+    id: c.req.param("id"),
+  });
+  if (!result) return jsonError("Batch not found", 404);
+  return c.json(mailboxReadAllResponseSchema.parse({ ok: true, ...result }));
 });
 
 app.get("/api/me/messages/batches/:id", async (c) => {

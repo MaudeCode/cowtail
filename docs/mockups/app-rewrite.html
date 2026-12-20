@@ -125,7 +125,7 @@ svg.stm:not(.ch){width:12px;height:12px;margin-right:4px;vertical-align:-1px}
 .na div:last-child{border:0}
 
 /* desktop browser */
-.desk{width:960px;border:1px solid var(--ln2);border-radius:10px;overflow:hidden;position:relative}
+.desk{box-sizing:border-box;width:960px;border:1px solid var(--ln2);border-radius:10px;overflow:hidden;position:relative}
 .url{padding:6px 12px;background:var(--sf);border-bottom:1px solid var(--ln);font:11px ui-monospace,monospace;color:var(--mut)}
 .top{display:flex;align-items:center;gap:22px;padding:12px 22px;border-bottom:1px solid var(--ln)}
 .brand{font-weight:700;letter-spacing:.22em;color:var(--acct)}
@@ -142,14 +142,14 @@ svg.stm:not(.ch){width:12px;height:12px;margin-right:4px;vertical-align:-1px}
 .login>div{padding:54px 40px;display:grid;justify-items:center;gap:14px;text-align:center}
 .login>div+div{border-left:1px solid var(--ln)}
 /* ---- iOS figures: native layout, Cowtail palette. A 393 pt phone draws 320 px wide, so 44 pt is 36 px. ---- */
-.ios{--bg:#0b0b0d;--page:#151518;--cell:#232327;--sheet:#151518;--sep:#ffffff17;--fill:#ffffff14;--mut:#9999a3;--tx:#f2f2f5;--acc:#e6474d;--acct:#e6474d;--ok:#45bf73;--warn:#f5ad33;--info:#5c99f5;font:13px/1.4 system-ui,-apple-system,sans-serif}
+.ios{--bg:#0c1018;--page:#171e28;--cell:#26303d;--sheet:#151518;--sep:#ffffff17;--fill:#ffffff14;--mut:#a6b3c4;--tx:#f2f2f5;--acc:#e6474d;--acct:#e6474d;--ok:#45bf73;--warn:#f5ad33;--info:#5c99f5;font:13px/1.4 system-ui,-apple-system,sans-serif}
 @media (prefers-color-scheme:light){
- .ios{--bg:#f2f2f4;--page:#fff;--cell:#e5e5ea;--sheet:#fff;--sep:#00000017;--fill:#0000000d;--mut:#6b6b75;--tx:#121217;--acc:#cc2933;--acct:#cc2933;--ok:#218c4a;--warn:#b87300;--info:#266bd1;--sf2:#e5e5ea;--ln:#00000017;--ln2:#00000026}
+ .ios{--bg:#f6f8fa;--page:#fff;--cell:#e3eaf2;--sheet:#fff;--sep:#00000017;--fill:#0000000d;--mut:#546173;--tx:#131c2b;--acc:#cc2933;--acct:#cc2933;--ok:#218c4a;--warn:#b87300;--info:#266bd1;--sf2:#e5e5ea;--ln:#00000017;--ln2:#00000026}
  .ios .apple{background:#000;color:#fff}
 }
 .ios .s{font-size:11px}
 .ios .sb{padding:11px 26px 0}
-.ios .src{background:var(--cell);border:0;border-radius:9px;width:30px;height:30px;color:var(--tx)}
+.ios .src{background:var(--page);border:1px solid var(--sep);border-radius:11px;width:33px;height:33px;color:var(--tx)}
 .nb{display:flex;align-items:center;gap:6px;min-height:44px;padding:2px 10px;position:relative}
 .nb .sp{flex:1}
 .nb .ti{position:absolute;left:0;right:0;text-align:center;font-weight:600;font-size:14px;pointer-events:none}
@@ -201,7 +201,9 @@ svg.stm:not(.ch){width:12px;height:12px;margin-right:4px;vertical-align:-1px}
 .swp{display:flex;overflow:hidden}
 .swp>.cell{flex:none;width:100%}
 .sa{flex:none;width:70px;display:grid;place-items:center;align-content:center;gap:3px;color:#fff;font-size:10px;font-weight:600}
-.ios .sa svg:not(.ch){width:16px;height:16px}
+.ios .sa svg:not(.ch){width:20px;height:20px}
+#ios-inbox .cell{padding-block:12px}
+#ios-inbox .cell .t{font-size:14px;margin-block:3px}
 .menu{background:var(--cell);border-radius:14px;overflow:hidden;width:230px;box-shadow:0 12px 30px #0006}
 .menu>div{display:flex;justify-content:space-between;align-items:center;padding:9px 13px;border-top:1px solid var(--sep);min-height:36px}
 .menu>div:first-child{border:0}
@@ -408,7 +410,7 @@ svg.stm:not(.ch){width:12px;height:12px;margin-right:4px;vertical-align:-1px}
 <div class="m phone ios short" style="min-height:440px">
  <div class="lst" style="padding-top:6px">
   <div class="sh"><span>Trailing: mark as read (full swipe), then mute the sender</span></div>
-  <div class="grp swp"><div class="cell tp ic" style="margin-left:-140px"><span class="src"><svg><use href="#box"/></svg></span><div class="g"><div class="s">Doorbell</div><div class="t">Someone is at the front door.</div></div></div><span class="sa" style="background:var(--fill)"><svg><use href="#belloff"/></svg>Mute</span><span class="sa" style="background:var(--acct)"><svg><use href="#mail"/></svg>Read</span></div>
+  <div class="grp swp"><div class="cell tp ic" style="margin-left:-140px"><span class="src"><svg><use href="#box"/></svg></span><div class="g"><div class="s">Doorbell</div><div class="t">Someone is at the front door.</div></div></div><span class="sa" aria-label="Mute" style="background:#546173"><svg><use href="#belloff"/></svg></span><span class="sa" aria-label="Read" style="background:var(--info)"><svg><use href="#mail"/></svg></span></div>
   <div class="menu" style="margin-top:14px">
    <div>Mark as unread <svg><use href="#mail"/></svg></div>
    <div>Mute Doorbell <svg><use href="#belloff"/></svg></div>
@@ -428,7 +430,7 @@ svg.stm:not(.ch){width:12px;height:12px;margin-right:4px;vertical-align:-1px}
   </div>
  </div>
 </div>
-<p class="fn">A swipe mutes at once with no end. Mute in the long-press menu opens how long: an hour, until tomorrow morning, or until it is turned back on, each with the time the server computed for it. Morning is the end of quiet hours when they are set, else 08:00. Mute media/transcoder mutes that one workload inside Alertmanager at once, with no end and the same Undo bar as a service mute. The server names the workload from the alert's labels; a message whose labels name none, and every other service's message, has no such item. A muted Alertmanager stays muted whatever its workloads say.</p></figure>
+<p class="fn">Tap the bell in a swipe to mute at once with no end. Mute in the long-press menu opens how long: an hour, until tomorrow morning, or until it is turned back on, each with the time the server computed for it. Morning is the end of quiet hours when they are set, else 08:00. Mute media/transcoder mutes that one workload inside Alertmanager at once, with no end and the same Undo bar as a service mute. The server names the workload from the alert's labels; a message whose labels name none, and every other service's message, has no such item. A muted Alertmanager stays muted whatever its workloads say.</p></figure>
 
 <figure id="ios-activity"><figcaption>Activity <span class="k">COW-12</span><span class="k">COW-32</span><span class="k">COW-59</span><span class="k">COW-60</span><span class="k">COW-72</span></figcaption>
 <div class="m phone ios" data-tab="Activity">
@@ -545,11 +547,11 @@ svg.stm:not(.ch){width:12px;height:12px;margin-right:4px;vertical-align:-1px}
 <div class="m phone ios short">
  <div class="lst" style="padding-top:6px">
   <div class="sh"><span>Trailing: acknowledge (full swipe), then snooze</span></div>
-  <div class="grp swp"><div class="cell tp ic" style="margin-left:-140px"><span class="src"><svg><use href="#bell"/></svg></span><div class="g"><div class="t">KubePodCrashLooping <span class="chip">×6</span></div><div class="s">media / transcoder</div></div></div><span class="sa" style="background:var(--warn)"><svg><use href="#clock"/></svg>Snooze</span><span class="sa" style="background:var(--ok)"><svg><use href="#ack"/></svg>Acknowledge</span></div>
+  <div class="grp swp"><div class="cell tp ic" style="margin-left:-140px"><span class="src"><svg><use href="#bell"/></svg></span><div class="g"><div class="t">KubePodCrashLooping <span class="chip">×6</span></div><div class="s">media / transcoder</div></div></div><span class="sa" aria-label="Snooze" style="background:var(--warn)"><svg><use href="#clock"/></svg></span><span class="sa" aria-label="Acknowledge" style="background:var(--ok)"><svg><use href="#ack"/></svg></span></div>
   <div class="sh"><span>Leading: approve. No full trailing swipe here</span></div>
-  <div class="grp swp"><span class="sa" style="background:var(--ok)"><svg><use href="#check"/></svg>Approve</span><div class="cell tp ic"><span class="src"><svg><use href="#spark"/></svg></span><div class="g"><div class="t">Restart ingress in edge?</div><div class="s">Hermes · approval</div></div></div></div>
+  <div class="grp swp"><span class="sa" aria-label="Approve" style="background:var(--ok)"><svg><use href="#check"/></svg></span><div class="cell tp ic"><span class="src"><svg><use href="#spark"/></svg></span><div class="g"><div class="t">Restart ingress in edge?</div><div class="s">Hermes · approval</div></div></div></div>
   <div class="sh"><span>Leading: unsnooze</span></div>
-  <div class="grp swp"><span class="sa" style="background:var(--info)"><svg><use href="#refresh"/></svg>Unsnooze</span><div class="cell tp ic"><span class="src"><svg><use href="#bell"/></svg></span><div class="g"><div class="t">CephOSDNearFull · osd.4</div><div class="s">Today 13:41</div></div></div></div>
+  <div class="grp swp"><span class="sa" aria-label="Unsnooze" style="background:var(--info)"><svg><use href="#refresh"/></svg></span><div class="cell tp ic"><span class="src"><svg><use href="#bell"/></svg></span><div class="g"><div class="t">CephOSDNearFull · osd.4</div><div class="s">Today 13:41</div></div></div></div>
   <p class="s" style="padding:12px 4px 0;margin:0">Success haptic when the server accepts, error haptic and roll back when it refuses.</p>
  </div>
 </div></figure>
@@ -762,7 +764,7 @@ svg.stm:not(.ch){width:12px;height:12px;margin-right:4px;vertical-align:-1px}
   <div class="sh"><span>Services</span><button class="tb" title="About services" style="opacity:.55;margin-right:auto"><svg><use href="#help"/></svg></button><button class="tb" title="Filter"><svg><use href="#filter"/></svg></button></div>
   <div class="grp">
    <div class="cell ic"><span class="src"><svg><use href="#bell"/></svg></span><span class="g">Alertmanager</span><span class="v mono">14</span><span class="sw on"></span></div>
-   <div class="cell" style="padding-left:44px"><span class="g">Alert once</span><span class="sw"></span></div>
+   <div class="cell" style="padding-left:44px"><span class="g">Alert once</span><span class="sw on"></span></div>
    <div class="cell" style="padding-left:44px"><span class="g">edge/ingress</span><span class="sw"></span></div>
    <div class="cell ic"><span class="src"><svg><use href="#box"/></svg></span><span class="g">Backups</span><span class="s">Until Thu 08:00</span><span class="v mono">2</span><span class="sw"></span></div>
    <div class="cell" style="padding-left:44px"><span class="g">Allow urgent alerts</span><span class="sw on"></span></div>
@@ -897,7 +899,8 @@ svg.stm:not(.ch){width:12px;height:12px;margin-right:4px;vertical-align:-1px}
   <div class="nf"><span class="av" style="background:var(--acc)"><b style="position:static;border:0;background:none;font-size:15px">C</b></span><div class="g"><div class="nh">Cowtail <span>12m</span></div>3 new items<div class="s" style="color:#fffa">Backup verify failed, merge queue stalled, 1 more</div></div></div>
   <div class="s" style="color:#fff9;text-align:center;padding-top:12px">App badge: 3</div>
  </div>
-</div></figure>
+</div>
+<p class="fn">Clearing a notification marks its message or batch read without answering an item. Urgent alerts arrive once by default. Even with repeats on, a read message stays quiet.</p></figure>
 
 <figure id="push-actions"><figcaption>Actions on a held notification <span class="k">COW-9</span></figcaption>
 <div class="m phone">
@@ -1116,7 +1119,7 @@ Last State:  Terminated
     <div class="kv"><span>Session</span><span class="chips"><span class="chip c-ok">Active</span><button class="ib" title="Sign out" style="border:0;background:none"><svg><use href="#out"/></svg></button></span></div>
     <div class="lab"><span style="display:flex;align-items:center;gap:6px">Services<button class="ib" title="About service counts" style="width:20px;height:20px;border:0;background:none;opacity:.55"><svg><use href="#help"/></svg></button></span></div><button class="ib" title="Filter: Most notifications"><svg><use href="#filter"/></svg></button> <span class="chip">Most notifications</span>
     <div class="kv"><span>Alertmanager</span><span class="chips"><span class="s tn">14</span><span class="sw on"></span></span></div>
-    <div class="kv"><span style="padding-left:24px">Alert once</span><span class="sw"></span></div>
+    <div class="kv"><span style="padding-left:24px">Alert once</span><span class="sw on"></span></div>
     <div class="kv"><span style="padding-left:24px">edge/ingress</span><span class="sw"></span></div>
     <div class="kv"><span>Library</span><span class="chips"><span class="s tn">3</span><span class="sw on"></span></span></div>
     <div class="kv"><span>Front door</span><span class="chips"><span class="s">Until Thu 08:00</span><span class="s tn">0</span><span class="sw"></span></span></div>
@@ -1279,7 +1282,7 @@ $ du -sh /var/lib/* | sort -h | tail -3
 <li>Page actions are toolbar items in the navigation bar: Mark all as read and the filter on Inbox, Mark as read or unread and Mute on a message, maintenance on Activity, the filter on History, Add, Request postmortem and Resolve on an incident.</li>
 <li>Per-row actions are swipe actions and a context menu. Rows carry no buttons, and a tap anywhere on a row opens it. A trailing full swipe acknowledges, and Snooze follows it; without Acknowledge there is no full swipe. A leading swipe approves or unsnoozes. A long press shows every action the server lists for the item, then its alert calls.</li>
 <li>The item page is answer first: sender, time, title and body, then one card with the item's standing in words, its root cause and action, and its facts as chips. Links follow as chips, then details, timeline, graph and past occurrences. A message that belongs to an item shows the same page under its own sender and title. The actions float over the bottom of the page as glass buttons, with no bar behind them, and never sit in the chip row.</li>
-<li>A message row leads with the sender's icon, which carries a red dot while the message is unread, then the sender, the time and the title, or the start of the body when there is no title. An unread title is heavier. The unread count sits under the Inbox title. A trailing full swipe marks it read or unread, and Mute follows it. A long press adds Messages from the sender. A quick mute shows an Undo capsule floating above the tab bar.</li>
+<li>A message row leads with the sender's icon, which carries a red dot while the message is unread, then the sender, the time and the title, or the start of the body when there is no title. An unread title is heavier. The unread count sits under the Inbox title. A full swipe marks it read. On a read row the swipe stops at the buttons. Tap the envelope to mark it unread. Blue is read state, slate is mute. Counts, rows and the reading pane ease together unless Reduce Motion is on. A long press adds Messages from the sender. A quick mute shows an Undo capsule floating above the tab bar.</li>
 <li>Activity holds Needs you, Hermes is on it and Upcoming, in that order, and hides an empty section. When Needs you is empty, an all-clear <code>ContentUnavailableView</code> takes its place. Other empty states, such as an empty History search, use <code>ContentUnavailableView</code> too. Handled items live in History.</li>
 <li>Sheets use detents: medium for Snooze, large for a maintenance window, each with Cancel in its bar and a prominent submit. A reply or a note is a system alert with a text field.</li>
 <li>With no session, the app's root is the sign-in screen instead of the tabs: Sign in with Apple and Pocket ID, then one skippable step that asks for notification permission, then the tabs. Signing out returns there.</li>

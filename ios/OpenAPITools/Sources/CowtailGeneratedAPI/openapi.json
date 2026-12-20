@@ -5125,6 +5125,53 @@
         }
       }
     },
+    "/me/messages/batches/{id}/read": {
+      "put": {
+        "operationId": "markMailboxBatchRead",
+        "tags": [
+          "messages"
+        ],
+        "summary": "Mark only the messages announced in one notification read",
+        "security": [
+          {
+            "appSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The remaining unread badge.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MailboxReadAllResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unknown batch.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/me/messages/batches/{id}": {
       "get": {
         "operationId": "getMailboxBatch",

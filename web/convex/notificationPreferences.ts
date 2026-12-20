@@ -25,10 +25,10 @@ export async function effectiveUserUrgency(
   return overrides?.[`${item.source}:${item.kind}`] ?? overrides?.[item.source] ?? item.urgency;
 }
 
-const defaults = { notificationsEnabled: true, allowUrgentWhileMuted: true, alertOnce: false };
+const defaults = { notificationsEnabled: true, allowUrgentWhileMuted: true, alertOnce: true };
 type Switches = typeof defaults & { mutedUntil?: number };
 type Stored = Pick<Switches, "notificationsEnabled" | "allowUrgentWhileMuted" | "mutedUntil"> & {
-  alertOnce?: boolean;
+  repeatUrgent?: boolean;
   revision?: number;
   // Workload keys (`workloads.ts`) muted inside the service.
   mutedWorkloads?: string[];
@@ -39,7 +39,7 @@ type Stored = Pick<Switches, "notificationsEnabled" | "allowUrgentWhileMuted" | 
 function effectiveSwitches(stored: Stored | null, now: number): Switches {
   const notificationsEnabled = stored?.notificationsEnabled ?? defaults.notificationsEnabled;
   const allowUrgentWhileMuted = stored?.allowUrgentWhileMuted ?? defaults.allowUrgentWhileMuted;
-  const alertOnce = stored?.alertOnce ?? defaults.alertOnce;
+  const alertOnce = stored?.repeatUrgent === undefined ? defaults.alertOnce : !stored.repeatUrgent;
   const mutedUntil = stored?.mutedUntil;
   return notificationsEnabled || (mutedUntil !== undefined && mutedUntil <= now)
     ? { notificationsEnabled: true, allowUrgentWhileMuted, alertOnce }
@@ -156,7 +156,7 @@ function senderRow(
     ...registeredSourceInfo(source),
     revision: stored?.revision ?? 0,
     ...switches,
-    alertOnceOffered: switches.alertOnce || resendCount > 0,
+    alertOnceOffered: true,
     mode: senderMode(switches),
     notificationCount: counts?.notifications ?? 0,
     resendCount,
@@ -203,7 +203,7 @@ const muteDurationValidator = v.union(
 );
 /** Whether the owner limited this service to one alert, with no re-sends. */
 export async function senderAlertsOnce(ctx: QueryCtx, userId: string, source: string) {
-  return (await senderPreferences(ctx, userId, source))?.alertOnce ?? defaults.alertOnce;
+  return effectiveSwitches(await senderPreferences(ctx, userId, source), Date.now()).alertOnce;
 }
 
 const senderRowValidator = v.object({
@@ -342,7 +342,12 @@ export const updateService = internalMutation({
       next.mutedUntil === current.mutedUntil
     )
       return senderRow(registered, row, now, options, counts);
-    const stored = { ...next, mutedWorkloads: row?.mutedWorkloads, revision: revision + 1 };
+    const stored = {
+      ...next,
+      repeatUrgent: !next.alertOnce,
+      mutedWorkloads: row?.mutedWorkloads,
+      revision: revision + 1,
+    };
     if (row) await ctx.db.patch(row._id, stored);
     else await ctx.db.insert("serviceNotificationPreferences", { userId, source, ...stored });
     return senderRow(registered, stored, now, options, counts);

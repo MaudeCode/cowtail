@@ -9,6 +9,7 @@ enum ItemNotifications {
         static let approvalWithAuth = "ITEM_APPROVAL_AUTH"
         static let question = "ITEM_QUESTION"
         static let ack = "ITEM_ACK"
+        static let mailbox = "MAILBOX"
     }
 
     enum Action: String, CaseIterable {
@@ -47,6 +48,7 @@ enum ItemNotifications {
     /// alike; Acknowledge and Snooze answer nothing and never ask for Face ID.
     static func categories() -> Set<UNNotificationCategory> {
         [
+            category(Category.mailbox, answers: []),
             category(Category.approval, answers: approvalActions(options: [])),
             category(Category.approvalWithAuth, answers: approvalActions(options: [.authenticationRequired])),
             category(Category.question, answers: [
@@ -71,11 +73,12 @@ enum ItemNotifications {
     private static func category(_ identifier: String, answers: [UNNotificationAction]) -> UNNotificationCategory {
         UNNotificationCategory(
             identifier: identifier,
-            actions: answers + [
+            actions: identifier == Category.mailbox ? [] : answers + [
                 UNNotificationAction(identifier: Action.acknowledge.rawValue, title: "Acknowledge", options: []),
                 UNNotificationAction(identifier: Action.snooze.rawValue, title: "Snooze 1h", options: []),
             ],
-            intentIdentifiers: []
+            intentIdentifiers: [],
+            options: [.customDismissAction]
         )
     }
 

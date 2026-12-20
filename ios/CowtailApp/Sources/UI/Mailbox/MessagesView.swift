@@ -2,6 +2,7 @@ import SwiftUI
 
 /// The Inbox: every message from every service, newest first.
 struct MessagesView: View {
+    @Environment(\.cowtailMotion) private var motion
     @Environment(MailboxStore.self) private var mailbox
     @Environment(\.cowtailPalette) private var palette
 
@@ -47,6 +48,7 @@ struct MessagesView: View {
                 messages
             }
         }
+        .animation(motion, value: mailbox.unreadCount)
         .searchable(text: $filter.search, placement: .navigationBarDrawer)
         .sheet(isPresented: $isFiltering) {
             MessageFilterSheet(filter: $filter, senders: mailbox.senders.map(\.sender))
@@ -151,6 +153,7 @@ struct MessageRow: View {
     /// Narrows the list to this sender, where the list can.
     var showSender: (() -> Void)?
 
+    @Environment(\.cowtailMotion) private var motion
     @Environment(MailboxStore.self) private var mailbox
     @Environment(CowtailStore.self) private var store
     @Environment(\.cowtailPalette) private var palette
@@ -163,17 +166,21 @@ struct MessageRow: View {
                 ItemSourceIcon(iconURL: sender.iconURL, symbol: sender.symbol, name: sender.name)
                     .overlay(alignment: .topLeading) {
                         Circle()
-                            .fill(message.unread ? palette.accent : .clear)
+                            .fill(palette.accent)
+                            .overlay { Circle().stroke(palette.canvas, lineWidth: 2) }
+                            .scaleEffect(message.unread ? 1 : 0.5)
+                            .opacity(message.unread ? 1 : 0)
+                            .animation(motion, value: message.unread)
                             .frame(width: 10, height: 10)
-                            .offset(x: -3, y: -3)
+                            .offset(x: -2, y: -2)
                             .accessibilityLabel("Unread")
                             .accessibilityHidden(!message.unread)
                     }
-                VStack(alignment: .leading, spacing: 2) {
+                VStack(alignment: .leading, spacing: 4) {
                     HStack(alignment: .firstTextBaseline) {
                         // The icon already reads as the sender's name.
                         Text(sender.name)
-                            .cowtailFont(13, weight: .medium)
+                            .cowtailFont(14, weight: .semibold)
                             .foregroundStyle(message.unread ? palette.ink : palette.mutedInk)
                             .lineLimit(1)
                             .accessibilityHidden(true)
@@ -187,12 +194,13 @@ struct MessageRow: View {
                             .foregroundStyle(palette.mutedInk)
                     }
                     Text(message.hasTitle ? message.title : message.bodyPreview)
-                        .cowtailFont(16, weight: message.unread ? .semibold : .regular)
+                        .cowtailFont(17, weight: message.unread ? .semibold : .regular)
+                        .contentTransition(.interpolate)
                         .foregroundStyle(palette.ink)
                         .lineLimit(2)
                     if message.hasTitle, !message.bodyPreview.isEmpty {
                         Text(message.bodyPreview)
-                            .cowtailFont(14)
+                            .cowtailFont(15)
                             .foregroundStyle(palette.mutedInk)
                             .lineLimit(2)
                     }
@@ -204,7 +212,7 @@ struct MessageRow: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .padding(.vertical, 4)
+            .padding(.vertical, 7)
         }
         .accessibilityIdentifier("row.message.\(message.id)")
         // A row that stays on screen reads its page and its item ahead, so it opens whole.
@@ -218,9 +226,14 @@ struct MessageRow: View {
             }
             await item
         }
-        .swipeActions(edge: .trailing, allowsFullSwipe: true) {
-            readButton.tint(palette.accent)
+        // A second full swipe must never undo a read. Unread is still available by tapping.
+        .swipeActions(edge: .trailing, allowsFullSwipe: message.unread) {
+            readButton
+                .labelStyle(.iconOnly)
+                .tint(palette.info)
             MuteSenderButton(sender: sender, style: .swipe)
+                .labelStyle(.iconOnly)
+                .tint(palette.mutedInk)
         }
         .contextMenu {
             readButton

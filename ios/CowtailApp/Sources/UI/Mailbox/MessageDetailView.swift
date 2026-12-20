@@ -8,6 +8,7 @@ struct MessageDetailView: View {
     @Environment(MailboxStore.self) private var mailbox
     @Environment(CowtailStore.self) private var store
     @Environment(\.cowtailPalette) private var palette
+    @Environment(\.cowtailMotion) private var motion
     @State private var opened: String?
 
     var body: some View {
@@ -137,7 +138,8 @@ struct MessageDetailView: View {
             }
         }
         // An item that was not read ahead fades in under the message.
-        .animation(.easeOut(duration: 0.2), value: item == nil)
+        .animation(motion, value: item == nil)
+        .animation(motion, value: detail == nil)
     }
 }
 

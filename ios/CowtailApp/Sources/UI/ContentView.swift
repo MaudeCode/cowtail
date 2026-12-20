@@ -139,6 +139,7 @@ struct ContentView: View {
 /// nothing open, a hidden list left the whole screen saying only that nothing was selected.
 private struct TabNavigation<Root: View, Destination: View>: View {
     @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.cowtailMotion) private var motion
     @State private var visibility = NavigationSplitViewVisibility.all
     @State private var compactColumn = NavigationSplitViewColumn.sidebar
     @Binding var path: [AppRoute]
@@ -164,12 +165,16 @@ private struct TabNavigation<Root: View, Destination: View>: View {
                         }
                     }
                 }
+                .animation(sizeClass == .regular ? motion : nil, value: path.first)
                 .navigationDestination(for: AppRoute.self, destination: destination)
             }
         }
         .navigationSplitViewStyle(.balanced)
         .onChange(of: path.first, initial: true) { _, selection in
-            compactColumn = selection == nil ? .sidebar : .detail
+            let column: NavigationSplitViewColumn = selection == nil ? .sidebar : .detail
+            if compactColumn != column {
+                withAnimation(motion) { compactColumn = column }
+            }
         }
         .onChange(of: visibility) { _, shown in
             if shown != .all {
@@ -229,6 +234,7 @@ extension EnvironmentValues {
 
 /// Keeps the row's existing label and actions while selecting a column on wide layouts.
 struct CowtailRouteLink<Label: View>: View {
+    @Environment(\.cowtailMotion) private var motion
     @Environment(\.splitRouteSelection) private var selection
     @Environment(\.cowtailPalette) private var palette
     let value: AppRoute
@@ -247,6 +253,7 @@ struct CowtailRouteLink<Label: View>: View {
                 RoundedRectangle(cornerRadius: 14, style: .continuous)
                     .fill(isSelected ? palette.surfaceRaised : .clear)
                     .padding(.horizontal, 8)
+                    .animation(motion, value: isSelected)
             )
             .accessibilityAddTraits(isSelected ? .isSelected : [])
         } else {

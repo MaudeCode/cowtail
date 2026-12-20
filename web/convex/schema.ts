@@ -414,8 +414,10 @@ export default defineSchema({
     allowUrgentWhileMuted: v.boolean(),
     // When a temporary mute ends; past it the service reads as notifications on.
     mutedUntil: v.optional(v.number()),
-    // Absent until the owner first sets it: the service keeps re-sending urgent items.
+    // Retained for compatibility with deployments that stored the old switch.
     alertOnce: v.optional(v.boolean()),
+    // Legacy rows stored alertOnce=false even for unrelated writes. Only a new opt-in repeats.
+    repeatUrgent: v.optional(v.boolean()),
     // Workload keys (`workloads.ts`) muted inside the service.
     mutedWorkloads: v.optional(v.array(v.string())),
   }).index("by_user_source", ["userId", "source"]),

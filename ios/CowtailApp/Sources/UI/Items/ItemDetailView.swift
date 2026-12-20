@@ -117,7 +117,7 @@ struct SenderTitle<Accessory: View>: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 12) {
-                ItemSourceIcon(iconURL: iconURL, symbol: symbol, name: name, side: 40)
+                ItemSourceIcon(iconURL: iconURL, symbol: symbol, name: name, side: 48)
                 VStack(alignment: .leading, spacing: 1) {
                     // The icon already reads as the sender's name.
                     Text(name)
@@ -136,7 +136,8 @@ struct SenderTitle<Accessory: View>: View {
             }
             if let title {
                 Text(title)
-                    .cowtailFont(26, weight: .bold)
+                    .cowtailFont(28, weight: .bold)
+                    .lineSpacing(2)
                     .foregroundStyle(palette.ink)
                     .padding(.top, 20)
                     .accessibilityAddTraits(.isHeader)

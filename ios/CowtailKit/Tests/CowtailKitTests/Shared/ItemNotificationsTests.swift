@@ -13,9 +13,11 @@ final class ItemNotificationsTests: XCTestCase {
     func testRegistersEveryItemCategoryTheServerSendsWithItsActions() {
         XCTAssertEqual(
             Set(ItemNotifications.categories().map(\.identifier)),
-            ["ITEM_APPROVAL", "ITEM_APPROVAL_AUTH", "ITEM_QUESTION", "ITEM_ACK"]
+            ["ITEM_APPROVAL", "ITEM_APPROVAL_AUTH", "ITEM_QUESTION", "ITEM_ACK", "MAILBOX"]
         )
-        // Every category acknowledges and snoozes, after its answers.
+        XCTAssertTrue(ItemNotifications.categories().allSatisfy { $0.options.contains(.customDismissAction) })
+        XCTAssertTrue(actions("MAILBOX").isEmpty)
+        // Every item category acknowledges and snoozes, after its answers.
         XCTAssertEqual(actions("ITEM_APPROVAL").map(\.title), ["Approve", "Deny", "Acknowledge", "Snooze 1h"])
         XCTAssertEqual(actions("ITEM_APPROVAL_AUTH").map(\.title), ["Approve", "Deny", "Acknowledge", "Snooze 1h"])
         XCTAssertEqual(actions("ITEM_ACK").map(\.title), ["Acknowledge", "Snooze 1h"])

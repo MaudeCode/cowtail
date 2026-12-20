@@ -62,6 +62,7 @@ struct ItemRow: View {
 
     private func swipeButton(_ button: ItemButton, run: @escaping (ItemButton) -> Void) -> some View {
         Button(button.title, systemImage: button.systemImage, role: button.role) { run(button) }
+            .labelStyle(.iconOnly)
             .tint(button.swipeTint(palette))
             .accessibilityIdentifier(button.accessibilityIdentifier(itemID: item.id))
     }
@@ -87,6 +88,7 @@ struct ItemRow: View {
                 trailing
             }
         }
+        .padding(.vertical, 3)
         .accessibilityIdentifier("row.item.\(item.id)")
     }
 
@@ -224,13 +226,13 @@ struct ItemSourceIcon: View {
     let symbol: String
     let name: String
     /// The side at the default text size.
-    var side: CGFloat = 36
+    var side: CGFloat = 40
 
-    init(item: Item, side: CGFloat = 36) {
+    init(item: Item, side: CGFloat = 40) {
         self.init(iconURL: item.sourceIconURL, symbol: item.sourceSymbol, name: item.sourceName, side: side)
     }
 
-    init(iconURL: URL? = nil, symbol: String, name: String, side: CGFloat = 36) {
+    init(iconURL: URL? = nil, symbol: String, name: String, side: CGFloat = 40) {
         self.iconURL = iconURL
         self.symbol = symbol
         self.name = name
@@ -249,15 +251,16 @@ struct ItemSourceIcon: View {
             } else {
                 labeled(
                     Image(systemName: symbol)
-                        .font(.system(size: size * 0.44, weight: .medium))
+                        .font(.system(size: size * 0.46, weight: .semibold))
                         .foregroundStyle(palette.ink),
                     identifier: "icon.source.symbol"
                 )
             }
         }
         .frame(width: size, height: size)
-        .background(palette.surfaceRaised)
-        .clipShape(RoundedRectangle(cornerRadius: size * 0.28, style: .continuous))
+        .background(palette.surface)
+        .clipShape(.rect(cornerRadius: size * 0.32))
+        .overlay { RoundedRectangle(cornerRadius: size * 0.32).strokeBorder(palette.border, lineWidth: 0.5) }
     }
 
     /// A loaded image has no accessibility of its own, so each phase is one image named for the source.

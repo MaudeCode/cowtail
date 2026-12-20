@@ -205,6 +205,27 @@ final class NotificationManager: NSObject, ObservableObject {
         await notificationCenter.post(notice)
     }
 
+    /// Clearing a notification reads exactly what it announced. It never answers a question,
+    /// acknowledges an item, or routes the app. A direct sender can supply custom fields, so
+    /// its server-assigned mailbox id always takes precedence over any batch metadata.
+    private func readDismissed(_ info: [String: String]) async {
+        guard let token = await appSessionManager.refreshSessionIfPossible() else { return }
+        do {
+            if let id = info["mailboxMessageId"] {
+                let reply = try await api.setMessageRead(id: id, read: true, sessionToken: token)
+                await DeliveredNotifications.show(unreadCount: reply.unreadCount, readMessageIDs: [id], in: notificationCenter)
+            } else if info["type"] == "item_batch", let id = info["batchId"] {
+                let badge = try await api.markBatchRead(id: id, sessionToken: token)
+                await notificationCenter.setBadgeCount(badge)
+            } else {
+                return
+            }
+            NotificationCenter.default.post(name: .cowtailPushReceived, object: nil)
+        } catch {
+            logger.error("Marking a dismissed notification read failed: \(error.localizedDescription, privacy: .private)")
+        }
+    }
+
     /// The owner opened the item's push, so it is handled. The item is on screen already: a
     /// refusal, such as an item closed meanwhile, is only logged.
     private func acknowledgeOpened(itemID: String) async {
@@ -812,6 +833,10 @@ extension NotificationManager: @MainActor UNUserNotificationCenterDelegate {
         didReceive response: UNNotificationResponse
     ) async {
         let payload = Self.notificationOpenPayload(from: response)
+        if response.actionIdentifier == UNNotificationDismissActionIdentifier {
+            await readDismissed(payload.userInfo)
+            return
+        }
         let content = response.notification.request.content
         let request = ItemNotifications.request(
             actionIdentifier: response.actionIdentifier,

@@ -5,6 +5,7 @@ import SwiftUI
 struct ActivityView: View {
     @Environment(CowtailStore.self) private var store
     @Environment(\.cowtailPalette) private var palette
+    @Environment(\.cowtailMotion) private var motion
     @State private var isStartingMaintenance = false
 
     var body: some View {
@@ -76,6 +77,7 @@ struct ActivityView: View {
             section("Hermes is on it", inbox.withHermes, count: inbox.counts.withHermes, style: .withHermes)
             section("Upcoming", inbox.upcoming, count: inbox.counts.upcoming, style: .upcoming)
         }
+        .animation(motion, value: store.inbox?.counts.needsYou)
         .polling { await store.refresh() }
         .sheet(isPresented: $isStartingMaintenance) {
             MaintenanceSheet()
@@ -167,8 +169,9 @@ struct CowtailScreen<Header: View, Actions: View, Content: View>: View {
     var isPage = true
     var contentMaxWidth: CGFloat = CowtailDesignGuide.readingWidth
     @Environment(\.cowtailPalette) private var palette
+    @Environment(\.cowtailMotion) private var motion
     // A toolbar caps the text size its content sees, so the title's sizes are scaled out here.
-    @ScaledMetric(relativeTo: .title2) private var titleSize = CowtailDesignGuide.pageHeaderFontSize - 8
+    @ScaledMetric(relativeTo: .title2) private var titleSize = CowtailDesignGuide.pageHeaderFontSize - 5
     @ScaledMetric(relativeTo: .footnote) private var subtitleSize: CGFloat = 13
     @ViewBuilder let header: () -> Header
     @ViewBuilder let actions: () -> Actions
@@ -243,11 +246,14 @@ struct CowtailScreen<Header: View, Actions: View, Content: View>: View {
                 ToolbarItem(placement: .topBarLeading) {
                     VStack(alignment: .leading, spacing: 0) {
                         Text(title)
-                            .font(.system(size: titleSize, weight: .bold))
+                            .font(.system(size: titleSize, weight: .bold, design: .rounded))
                             .foregroundStyle(palette.ink)
                         if !subtitle.isEmpty {
                             Text(subtitle)
-                                .font(.system(size: subtitleSize))
+                                .font(.system(size: subtitleSize, weight: .medium))
+                                .monospacedDigit()
+                                .contentTransition(.numericText())
+                                .animation(motion, value: subtitle)
                                 .foregroundStyle(palette.mutedInk)
                         }
                     }

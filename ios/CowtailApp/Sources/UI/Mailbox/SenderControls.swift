@@ -98,37 +98,42 @@ struct MuteDurationItems: View {
 /// Says what the last quick mute did and offers to undo it, floating above the tab bar. It goes after a
 /// few seconds, or once the service changes again.
 struct SenderUndoBar: View {
+    @Environment(\.cowtailMotion) private var motion
     @Environment(MailboxStore.self) private var mailbox
 
     var body: some View {
-        if let undo = mailbox.offeredUndo, let name = undo.workload?.name ?? mailbox.sender(undo.slug)?.sender.name {
-            HStack(spacing: 4) {
-                Text(undo.notificationsEnabled ? "\(name) muted" : "\(name) unmuted")
-                    .cowtailFont(14, weight: .medium)
-                    .accessibilityIdentifier("text.sender.undo")
-                Spacer()
-                CowtailIconButton(title: "Undo", systemImage: "arrow.uturn.backward", style: .borderless) {
-                    Task { await mailbox.undoMute() }
+        Group {
+            if let undo = mailbox.offeredUndo, let name = undo.workload?.name ?? mailbox.sender(undo.slug)?.sender.name {
+                HStack(spacing: 4) {
+                    Text(undo.notificationsEnabled ? "\(name) muted" : "\(name) unmuted")
+                        .cowtailFont(14, weight: .medium)
+                        .accessibilityIdentifier("text.sender.undo")
+                    Spacer()
+                    CowtailIconButton(title: "Undo", systemImage: "arrow.uturn.backward", style: .borderless) {
+                        Task { await mailbox.undoMute() }
+                    }
+                    .accessibilityIdentifier("button.sender.undo")
+                    CowtailIconButton(title: "Dismiss", systemImage: "xmark", style: .borderless) {
+                        mailbox.dismissUndo()
+                    }
+                    .accessibilityIdentifier("button.sender.undo-dismiss")
                 }
-                .accessibilityIdentifier("button.sender.undo")
-                CowtailIconButton(title: "Dismiss", systemImage: "xmark", style: .borderless) {
-                    mailbox.dismissUndo()
-                }
-                .accessibilityIdentifier("button.sender.undo-dismiss")
-            }
-            .padding(.leading, 18)
-            .padding(.trailing, 4)
-            .glassEffect(.regular, in: .capsule)
-            .padding(.horizontal, 12)
-            .padding(.bottom, 8)
-            .accessibilityElement(children: .contain)
-            .task(id: undo) {
-                try? await Task.sleep(for: .seconds(8))
-                if !Task.isCancelled {
-                    mailbox.dismissUndo()
+                .padding(.leading, 18)
+                .padding(.trailing, 4)
+                .glassEffect(.regular, in: .capsule)
+                .padding(.horizontal, 12)
+                .padding(.bottom, 8)
+                .accessibilityElement(children: .contain)
+                .transition(.move(edge: .bottom).combined(with: .opacity))
+                .task(id: undo) {
+                    try? await Task.sleep(for: .seconds(8))
+                    if !Task.isCancelled {
+                        mailbox.dismissUndo()
+                    }
                 }
             }
         }
+        .animation(motion, value: mailbox.offeredUndo)
     }
 }
 
@@ -162,7 +167,7 @@ struct ServiceSortMenu: View {
 
 /// Settings' Services section: each registered service's notification switch and the
 /// notifications it sent lately, under a muted one whether its urgent alerts still come through,
-/// and for one that re-sends, whether it alerts only once, and each workload muted inside it.
+/// whether it alerts only once, and each workload muted inside it.
 /// Turning a service off asks how long first; every other change saves at once, and a workload's
 /// offers Undo, since its row goes once it is unmuted. The switch is the state, so no line repeats
 /// it; a temporary mute shows when it ends.

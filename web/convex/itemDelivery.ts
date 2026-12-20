@@ -1,3 +1,4 @@
+import { mailboxNotificationCategory } from "@maudecode/cowtail-protocol";
 import type {
   ItemBatchPushData,
   ItemNotificationCategory,
@@ -122,7 +123,7 @@ export function itemPush(item: PushItem, badge: number): Push {
       interruptionLevel: interruptionLevels[item.urgency],
       threadId: fit(item.dedupeKey ?? String(item._id), THREAD_BYTES),
       badge,
-      ...(item.message ? {} : { category: itemCategory(item) }),
+      category: item.message ? mailboxNotificationCategory : itemCategory(item),
     },
   };
 }
@@ -150,7 +151,12 @@ export function batchPush(
     title: `${items.length} new items`,
     body: fit(shown.join(", "), BODY_BYTES - jsonBytes(suffix)) + suffix,
     data,
-    aps: { mutableContent: 1, interruptionLevel: "active", badge },
+    aps: {
+      mutableContent: 1,
+      interruptionLevel: "active",
+      badge,
+      category: mailboxNotificationCategory,
+    },
   };
 }
 
@@ -306,12 +312,21 @@ async function itemMutes(
   return await senderMutes(ctx, userId, item.source, urgency, (await itemWorkload(ctx, item))?.key);
 }
 
-async function snoozedSince(ctx: QueryCtx, itemId: Id<"items">, since: number) {
+async function messageRead(ctx: QueryCtx, item: Doc<"items">) {
+  return item.mailboxId && (await ctx.db.get(item.mailboxId))?.read === true;
+}
+
+async function leftOpenStateSince(ctx: QueryCtx, itemId: Id<"items">, since: number) {
   const events = await ctx.db
     .query("itemEvents")
     .withIndex("by_item_at", (q) => q.eq("itemId", itemId).gte("at", since))
     .collect();
-  return events.some((event) => event.type === "state_changed" && event.payload.to === "snoozed");
+  // A later reopening owns a fresh alert. An older retry cannot follow it.
+  return events.some(
+    (event) =>
+      (event.type === "state_changed" || event.type === "resolved") &&
+      event.payload.from === "open",
+  );
 }
 
 /**
@@ -338,6 +353,8 @@ export const planDelivery = internalMutation({
     const userId = cowtailOwnerUserId();
     if (!userId) return await skip("no_owner");
     if (item.state !== "open") return await skip("not_open");
+    if ((reason === "resend" || reason === "created") && (await messageRead(ctx, item)))
+      return await skip("read");
     // Producer remindAt and owner snoozes both wake as reminders. Only a snooze has a
     // recorded owner action, including snoozes scheduled by older versions.
     const latestAction =
@@ -368,16 +385,16 @@ export const planDelivery = internalMutation({
     if (
       reason === "resend" &&
       chainStartedAt !== undefined &&
-      (await snoozedSince(ctx, itemId, chainStartedAt))
+      (await leftOpenStateSince(ctx, itemId, chainStartedAt))
     ) {
-      return await skip("snoozed");
+      return await skip("superseded");
     }
 
-    // General-purpose messages interrupt once, immediately, and so does a service the owner
-    // set to Alert once, checked again before each re-send. Ordinary messages still join the
+    // General-purpose messages interrupt once. Urgent items also default to one alert
+    // unless the owner opted in to repeats, checked again before each retry. Messages join the
     // held batch during the owner's quiet hours.
-    if (reason === "resend" && (item.message || (await senderAlertsOnce(ctx, userId, item.source))))
-      return await skip("alert_once");
+    const once = item.message || (await senderAlertsOnce(ctx, userId, item.source));
+    if (reason === "resend" && once) return await skip("alert_once");
     const { quietHours } =
       item.message && item.urgency === "today"
         ? effectivePreferences(await preferencesRow(ctx, userId))
@@ -395,9 +412,7 @@ export const planDelivery = internalMutation({
       return null;
     }
 
-    // ponytail: a now item reopened inside 10 minutes runs a second re-send chain beside the
-    // first; key the chain to the push that started it if that double push matters.
-    if (!item.message && attempt < MAX_RESENDS) {
+    if (!once && attempt < MAX_RESENDS) {
       await ctx.scheduler.runAt(now + RESEND_INTERVAL_MS, deliverItemRef, {
         itemId,
         reason: "resend",
@@ -430,6 +445,11 @@ export const planBatch = internalMutation({
     const removed = new Set<Id<"items">>();
     for (const item of await Promise.all(batch.itemIds.map((id) => ctx.db.get(id)))) {
       if (!item) continue;
+      if (item.state === "open" && item.urgency === "today" && (await messageRead(ctx, item))) {
+        removed.add(item._id);
+        await recordDecision(ctx, item._id, now, { ...decided, decision: "skipped", why: "read" });
+        continue;
+      }
       const held = item.state === "open" && (await heldForMaintenance(ctx, item, now));
       const muted =
         !held &&
