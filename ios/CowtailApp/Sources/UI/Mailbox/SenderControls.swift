@@ -154,7 +154,7 @@ struct ServiceSortMenu: View {
         } label: {
             Image(systemName: "line.3.horizontal.decrease")
                 .font(.body.weight(.semibold))
-                .foregroundStyle(mailbox.senderSort == .name ? palette.ink : palette.accent)
+                .foregroundStyle(palette.ink)
                 .frame(minWidth: 44, minHeight: 44)
                 .contentShape(.rect)
         }
@@ -172,6 +172,9 @@ struct ServiceSortMenu: View {
 /// offers Undo, since its row goes once it is unmuted. The switch is the state, so no line repeats
 /// it; a temporary mute shows when it ends.
 struct ServicePreferenceRows: View {
+    /// In the Inbox, selecting the sender filters the sidebar. Settings shows all its switches.
+    var select: ((String) -> Void)?
+
     @Environment(MailboxStore.self) private var mailbox
     @Environment(\.cowtailPalette) private var palette
 
@@ -188,18 +191,29 @@ struct ServicePreferenceRows: View {
         ForEach(mailbox.senders) { service in
             HStack(spacing: 12) {
                 // The name beside it already says which service this is.
-                ItemSourceIcon(iconURL: service.sender.iconURL, symbol: service.sender.symbol, name: service.sender.name)
-                    .accessibilityHidden(true)
-                Text(service.sender.name).cowtailFont(16, weight: .medium)
+                if let select {
+                    Button { select(service.id) } label: {
+                        HStack(spacing: 12) {
+                            senderLabel(service)
+                            Spacer(minLength: 0)
+                        }
+                        .contentShape(.rect)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityHint("Show messages from this sender")
+                    .accessibilityIdentifier("button.sender.show.\(service.id)")
+                } else {
+                    senderLabel(service)
+                }
                 Spacer(minLength: 8)
-                if service.mutedUntil != nil {
+                if select == nil, service.mutedUntil != nil {
                     Text(service.status())
                         .cowtailFont(13)
                         .foregroundStyle(palette.mutedInk)
                         .accessibilityIdentifier("text.service.\(service.id).until")
                 }
                 Text(service.notificationCount, format: .number)
-                    .cowtailFont(13)
+                    .cowtailFont(select == nil ? 13 : 18, weight: select == nil ? .regular : .semibold, design: .rounded)
                     .monospacedDigit()
                     .foregroundStyle(palette.mutedInk)
                     .accessibilityLabel(Self.countLabel(service))
@@ -208,35 +222,51 @@ struct ServicePreferenceRows: View {
                     .accessibilityIdentifier("toggle.service.\(service.id)")
             }
             .cowtailRow(padding: 8)
-            if !service.notificationsEnabled {
-                Toggle(
-                    "Allow urgent alerts",
-                    isOn: binding(.allowUrgentWhileMuted, service.allowUrgentWhileMuted, service)
-                )
-                .cowtailFont(15)
-                // Under the service's name, past its icon.
-                .padding(.leading, 48)
-                .cowtailRow()
-                .accessibilityIdentifier("toggle.service.\(service.id).urgent")
-            }
-            if service.alertOnceOffered {
-                Toggle("Alert once", isOn: binding(.alertOnce, service.alertOnce, service))
+            if select == nil {
+                if !service.notificationsEnabled {
+                    Toggle(
+                        "Allow urgent alerts",
+                        isOn: binding(.allowUrgentWhileMuted, service.allowUrgentWhileMuted, service)
+                    )
+                    .cowtailFont(15)
+                    // Under the service's name, past its icon.
+                    .padding(.leading, 48)
+                    .cowtailRow()
+                    .accessibilityIdentifier("toggle.service.\(service.id).urgent")
+                }
+                if service.alertOnceOffered {
+                    Toggle("Alert once", isOn: binding(.alertOnce, service.alertOnce, service))
+                        .cowtailFont(15)
+                        .padding(.leading, 48)
+                        .cowtailRow()
+                        .accessibilityIdentifier("toggle.service.\(service.id).alert-once")
+                }
+                ForEach(service.mutedWorkloads, id: \.key) { workload in
+                    Toggle(workload.name, isOn: Binding(get: { workload.notificationsEnabled }, set: { _ in
+                        Task { await mailbox.toggleMute(slug: service.id, workload: workload) }
+                    }))
                     .cowtailFont(15)
                     .padding(.leading, 48)
                     .cowtailRow()
-                    .accessibilityIdentifier("toggle.service.\(service.id).alert-once")
-            }
-            ForEach(service.mutedWorkloads, id: \.key) { workload in
-                Toggle(workload.name, isOn: Binding(get: { workload.notificationsEnabled }, set: { _ in
-                    Task { await mailbox.toggleMute(slug: service.id, workload: workload) }
-                }))
-                .cowtailFont(15)
-                .padding(.leading, 48)
-                .cowtailRow()
-                .accessibilityIdentifier("toggle.workload.\(workload.key)")
+                    .accessibilityIdentifier("toggle.workload.\(workload.key)")
+                }
             }
             if let error = mailbox.senderErrors[service.id] {
                 note(error)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func senderLabel(_ service: SenderPreference) -> some View {
+        ItemSourceIcon(iconURL: service.sender.iconURL, symbol: service.sender.symbol, name: service.sender.name)
+            .accessibilityHidden(true)
+        VStack(alignment: .leading, spacing: 3) {
+            Text(service.sender.name).cowtailFont(16, weight: .semibold)
+            if select != nil {
+                Text(service.status())
+                    .cowtailFont(13)
+                    .foregroundStyle(palette.mutedInk)
             }
         }
     }

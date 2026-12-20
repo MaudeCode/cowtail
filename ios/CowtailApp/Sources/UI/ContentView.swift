@@ -44,6 +44,7 @@ struct RootView: View {
 }
 
 struct ContentView: View {
+    @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.cowtailPalette) private var palette
     @Environment(\.scenePhase) private var scenePhase
     @EnvironmentObject private var universalLinkRouter: UniversalLinkRouter
@@ -56,10 +57,24 @@ struct ContentView: View {
         TabView(selection: $universalLinkRouter.selectedTab) {
             TabNavigation(
                 path: $universalLinkRouter.inboxPath,
-                placeholder: "No message selected",
+                placeholder: {
+                    CowtailScreen(title: "Senders", subtitle: "Notifications in the last 7 days", identifier: "screen.senders") {
+                        EmptyView()
+                    } actions: {
+                        ServiceSortMenu()
+                    } content: {
+                        ServicePreferenceRows(select: { sender in
+                            messageFilter = MailboxFilter(senderSlug: sender)
+                        })
+                    }
+                    .refreshable { await mailbox.loadSenders() }
+                },
                 destination: destination
             ) {
                 MessagesView(filter: $messageFilter)
+                    .onChange(of: messageFilter) { _, _ in
+                        universalLinkRouter.inboxPath.removeAll()
+                    }
             }
             .tag(AppTab.inbox)
             .tabItem { Label("Inbox", systemImage: "tray") }
@@ -68,7 +83,11 @@ struct ContentView: View {
 
             TabNavigation(
                 path: $universalLinkRouter.activityPath,
-                placeholder: "Nothing selected",
+                placeholder: {
+                    CowtailCanvas(isPage: true) {
+                        ContentUnavailableView("Nothing selected", systemImage: "rectangle.split.2x1")
+                    }
+                },
                 destination: destination
             ) {
                 ActivityView()
@@ -100,6 +119,11 @@ struct ContentView: View {
                 refresh()
             }
         }
+        .onChange(of: store.actionFeedback) { _, feedback in
+            if feedback?.succeeded == true {
+                Task { await mailbox.load(messageFilter) }
+            }
+        }
         .onReceive(NotificationCenter.default.publisher(for: .cowtailPushReceived)) { _ in
             refresh()
         }
@@ -115,7 +139,7 @@ struct ContentView: View {
     private func destination(_ route: AppRoute) -> some View {
         switch route {
         case .message(let id):
-            MessageDetailView(id: id)
+            MessageDetailView(id: id, showSenders: sizeClass == .regular ? { universalLinkRouter.openInbox() } : nil)
         case .batch(let id):
             MessageBatchView(id: id)
         case .item, .alert:
@@ -137,21 +161,23 @@ struct ContentView: View {
 /// Keep one split view alive so the system can collapse it without rebuilding the
 /// list, its filters, or any state owned by the presented detail. The list never hides: with
 /// nothing open, a hidden list left the whole screen saying only that nothing was selected.
-private struct TabNavigation<Root: View, Destination: View>: View {
+private struct TabNavigation<Root: View, Destination: View, Placeholder: View>: View {
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.cowtailMotion) private var motion
     @State private var visibility = NavigationSplitViewVisibility.all
     @State private var compactColumn = NavigationSplitViewColumn.sidebar
+    // An already visible detail has no pushed navigation entry when the Duo folds.
+    @State private var foldedSelection: AppRoute?
     @Binding var path: [AppRoute]
     /// What the second column says on a wide layout while nothing is open.
-    let placeholder: String
+    @ViewBuilder let placeholder: () -> Placeholder
     @ViewBuilder let destination: (AppRoute) -> Destination
     @ViewBuilder let root: () -> Root
 
     var body: some View {
         NavigationSplitView(columnVisibility: $visibility, preferredCompactColumn: $compactColumn) {
             sidebar
-                .navigationSplitViewColumnWidth(min: 280, ideal: 340, max: 400)
+                .navigationSplitViewColumnWidth(min: 300, ideal: 356, max: 420)
                 .toolbar(removing: .sidebarToggle)
         } detail: {
             NavigationStack(path: detailPath) {
@@ -159,18 +185,28 @@ private struct TabNavigation<Root: View, Destination: View>: View {
                     if let selection = path.first {
                         destination(selection)
                             .id(selection)
+                            .toolbar {
+                                if sizeClass == .compact, foldedSelection == selection {
+                                    ToolbarItem(placement: .topBarLeading) {
+                                        CowtailIconButton(title: "Back to list", systemImage: "chevron.backward", style: .borderless) {
+                                            path.removeAll()
+                                        }
+                                        .accessibilityIdentifier("button.column.back")
+                                    }
+                                }
+                            }
                     } else {
-                        CowtailCanvas(isPage: true) {
-                            ContentUnavailableView(placeholder, systemImage: "rectangle.split.2x1")
-                        }
+                        placeholder()
                     }
                 }
-                .animation(sizeClass == .regular ? motion : nil, value: path.first)
                 .navigationDestination(for: AppRoute.self, destination: destination)
             }
         }
         .navigationSplitViewStyle(.balanced)
         .onChange(of: path.first, initial: true) { _, selection in
+            if foldedSelection != selection {
+                foldedSelection = nil
+            }
             let column: NavigationSplitViewColumn = selection == nil ? .sidebar : .detail
             if compactColumn != column {
                 withAnimation(motion) { compactColumn = column }
@@ -186,7 +222,8 @@ private struct TabNavigation<Root: View, Destination: View>: View {
                 path.removeAll()
             }
         }
-        .onChange(of: sizeClass) { _, size in
+        .onChange(of: sizeClass) { previous, size in
+            foldedSelection = previous == .regular && size == .compact ? path.first : nil
             if size == .regular {
                 visibility = .all
             } else if !path.isEmpty {
@@ -251,8 +288,9 @@ struct CowtailRouteLink<Label: View>: View {
             .buttonStyle(.plain)
             .listRowBackground(
                 RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    .fill(isSelected ? palette.surfaceRaised : .clear)
-                    .padding(.horizontal, 8)
+                    .fill(palette.info.opacity(isSelected ? 0.14 : 0))
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 2)
                     .animation(motion, value: isSelected)
             )
             .accessibilityAddTraits(isSelected ? .isSelected : [])

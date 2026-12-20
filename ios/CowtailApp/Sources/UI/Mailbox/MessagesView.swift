@@ -2,7 +2,6 @@ import SwiftUI
 
 /// The Inbox: every message from every service, newest first.
 struct MessagesView: View {
-    @Environment(\.cowtailMotion) private var motion
     @Environment(MailboxStore.self) private var mailbox
     @Environment(\.cowtailPalette) private var palette
 
@@ -13,7 +12,7 @@ struct MessagesView: View {
         CowtailScreen(title: "Inbox", subtitle: subtitle, identifier: "screen.inbox", isList: true) {
             EmptyView()
         } actions: {
-            if mailbox.readAll != nil {
+            if mailbox.readAll != nil, mailbox.filter == filter {
                 CowtailIconButton(title: "Mark all as read", systemImage: "envelope.open", style: .borderless) {
                     Task { await mailbox.markAllRead() }
                 }
@@ -24,6 +23,16 @@ struct MessagesView: View {
             }
             .accessibilityIdentifier("button.inbox.filter")
         } content: {
+            Picker("Show messages", selection: $filter.scope) {
+                Text("All").tag(MailboxFilter.Scope.all)
+                Text("Unread").tag(MailboxFilter.Scope.unread)
+                Text("Needs you").tag(MailboxFilter.Scope.needsYou)
+            }
+            .pickerStyle(.segmented)
+            .accessibilityIdentifier("picker.inbox.scope")
+            .listRowSeparator(.hidden)
+            .listRowInsets(EdgeInsets(top: 6, leading: 12, bottom: 8, trailing: 12))
+
             chips
 
             if let error = mailbox.listError {
@@ -42,14 +51,13 @@ struct MessagesView: View {
                         .listRowBackground(Color.clear)
                         .accessibilityIdentifier("progress.inbox")
                 }
-            } else if mailbox.messages.isEmpty {
+            } else if mailbox.messages.isEmpty && !mailbox.hasMore {
                 empty
             } else {
                 messages
             }
         }
-        .animation(motion, value: mailbox.unreadCount)
-        .searchable(text: $filter.search, placement: .navigationBarDrawer)
+        .searchable(text: $filter.search, placement: .navigationBarDrawer(displayMode: .automatic))
         .sheet(isPresented: $isFiltering) {
             MessageFilterSheet(filter: $filter, senders: mailbox.senders.map(\.sender))
                 .presentationDetents([.medium])
@@ -88,16 +96,19 @@ struct MessagesView: View {
                 filter.senderSlug = nil
             })
         }
-        if filter.unreadOnly {
-            chips.append(FilterChip(key: "unread", title: "Unread") { filter.unreadOnly = false })
-        }
         return FilterChips(list: "inbox", chips: chips)
     }
 
     @ViewBuilder
     private var empty: some View {
         Section {
-            if filter.isActive {
+            if filter.scope != .all, filter.senderSlug == nil, filter.trimmedSearch == nil {
+                ContentUnavailableView(
+                    filter.unreadOnly ? "All caught up" : "Nothing needs you",
+                    systemImage: filter.unreadOnly ? "envelope.open" : "checkmark.circle"
+                )
+                .accessibilityIdentifier("empty.inbox.scope")
+            } else if filter.isActive {
                 ContentUnavailableView(
                     "No matches",
                     systemImage: "magnifyingglass",
@@ -151,27 +162,62 @@ struct MessagesView: View {
 struct MessageRow: View {
     let message: MailboxMessage
     /// Narrows the list to this sender, where the list can.
+    var isEarlier = false
     var showSender: (() -> Void)?
 
     @Environment(\.cowtailMotion) private var motion
     @Environment(MailboxStore.self) private var mailbox
-    @Environment(CowtailStore.self) private var store
     @Environment(\.cowtailPalette) private var palette
 
     private var sender: MessageSender { message.sender }
 
+    /// Read state changes paint only. In a narrow sidebar even a weight change can
+    /// wrap the last word onto another line and move the next row under the finger.
     var body: some View {
+        if isEarlier {
+            CowtailRouteLink(value: AppRoute.message(message.id)) {
+                HStack(spacing: 12) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(message.receivedAt.formatted(date: .abbreviated, time: .shortened))
+                            .cowtailFont(13)
+                            .monospacedDigit()
+                            .foregroundStyle(palette.mutedInk)
+                        headline
+                    }
+                    Spacer(minLength: 4)
+                    Image(systemName: "chevron.right")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(palette.mutedInk)
+                        .accessibilityHidden(true)
+                }
+                .cowtailRow(padding: 14)
+                .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("earlier.message.\(message.id)")
+        } else {
+            inboxRow
+        }
+    }
+
+    private var headline: some View {
+        Text(message.hasTitle ? message.title : message.bodyPreview)
+            .cowtailFont(16, weight: .semibold)
+            .foregroundStyle(palette.ink)
+            .lineLimit(2)
+    }
+
+    private var inboxRow: some View {
         CowtailRouteLink(value: AppRoute.message(message.id)) {
-            HStack(alignment: .top, spacing: 12) {
-                ItemSourceIcon(iconURL: sender.iconURL, symbol: sender.symbol, name: sender.name)
+            HStack(alignment: .top, spacing: 10) {
+                ItemSourceIcon(iconURL: sender.iconURL, symbol: sender.symbol, name: sender.name, side: 36)
                     .overlay(alignment: .topLeading) {
                         Circle()
-                            .fill(palette.accent)
+                            .fill(palette.info)
                             .overlay { Circle().stroke(palette.canvas, lineWidth: 2) }
-                            .scaleEffect(message.unread ? 1 : 0.5)
+                            .frame(width: 10, height: 10)
                             .opacity(message.unread ? 1 : 0)
                             .animation(motion, value: message.unread)
-                            .frame(width: 10, height: 10)
                             .offset(x: -2, y: -2)
                             .accessibilityLabel("Unread")
                             .accessibilityHidden(!message.unread)
@@ -180,8 +226,8 @@ struct MessageRow: View {
                     HStack(alignment: .firstTextBaseline) {
                         // The icon already reads as the sender's name.
                         Text(sender.name)
-                            .cowtailFont(14, weight: .semibold)
-                            .foregroundStyle(message.unread ? palette.ink : palette.mutedInk)
+                            .cowtailFont(13, weight: .semibold)
+                            .foregroundStyle(message.unread ? palette.info : palette.mutedInk)
                             .lineLimit(1)
                             .accessibilityHidden(true)
                         Spacer()
@@ -193,14 +239,10 @@ struct MessageRow: View {
                             .monospacedDigit()
                             .foregroundStyle(palette.mutedInk)
                     }
-                    Text(message.hasTitle ? message.title : message.bodyPreview)
-                        .cowtailFont(17, weight: message.unread ? .semibold : .regular)
-                        .contentTransition(.interpolate)
-                        .foregroundStyle(palette.ink)
-                        .lineLimit(2)
+                    headline
                     if message.hasTitle, !message.bodyPreview.isEmpty {
                         Text(message.bodyPreview)
-                            .cowtailFont(15)
+                            .cowtailFont(14)
                             .foregroundStyle(palette.mutedInk)
                             .lineLimit(2)
                     }
@@ -212,25 +254,14 @@ struct MessageRow: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .padding(.vertical, 7)
+            .padding(.vertical, 5)
         }
         .accessibilityIdentifier("row.message.\(message.id)")
-        // A row that stays on screen reads its page and its item ahead, so it opens whole.
-        // ponytail: two reads per row scrolled to; a list read that carries the pages replaces them.
-        .task {
-            try? await Task.sleep(for: .milliseconds(250))
-            guard !Task.isCancelled else { return }
-            async let item: Void = readItemAhead()
-            if mailbox.details[message.id] == nil {
-                await mailbox.loadDetail(messageID: message.id)
-            }
-            await item
-        }
         // A second full swipe must never undo a read. Unread is still available by tapping.
         .swipeActions(edge: .trailing, allowsFullSwipe: message.unread) {
             readButton
                 .labelStyle(.iconOnly)
-                .tint(palette.info)
+                .tint(message.unread ? palette.success : palette.info)
             MuteSenderButton(sender: sender, style: .swipe)
                 .labelStyle(.iconOnly)
                 .tint(palette.mutedInk)
@@ -245,12 +276,6 @@ struct MessageRow: View {
                 Button("Messages from \(sender.name)", systemImage: "line.3.horizontal.decrease", action: showSender)
                     .accessibilityIdentifier("button.message.from-sender.\(message.id)")
             }
-        }
-    }
-
-    private func readItemAhead() async {
-        if let itemID = message.itemID, store.details[itemID] == nil {
-            await store.loadDetail(itemID: itemID)
         }
     }
 
@@ -289,8 +314,6 @@ struct MessageFilterSheet: View {
                     ForEach(senders, id: \.slug) { Text($0.name).tag(Optional($0.slug)) }
                 }
                 .accessibilityIdentifier("picker.inbox.sender")
-                Toggle("Unread only", isOn: $filter.unreadOnly)
-                    .accessibilityIdentifier("toggle.inbox.unread")
             }
             .navigationTitle("Filter")
             .navigationBarTitleDisplayMode(.inline)

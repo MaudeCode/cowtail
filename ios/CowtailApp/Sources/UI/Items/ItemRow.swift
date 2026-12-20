@@ -252,15 +252,25 @@ struct ItemSourceIcon: View {
                 labeled(
                     Image(systemName: symbol)
                         .font(.system(size: size * 0.46, weight: .semibold))
-                        .foregroundStyle(palette.ink),
+                        .foregroundStyle(tint),
                     identifier: "icon.source.symbol"
                 )
             }
         }
         .frame(width: size, height: size)
-        .background(palette.surface)
+        .background(tint.opacity(0.13))
         .clipShape(.rect(cornerRadius: size * 0.32))
         .overlay { RoundedRectangle(cornerRadius: size * 0.32).strokeBorder(palette.border, lineWidth: 0.5) }
+    }
+
+    private var tint: Color {
+        switch symbol {
+        case "sparkles": .purple
+        case "bell.badge": palette.warning
+        case "house.fill": .teal
+        case "shippingbox.fill", "externaldrive.fill": palette.info
+        default: palette.mutedInk
+        }
     }
 
     /// A loaded image has no accessibility of its own, so each phase is one image named for the source.

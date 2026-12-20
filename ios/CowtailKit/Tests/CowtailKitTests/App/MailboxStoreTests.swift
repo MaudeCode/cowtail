@@ -170,7 +170,7 @@ final class MailboxStoreTests: XCTestCase {
     func testMarkingReadUnderTheUnreadFilterTakesTheMessageOutOfTheList() async {
         let api = FakeMailboxAPI(messages: [.fixture("m1", unread: true), .fixture("m2", unread: true)])
         let store = store(api: api)
-        await store.load(MailboxFilter(unreadOnly: true))
+        await store.load(MailboxFilter(scope: .unread))
 
         await store.setRead(true, messageID: "m1")
 
@@ -180,7 +180,7 @@ final class MailboxStoreTests: XCTestCase {
     func testAMessageThatLeftTheUnreadListKeepsItsRowForItsPage() async {
         let api = FakeMailboxAPI(messages: [.fixture("m1", unread: true)])
         let store = store(api: api)
-        await store.load(MailboxFilter(unreadOnly: true))
+        await store.load(MailboxFilter(scope: .unread))
         await api.holdWrites()
 
         let write = Task { await store.setRead(true, messageID: "m1") }
@@ -483,11 +483,12 @@ final class MailboxStoreTests: XCTestCase {
         let store = store(api: api)
         await store.loadSenders()
 
-        await store.sortSenders(by: .notifications)
+        XCTAssertEqual(store.senders.map(\.id), ["doorbell", "backups"])
+        await store.sortSenders(by: .name)
 
         let sorts = await api.sortsRead
-        XCTAssertEqual(sorts, [.name, .notifications])
-        XCTAssertEqual(store.senders.map(\.id), ["doorbell", "backups"])
+        XCTAssertEqual(sorts, [.notifications, .name])
+        XCTAssertEqual(store.senders.map(\.id), ["backups", "doorbell"])
     }
 
     func testAServiceChangeWhoseReplyWasLostShowsWhatTheServerSaved() async {

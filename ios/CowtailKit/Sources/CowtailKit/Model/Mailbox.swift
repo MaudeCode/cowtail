@@ -47,6 +47,8 @@ struct MailboxMessageDetail: Hashable, Sendable {
     let body: String
     var links: [ItemLink] = []
     var delivery: MailboxDelivery?
+    /// Included on a page read. Read-state replies omit the history.
+    var earlier: [MailboxMessage]?
 }
 
 /// What became of a message's notification, as the server recorded it.
@@ -86,7 +88,12 @@ enum MuteEnd: Hashable, Sendable {
 /// The filter behind the Inbox's filter button. The server applies all of it.
 struct MailboxFilter: Hashable, Sendable {
     var senderSlug: String?
-    var unreadOnly = false
+    enum Scope: Hashable {
+        case all, unread, needsYou
+    }
+
+    var scope: Scope = .all
+    var unreadOnly: Bool { scope == .unread }
     var search = ""
 
     var trimmedSearch: String? {
@@ -95,7 +102,7 @@ struct MailboxFilter: Hashable, Sendable {
     }
 
     var isActive: Bool {
-        senderSlug != nil || unreadOnly || trimmedSearch != nil
+        senderSlug != nil || scope != .all || trimmedSearch != nil
     }
 }
 

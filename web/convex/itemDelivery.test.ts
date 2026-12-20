@@ -388,6 +388,72 @@ describe("item delivery", () => {
     expect(alertPushes().map((p) => p.userId)).toEqual(["reader", OWNER]);
   });
 
+  test("quiet hours bundle only still-unread direct messages for the addressed account", async () => {
+    const t = await newBackendWithSources("cron");
+    const bearer = await ownerSession(t);
+    await setPreferences(t, {
+      quietHours: { start: "22:00", end: "07:25", timeZone: "America/New_York" },
+    });
+    const send = async (title: string, source = "manual", userId = OWNER, priority = "normal") => {
+      const res = await request(t, "/api/push/send", {
+        method: "POST",
+        bearer: SERVICE,
+        body: { userId, priority, source, title, body: "Text", idempotencyKey: title },
+      });
+      expect(res.status).toBe(200);
+      return (res.json as { messageId: string }).messageId;
+    };
+    const read = await send("Already seen");
+    await send("Muted later", "hermes");
+    const first = await send("Backup");
+    expect(await send("Backup")).toBe(first);
+    const second = await send("Deploy");
+    await send("Another account", "manual", "reader");
+    await send("Critical", "manual", OWNER, "urgent");
+    expect(pushTitles()).toEqual(["Another account", "Critical"]);
+    await setSenderSwitch(t, "notificationsEnabled", false);
+    await request(t, `/api/me/messages/${read}/read`, {
+      method: "PUT",
+      bearer,
+      body: { read: true },
+    });
+    await advance(t, 26 * MINUTE, { only: [] });
+    expect(pushTitles()).toEqual(["Another account", "Critical", "2 new messages"]);
+    const { batchId } = alertPushes()[2].data as { batchId: string };
+    const batch = await request(t, `/api/me/messages/batches/${batchId}`, { bearer });
+    expect(batch.json).toMatchObject({ messages: [{ id: first }, { id: second }] });
+    expect((await request(t, `/api/me/messages/${first}`, { bearer })).json).toMatchObject({
+      message: { delivery: { outcome: "sent" } },
+    });
+  });
+
+  test("Needs you finds an already read approval and never offers a wider mark-all", async () => {
+    const t = await newBackendWithSources("cron");
+    const bearer = await ownerSession(t);
+    const id = await createItem(t, {
+      kind: "approval",
+      urgency: "now",
+      title: "Restart?",
+      actions: [{ type: "approve" }, { type: "deny" }],
+    });
+    await request(t, `/api/me/messages/${id}/read`, {
+      method: "PUT",
+      bearer,
+      body: { read: true },
+    });
+    await createItem(t, { urgency: "today", title: "FYI" });
+    const list = () => request(t, "/api/me/messages?status=needs_you", { bearer });
+    const page = (await list()).json;
+    expect(page).toMatchObject({ badge: 1, messages: [{ itemId: id, unread: false }] });
+    expect(page).not.toHaveProperty("readAll");
+    await request(t, `/api/me/items/${id}/actions`, {
+      method: "POST",
+      bearer,
+      body: { type: "ack" },
+    });
+    expect((await list()).json).toMatchObject({ messages: [] });
+  });
+
   test("direct sends retain an account-owned message and a keyed retry reuses its delivery", async () => {
     const t = await newBackendWithSources("cron");
     const body = {

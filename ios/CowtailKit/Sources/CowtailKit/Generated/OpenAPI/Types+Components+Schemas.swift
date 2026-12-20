@@ -2998,6 +2998,8 @@ extension Components {
             internal var data: Components.Schemas.MailboxDetail.DataPayload?
             /// - Remark: Generated from `#/components/schemas/MailboxDetail/delivery`.
             internal var delivery: Components.Schemas.MailboxDelivery
+            /// - Remark: Generated from `#/components/schemas/MailboxDetail/earlier`.
+            internal var earlier: [Components.Schemas.MailboxRow]?
             /// Creates a new `MailboxDetail`.
             ///
             /// - Parameters:
@@ -3015,6 +3017,7 @@ extension Components {
             ///   - links:
             ///   - data:
             ///   - delivery:
+            ///   - earlier:
             internal init(
                 id: Swift.String,
                 source: Components.Schemas.MailboxDetail.SourcePayload,
@@ -3029,7 +3032,8 @@ extension Components {
                 body: Swift.String,
                 links: Components.Schemas.MailboxDetail.LinksPayload,
                 data: Components.Schemas.MailboxDetail.DataPayload? = nil,
-                delivery: Components.Schemas.MailboxDelivery
+                delivery: Components.Schemas.MailboxDelivery,
+                earlier: [Components.Schemas.MailboxRow]? = nil
             ) {
                 self.id = id
                 self.source = source
@@ -3045,6 +3049,7 @@ extension Components {
                 self.links = links
                 self.data = data
                 self.delivery = delivery
+                self.earlier = earlier
             }
             internal enum CodingKeys: String, CodingKey {
                 case id
@@ -3061,6 +3066,7 @@ extension Components {
                 case links
                 case data
                 case delivery
+                case earlier
             }
         }
         /// - Remark: Generated from `#/components/schemas/MailboxDelivery`.

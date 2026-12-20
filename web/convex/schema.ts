@@ -165,11 +165,14 @@ export default defineSchema({
   // `today` items wait here for one summary push when the window ends.
   itemPushBatches: defineTable({
     recipient: v.optional(v.string()),
+    directIds: v.optional(v.array(v.id("mailboxMessages"))),
     sentMailboxIds: v.optional(v.array(v.id("mailboxMessages"))),
     windowEndsAt: v.number(),
     itemIds: v.array(v.id("items")),
     sentAt: v.optional(v.number()),
-  }).index("by_sentAt", ["sentAt"]),
+  })
+    .index("by_sentAt", ["sentAt"])
+    .index("by_recipient_sent", ["recipient", "sentAt"]),
 
   // Items that stopped being live within a few seconds, sent as one background push. Kept
   // apart from itemPushBatches, which joinTodayBatch and leaveTodayBatch read as `today` items
@@ -376,7 +379,11 @@ export default defineSchema({
     dataJson: v.optional(v.string()),
     idempotencyKey: v.optional(v.string()),
     effectiveUrgency: v.optional(itemUrgencyValidator),
-    suppressedReason: v.optional(v.union(v.literal("source_muted"), v.literal("whenever"))),
+    suppressedReason: v.optional(
+      v.union(v.literal("source_muted"), v.literal("whenever"), v.literal("read")),
+    ),
+    quietSent: v.optional(v.number()),
+    quietBatchId: v.optional(v.id("itemPushBatches")),
     deliveryResultJson: v.optional(v.string()),
     finishedAt: v.optional(v.number()),
   })

@@ -3,6 +3,7 @@ import { internalMutation, internalQuery } from "./_generated/server";
 import { v } from "convex/values";
 
 import { evaluateSessionByIdValidation } from "./authSessions";
+import { holdDirect } from "./itemDelivery";
 import { saveMessage, accountFor } from "./mailbox";
 import { effectiveUserUrgency, senderMutes } from "./notificationPreferences";
 import { registeredSourceInfo, sourceBySlug, sourceInfoValidator } from "./sources";
@@ -77,7 +78,9 @@ export const acceptDirectSend = internalMutation({
       urgent: urgency === "now",
       badge: account?.active ? account.unread : undefined,
     };
-    if (!suppressedReason) return { ...result, receipt: undefined };
+    const held =
+      !suppressedReason && urgency === "today" && (await holdDirect(ctx, args.userId, id));
+    if (!suppressedReason && !held) return { ...result, receipt: undefined };
     const receipt = JSON.stringify({
       ok: true,
       userId: args.userId,
@@ -87,7 +90,10 @@ export const acceptDirectSend = internalMutation({
       skipped: 0,
       results: [],
     });
-    await ctx.db.patch(id, { deliveryResultJson: receipt, finishedAt: Date.now() });
+    await ctx.db.patch(id, {
+      deliveryResultJson: receipt,
+      finishedAt: held ? undefined : Date.now(),
+    });
     return { ...result, receipt };
   },
 });

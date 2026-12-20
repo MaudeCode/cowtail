@@ -16,6 +16,14 @@ import { sendPushToUser } from "./pushDelivery";
 import { workloadState, workloadValidator } from "./notificationPreferences";
 import { itemWorkload } from "./workloads";
 
+// Owner item batches are unaddressed until sent. Direct digests always have a recipient.
+export function pendingItemBatches(ctx: QueryCtx) {
+  return ctx.db
+    .query("itemPushBatches")
+    .withIndex("by_recipient_sent", (q) => q.eq("recipient", undefined).eq("sentAt", undefined))
+    .collect();
+}
+
 export const accountFor = (ctx: QueryCtx, userId: string) =>
   ctx.db
     .query("mailboxAccounts")
@@ -207,6 +215,7 @@ const rowFields = {
 const mailboxRows = v.array(v.object(rowFields));
 const mailboxDetail = v.object({
   ...rowFields,
+  earlier: v.optional(mailboxRows),
   body: v.string(),
   links: v.array(v.object({ label: v.string(), url: v.string() })),
   dataJson: v.optional(v.string()),
@@ -233,6 +242,7 @@ const mailboxPageArgs = {
   userId: v.string(),
   source: v.optional(v.string()),
   unread: v.optional(v.boolean()),
+  status: rowFields.itemStatus,
   q: v.optional(v.string()),
   cursor: v.optional(v.string()),
   limit: v.number(),
@@ -281,7 +291,7 @@ export const list = internalQuery({
     nextCursor: v.optional(v.string()),
     readAll: v.optional(v.object({ before: v.number(), source: v.optional(v.string()) })),
   }),
-  handler: async (ctx, { userId, source, unread, q, cursor, limit }) => {
+  handler: async (ctx, { userId, source, unread, status, q, cursor, limit }) => {
     const messages = ctx.db.query("mailboxMessages");
     const query =
       source !== undefined
@@ -303,11 +313,14 @@ export const list = internalQuery({
     const account = await accountFor(ctx, userId);
     // Mark all as read reaches up to the newest message a first page lists, when any unread
     // message from the filtered sender is that old or older.
-    const newest = cursor ? undefined : kept[0];
+    // A time and sender cutoff would read messages outside a search or standing filter.
+    const newest = cursor || status || needle ? undefined : kept[0];
     const before = newest && (newest.receivedAt ?? Math.floor(newest._creationTime));
     const offered = before !== undefined && (await unreadUpTo(ctx, userId, source, before).first());
     return {
-      messages: await Promise.all(kept.map((m) => row(ctx, m))),
+      messages: (await Promise.all(kept.map((m) => row(ctx, m)))).filter(
+        (m) => !status || m.itemStatus === status,
+      ),
       badge: account?.unread ?? 0,
       historyPending: !account?.historyComplete,
       nextCursor: page.isDone ? undefined : page.continueCursor,
@@ -342,8 +355,12 @@ const skipReasons: Record<string, MailboxDelivery["reason"]> = {
 // message reads its item's delivery decisions, where any push a device took counts as sent.
 async function delivery(ctx: QueryCtx, message: Doc<"mailboxMessages">): Promise<MailboxDelivery> {
   if (!message.itemId) {
+    if (message.suppressedReason === "read") return { outcome: "suppressed" };
     if (message.suppressedReason)
       return { outcome: "suppressed", reason: message.suppressedReason };
+    if (message.quietSent !== undefined)
+      return { outcome: message.quietSent > 0 ? "sent" : "failed" };
+    if (message.quietBatchId && !message.finishedAt) return { outcome: "pending" };
     if (!message.deliveryResultJson) return { outcome: "pending" };
     const receipt = JSON.parse(message.deliveryResultJson) as { sent?: number };
     return { outcome: (receipt.sent ?? 0) > 0 ? "sent" : "failed" };
@@ -379,7 +396,20 @@ export const get = internalMutation({
   args: { userId: v.string(), id: v.string() },
   handler: async (ctx, { userId, id }) => {
     const m = await findMessage(ctx, userId, id);
-    return m ? await detail(ctx, m) : null;
+    if (!m) return null;
+    // Only the open page reads previous messages. List reads and badge writes stay small.
+    const before = m.receivedAt ?? Math.floor(m._creationTime);
+    const previous = await ctx.db
+      .query("mailboxMessages")
+      .withIndex("by_recipient_source_received", (q) =>
+        q.eq("userId", userId).eq("source", m.source).gte("receivedAt", 0).lt("receivedAt", before),
+      )
+      .order("desc")
+      .take(3);
+    return {
+      ...(await detail(ctx, m)),
+      earlier: await Promise.all(previous.map((msg) => row(ctx, msg))),
+    };
   },
 });
 

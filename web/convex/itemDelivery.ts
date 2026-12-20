@@ -1,6 +1,7 @@
 import { mailboxNotificationCategory } from "@maudecode/cowtail-protocol";
 import type {
   ItemBatchPushData,
+  MailboxPushRouting,
   ItemNotificationCategory,
   ItemPushData,
   ItemSyncPushData,
@@ -14,7 +15,7 @@ import { v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
 import { internalAction, internalMutation } from "./_generated/server";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
-import type { ApnsDelivery, ApsExtras } from "./apns";
+import { directPush, type ApnsDelivery, type ApsExtras } from "./apns";
 import { appendItemEvent, ownerBadgeCount, type ItemDeliveryReason } from "./items";
 import { itemIsLive } from "./itemModel";
 import { coveringWindow } from "./maintenance";
@@ -26,7 +27,7 @@ import {
 } from "./notificationPreferences";
 import { cowtailOwnerUserId } from "./owner";
 import { sendPushToUser } from "./pushDelivery";
-import { saveItemMessage } from "./mailbox";
+import { accountFor, pendingItemBatches, saveItemMessage } from "./mailbox";
 import { itemWorkload } from "./workloads";
 import { sourceInfo } from "./sources";
 
@@ -59,7 +60,7 @@ export function itemCategory(
 export type Push = {
   title: string;
   body: string;
-  data: ItemPushData | ItemBatchPushData;
+  data: ItemPushData | ItemBatchPushData | (MailboxPushRouting & { source: SourceInfo });
   aps: ApsExtras;
 };
 
@@ -136,19 +137,35 @@ export function batchPush(
   batchId?: string,
 ): Push {
   if (items.length === 1) return itemPush(items[0], badge);
+  return summaryPush(
+    items,
+    badge,
+    cowtail,
+    batchId,
+    items.map((item) => String(item._id)),
+  );
+}
+
+function summaryPush(
+  items: { title: string }[],
+  badge: number,
+  cowtail: SourceInfo,
+  batchId?: string,
+  itemIds?: string[],
+): Push {
   const shown = items.slice(0, 2).map((item) => item.title);
   const more = items.length - shown.length;
   const suffix = more > 0 ? `, ${more} more` : "";
-  const itemIds = items.map((item) => String(item._id));
   const data: ItemBatchPushData = {
     type: "item_batch",
     count: items.length,
     source: cowtail,
     ...(batchId ? { batchId } : {}),
   };
-  if (encoder.encode(JSON.stringify(itemIds)).length <= BATCH_IDS_BYTES) data.itemIds = itemIds;
+  if (itemIds && encoder.encode(JSON.stringify(itemIds)).length <= BATCH_IDS_BYTES)
+    data.itemIds = itemIds;
   return {
-    title: `${items.length} new items`,
+    title: `${items.length} new ${itemIds ? "items" : "messages"}`,
     body: fit(shown.join(", "), BODY_BYTES - jsonBytes(suffix)) + suffix,
     data,
     aps: {
@@ -238,7 +255,12 @@ const flushBatchRef = makeFunctionReference<"action", { batchId: Id<"itemPushBat
   "itemDelivery:flushBatch",
 );
 
-type Planned = { userId: string; push: Push; itemIds: Id<"items">[] } | null;
+type Planned = {
+  userId: string;
+  push: Push;
+  itemIds: Id<"items">[];
+  directIds?: Id<"mailboxMessages">[];
+} | null;
 const planDeliveryRef = makeFunctionReference<
   "mutation",
   {
@@ -262,7 +284,12 @@ const planItemSyncRef = makeFunctionReference<
 >("itemDelivery:planItemSync");
 const recordPushRef = makeFunctionReference<
   "mutation",
-  { itemIds: Id<"items">[]; payload: Record<string, unknown>; now: number }
+  {
+    itemIds: Id<"items">[];
+    directIds?: Id<"mailboxMessages">[];
+    payload: Record<string, unknown>;
+    now: number;
+  }
 >("itemDelivery:recordPush");
 
 function recordDecision(
@@ -275,10 +302,7 @@ function recordDecision(
 }
 
 async function joinTodayBatch(ctx: MutationCtx, itemId: Id<"items">, now: number) {
-  const pending = await ctx.db
-    .query("itemPushBatches")
-    .withIndex("by_sentAt", (q) => q.eq("sentAt", undefined))
-    .collect();
+  const pending = await pendingItemBatches(ctx);
   const open = pending.find((batch) => batch.windowEndsAt > now);
   if (open) {
     if (!open.itemIds.includes(itemId)) {
@@ -290,6 +314,77 @@ async function joinTodayBatch(ctx: MutationCtx, itemId: Id<"items">, now: number
   const batchId = await ctx.db.insert("itemPushBatches", { windowEndsAt, itemIds: [itemId] });
   await ctx.scheduler.runAt(windowEndsAt, flushBatchRef, { batchId });
   return batchId;
+}
+
+// Direct messages can belong to any account. Never put them in the owner's item batch.
+export async function holdDirect(ctx: MutationCtx, userId: string, id: Id<"mailboxMessages">) {
+  const { quietHours } = effectivePreferences(await preferencesRow(ctx, userId));
+  const end = quietHours && quietHoursEndAt(Date.now(), quietHours);
+  if (!end) return false;
+  const open = await ctx.db
+    .query("itemPushBatches")
+    .withIndex("by_recipient_sent", (q) => q.eq("recipient", userId).eq("sentAt", undefined))
+    .order("desc")
+    .first();
+  let batchId;
+  if (open?.directIds && open.windowEndsAt === end && open.directIds.length < 100) {
+    batchId = open._id;
+    await ctx.db.patch(batchId, { directIds: [...open.directIds, id] });
+  } else {
+    batchId = await ctx.db.insert("itemPushBatches", {
+      recipient: userId,
+      windowEndsAt: end,
+      itemIds: [],
+      directIds: [id],
+    });
+    await ctx.scheduler.runAt(end, flushBatchRef, { batchId });
+  }
+  await ctx.db.patch(id, { quietBatchId: batchId });
+  return true;
+}
+
+async function planDirectBatch(
+  ctx: MutationCtx,
+  batch: Doc<"itemPushBatches">,
+  userId: string,
+  now: number,
+): Promise<Planned> {
+  const { quietHours } = effectivePreferences(await preferencesRow(ctx, userId));
+  const end = quietHours && quietHoursEndAt(now, quietHours);
+  if (end) {
+    await ctx.db.patch(batch._id, { windowEndsAt: end });
+    await ctx.scheduler.runAt(end, flushBatchRef, { batchId: batch._id });
+    return null;
+  }
+  const due = [];
+  for (const id of batch.directIds ?? []) {
+    const message = await ctx.db.get(id);
+    if (!message || message.userId !== userId || message.quietBatchId !== batch._id) continue;
+    const muted = await senderMutes(ctx, userId, message.source, "today");
+    if (message.read || muted) {
+      await ctx.db.patch(id, {
+        finishedAt: now,
+        suppressedReason: muted ? "source_muted" : "read",
+      });
+    } else due.push(message);
+  }
+  const directIds = due.map((m) => m._id);
+  await ctx.db.patch(batch._id, { sentMailboxIds: directIds, sentAt: now, directIds: undefined });
+  if (!due.length) return null;
+  const badge = (await accountFor(ctx, userId))?.unread ?? 0;
+  const first = due[0];
+  const push: Push =
+    due.length === 1
+      ? directPush({
+          id: first._id,
+          title: first.title,
+          body: first.body,
+          source: await sourceInfo(ctx, first.source),
+          data: JSON.parse(first.dataJson ?? "{}"),
+          badge,
+        })
+      : summaryPush(due, badge, await sourceInfo(ctx, "cowtail"), String(batch._id));
+  return { userId, push, itemIds: [], directIds };
 }
 
 // An item a maintenance window covers is recorded against the window and pushes nothing.
@@ -436,8 +531,11 @@ export const planBatch = internalMutation({
   args: { batchId: v.id("itemPushBatches"), now: v.number() },
   handler: async (ctx, { batchId, now }): Promise<Planned> => {
     const batch = await ctx.db.get(batchId);
+    if (!batch || batch.sentAt !== undefined) return null;
+    if (batch.directIds)
+      return batch.recipient ? planDirectBatch(ctx, batch, batch.recipient, now) : null;
     const userId = cowtailOwnerUserId();
-    if (!batch || batch.sentAt !== undefined || !userId) return null;
+    if (!userId) return null;
 
     const decided = { trigger: "batch", batchId: String(batchId) };
     // An item a maintenance window started since covers leaves the batch silently.
@@ -575,10 +673,15 @@ export const planItemSync = internalMutation({
 export const recordPush = internalMutation({
   args: {
     itemIds: v.array(v.id("items")),
+    directIds: v.optional(v.array(v.id("mailboxMessages"))),
     payload: v.record(v.string(), v.any()),
     now: v.number(),
   },
-  handler: async (ctx, { itemIds, payload, now }) => {
+  handler: async (ctx, { itemIds, directIds, payload, now }) => {
+    for (const id of directIds ?? []) {
+      // The producer's idempotency receipt remains the original acceptance.
+      await ctx.db.patch(id, { finishedAt: now, quietSent: payload.sent });
+    }
     for (const itemId of itemIds) {
       await recordDecision(ctx, itemId, now, { ...payload, decision: "pushed" });
     }
@@ -593,6 +696,7 @@ async function sendPlanned(
   const result = await sendPushToUser(ctx, { userId: planned.userId, ...planned.push });
   await ctx.runMutation(recordPushRef, {
     itemIds: planned.itemIds,
+    directIds: planned.directIds,
     payload: {
       ...decided,
       title: planned.push.title,

@@ -100,6 +100,9 @@ extension CowtailPreviewFixtures {
             body: "42 GiB in 18 minutes. No errors.",
             minutesAgo: 9 * 60
         ),
+        message("doorbell-delivery", from: doorbell, body: "A parcel was left at the front door.", minutesAgo: 645),
+        message("doorbell-garden", from: doorbell, body: "Motion at the garden gate.", minutesAgo: 762),
+        message("doorbell-call", from: doorbell, body: "Missed ring at the front door.", minutesAgo: 1512),
         message("message-backup-prune", from: backups, body: "Pruned 3 snapshots older than 30 days.", minutesAgo: 33 * 60),
     ]
 
@@ -107,7 +110,7 @@ extension CowtailPreviewFixtures {
     static let batches = ["batch-morning": ["message-deploy", "message-doorbell"]]
 
     /// Notifications and re-sends each service sent over the counting window.
-    private static let senderCounts = ["alertmanager": (14, 6), "doorbell": (9, 0), "deployer": (5, 0), "backups": (2, 0)]
+    private static let senderCounts = ["alertmanager": (14, 6), "doorbell": (9, 0), "mac-deployer": (5, 0), "backups": (2, 0)]
 
     /// The mute menu's choices as the server computes them: an hour from now, tomorrow at 08:00, or
     /// with no end.
@@ -135,6 +138,7 @@ extension CowtailPreviewFixtures {
             notificationsEnabled: sender.slug != "backups",
             allowUrgentWhileMuted: true,
             mode: sender.slug == "backups" ? .urgentOnly : .all,
+            alertOnce: true,
             alertOnceOffered: resends > 0,
             notificationCount: notifications,
             resendCount: resends,

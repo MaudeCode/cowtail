@@ -407,13 +407,14 @@ extension SeededCowtailAPI: MailboxAPIClient {
             let text = [message.title, detail.body, message.sender.name].joined(separator: " ")
             return (filter.senderSlug == nil || message.sender.slug == filter.senderSlug)
                 && (!filter.unreadOnly || message.unread)
+                && (filter.scope != .needsYou || message.itemStatus == .needsYou)
                 && (filter.trimmedSearch.map { text.localizedCaseInsensitiveContains($0) } ?? true)
         }
         let start = min(cursor.flatMap(Int.init) ?? 0, matching.count)
         let end = min(start + limit, matching.count)
         let readAll = matching.first.flatMap { newest in
             let request = MailboxReadAll(before: newest.message.receivedAt, senderSlug: filter.senderSlug)
-            return cursor == nil && seed.messages.contains { $0.message.unread && request.covers($0.message) }
+            return cursor == nil && filter.scope != .needsYou && filter.trimmedSearch == nil && seed.messages.contains { $0.message.unread && request.covers($0.message) }
                 ? request : nil
         }
         return MailboxPage(
@@ -432,7 +433,12 @@ extension SeededCowtailAPI: MailboxAPIClient {
 
     func fetchMessage(id: String, sessionToken _: String) async throws -> MailboxMessageDetail? {
         try requireItems()
-        return seed.messages.first { $0.message.id == id }
+        guard var detail = seed.messages.first(where: { $0.message.id == id }) else { return nil }
+        let selected = detail.message
+        detail.earlier = seed.messages.lazy.map(\.message).filter {
+            $0.sender.slug == selected.sender.slug && $0.receivedAt < selected.receivedAt
+        }.prefix(3).map { $0 }
+        return detail
     }
 
     func setMessageRead(id: String, read: Bool, sessionToken _: String) async throws -> MailboxReadReply {
@@ -453,9 +459,7 @@ extension SeededCowtailAPI: MailboxAPIClient {
     func fetchSenderPreferences(sort: SenderPreference.Sort, sessionToken _: String) async throws -> [SenderPreference] {
         // Sorted as the server sorts: services with equal counts keep their order.
         guard sort == .notifications else { return seed.senders }
-        return seed.senders.enumerated()
-            .sorted { ($1.element.notificationCount, $0.offset) < ($0.element.notificationCount, $1.offset) }
-            .map(\.element)
+        return seed.senders.sorted { $0.notificationCount > $1.notificationCount }
     }
 
     func setSenderPreference(

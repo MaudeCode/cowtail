@@ -43,6 +43,14 @@ describe("APNs delivery", () => {
     });
   });
 
+  test("APNs coalesces retries of one mailbox message without merging different messages", () => {
+    const headers = (mailboxMessageId: string) =>
+      apnsDeliveryHeaders({ data: { mailboxMessageId }, aps: { category: "ITEM_ACK" } });
+    expect(headers("first")["apns-collapse-id"]).toBe("first");
+    expect(headers("second")["apns-collapse-id"]).toBe("second");
+    expect(headers("x".repeat(65))).not.toHaveProperty("apns-collapse-id");
+  });
+
   test("an item sync goes as a background push at priority 5 with the badge and item ids", () => {
     const sync = itemSyncPush(["item-1", "item-2"], 4);
     expect(apnsDeliveryHeaders(sync)).toEqual({

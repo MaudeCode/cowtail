@@ -36,7 +36,13 @@ import { findPriorOccurrences } from "./priorOccurrences";
 import { withRunbookCalls } from "./runbookModel";
 import { approvalsNeedAuth, effectiveUserUrgency } from "./notificationPreferences";
 import { dateOnlyForInstant, resolveRoundupWindow } from "./roundup";
-import { accountFor, followItem, saveItemMessage, removeItemMessage } from "./mailbox";
+import {
+  accountFor,
+  pendingItemBatches,
+  followItem,
+  saveItemMessage,
+  removeItemMessage,
+} from "./mailbox";
 import { cowtailOwnerUserId } from "./owner";
 import { sourceByTokenHash, sourceInfo } from "./sources";
 import { groupAlertItem, incidentMembers, incidentSummary, settleIncident } from "./incidents";
@@ -207,10 +213,7 @@ export async function transitionItem(
 // A snooze takes the item out of the `today` batch still waiting to send: whether it returns
 // on time or by hand, nothing from before the snooze pushes it.
 async function leaveTodayBatch(ctx: MutationCtx, itemId: Id<"items">) {
-  const pending = await ctx.db
-    .query("itemPushBatches")
-    .withIndex("by_sentAt", (q) => q.eq("sentAt", undefined))
-    .collect();
+  const pending = await pendingItemBatches(ctx);
   for (const batch of pending) {
     if (batch.itemIds.includes(itemId)) {
       await ctx.db.patch(batch._id, { itemIds: batch.itemIds.filter((id) => id !== itemId) });

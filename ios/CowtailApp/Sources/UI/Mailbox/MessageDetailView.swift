@@ -4,6 +4,7 @@ import SwiftUI
 /// belongs to an item links to the item and carries its actions.
 struct MessageDetailView: View {
     let id: String
+    var showSenders: (() -> Void)?
 
     @Environment(MailboxStore.self) private var mailbox
     @Environment(CowtailStore.self) private var store
@@ -70,6 +71,9 @@ struct MessageDetailView: View {
         return CowtailScreen(title: "", identifier: "screen.message", titleDisplayMode: .inline) {
             EmptyView()
         } actions: {
+            if let showSenders {
+                CowtailIconButton(title: "Show senders", systemImage: "person.2", style: .borderless, action: showSenders)
+            }
             ReadToggle(message: message)
                 .accessibilityIdentifier("button.message.read")
             MuteSenderButton(sender: message.sender)
@@ -93,14 +97,6 @@ struct MessageDetailView: View {
                         .accessibilityIdentifier("chip.message.sender-mode")
                 }
             }
-            if let delivery = detail?.delivery {
-                Text(delivery.line(sender: message.sender.name))
-                    .cowtailFont(13)
-                    .foregroundStyle(palette.mutedInk)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.top, 6)
-                    .accessibilityIdentifier("text.message.delivery")
-            }
             // A message that is one line of text reads as its own headline.
             Text(detail?.body ?? message.bodyPreview)
                 .cowtailFont(message.hasTitle ? 17 : 22, weight: message.hasTitle ? .regular : .semibold)
@@ -110,6 +106,14 @@ struct MessageDetailView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.top, message.hasTitle ? 10 : 20)
                 .accessibilityIdentifier("text.message.body")
+
+            if let delivery = detail?.delivery {
+                Label(delivery.line(sender: message.sender.name), systemImage: delivery.symbol)
+                    .cowtailFont(13, weight: .medium)
+                    .foregroundStyle(delivery.outcome == .failed ? palette.accent : palette.mutedInk)
+                    .padding(.top, 16)
+                    .accessibilityIdentifier("text.message.delivery")
+            }
 
             ForEach([mailbox.readErrors[id], mailbox.senderErrors[message.sender.slug]].compactMap { $0 }, id: \.self) {
                 Text($0)
@@ -128,6 +132,12 @@ struct MessageDetailView: View {
                 }
                 .padding(.top, 14)
             }
+            if let earlier = detail?.earlier, !earlier.isEmpty {
+                CowtailSectionHeader(title: "Earlier from \(message.sender.name)")
+                ForEach(earlier) { previous in
+                    MessageRow(message: previous, isEarlier: true)
+                }
+            }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             VStack(spacing: 0) {
@@ -137,7 +147,7 @@ struct MessageDetailView: View {
                 }
             }
         }
-        // An item that was not read ahead fades in under the message.
+        // The preview remains visible while the full text and actions arrive.
         .animation(motion, value: item == nil)
         .animation(motion, value: detail == nil)
     }

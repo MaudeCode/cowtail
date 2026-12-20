@@ -3319,6 +3319,14 @@ internal enum Operations {
                 }
                 /// - Remark: Generated from `#/paths/me/messages/GET/query/unread`.
                 internal var unread: Operations.ListMailboxMessages.Input.Query.UnreadPayload?
+                /// - Remark: Generated from `#/paths/me/messages/GET/query/status`.
+                internal enum StatusPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                    case needsYou = "needs_you"
+                    case inProgress = "in_progress"
+                    case handled = "handled"
+                }
+                /// - Remark: Generated from `#/paths/me/messages/GET/query/status`.
+                internal var status: Operations.ListMailboxMessages.Input.Query.StatusPayload?
                 /// - Remark: Generated from `#/paths/me/messages/GET/query/q`.
                 internal var q: Swift.String?
                 /// - Remark: Generated from `#/paths/me/messages/GET/query/cursor`.
@@ -3330,18 +3338,21 @@ internal enum Operations {
                 /// - Parameters:
                 ///   - source:
                 ///   - unread:
+                ///   - status:
                 ///   - q:
                 ///   - cursor:
                 ///   - limit:
                 internal init(
                     source: Swift.String? = nil,
                     unread: Operations.ListMailboxMessages.Input.Query.UnreadPayload? = nil,
+                    status: Operations.ListMailboxMessages.Input.Query.StatusPayload? = nil,
                     q: Swift.String? = nil,
                     cursor: Swift.String? = nil,
                     limit: Swift.Int? = nil
                 ) {
                     self.source = source
                     self.unread = unread
+                    self.status = status
                     self.q = q
                     self.cursor = cursor
                     self.limit = limit

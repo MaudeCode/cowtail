@@ -45,6 +45,7 @@ extension CowtailAPI: MailboxAPIClient {
         let query = Operations.ListMailboxMessages.Input.Query(
             source: filter.senderSlug,
             unread: filter.unreadOnly ? ._true : nil,
+            status: filter.scope == .needsYou ? .needsYou : nil,
             q: filter.trimmedSearch,
             cursor: cursor,
             limit: limit
@@ -254,7 +255,8 @@ extension CowtailAPI: MailboxAPIClient {
                     outcome: outcome,
                     reason: detail.delivery.reason.flatMap { MailboxDelivery.Reason(rawValue: $0.rawValue) }
                 )
-            }
+            },
+            earlier: detail.earlier?.map(makeMessage)
         )
     }
 

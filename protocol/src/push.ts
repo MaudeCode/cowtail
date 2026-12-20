@@ -46,6 +46,8 @@ export const pushSendRequestSchema = z.object({
 // Supplementary Cowtail routing metadata; a producer may use messageId for its own protocol.
 export const mailboxPushRoutingSchema = z.object({ mailboxMessageId: nonEmptyStringSchema });
 
+export type MailboxPushRouting = z.infer<typeof mailboxPushRoutingSchema>;
+
 export const mailboxRowSchema = z
   .object({
     id: nonEmptyStringSchema,
@@ -86,6 +88,7 @@ const mailboxDetailSchema = mailboxRowSchema
     links: z.array(itemLinkSchema),
     data: jsonObjectSchema.optional(),
     delivery: mailboxDeliverySchema,
+    earlier: z.array(mailboxRowSchema).max(3).optional(),
   })
   .meta({ id: "MailboxDetail" });
 export const mailboxMessageResponseSchema = z.object({
@@ -111,6 +114,7 @@ export const mailboxPageResponseSchema = z.object({
 export const mailboxPageQuerySchema = z.object({
   source: nonEmptyStringSchema.optional(),
   unread: z.enum(["true", "false"]).optional(),
+  status: itemStatusSchema.optional(),
   q: z.string().max(500).optional(),
   cursor: nonEmptyStringSchema.optional(),
   limit: z.coerce.number().int().min(1).max(100).optional(),
@@ -128,7 +132,7 @@ export const mailboxReadAllResponseSchema = z
   })
   .meta({ id: "MailboxReadAllResponse" });
 export const mailboxBatchQuerySchema = mailboxPageQuerySchema
-  .omit({ cursor: true, limit: true })
+  .omit({ cursor: true, limit: true, status: true })
   .extend({
     offset: z.coerce.number().int().nonnegative().optional(),
     limit: z.coerce.number().int().min(1).max(100).optional(),

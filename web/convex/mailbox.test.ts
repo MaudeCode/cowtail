@@ -95,6 +95,30 @@ async function markRead(t: Backend, messageId: string, read: boolean) {
 }
 
 describe("a message's item status", () => {
+  test("a message shows the last three earlier messages from this account and sender", async () => {
+    const t = await newBackendWithSources("cron");
+    const id = await t.run(async (ctx) => {
+      const insert = (title: string, receivedAt: number, userId = OWNER, source = "manual") =>
+        ctx.db.insert("mailboxMessages", {
+          title,
+          body: "Text",
+          receivedAt,
+          userId,
+          source,
+          read: true,
+        });
+      for (const at of [1, 2, 3, 4]) await insert(String(at), at);
+      await insert("Other account", 5, "reader");
+      await insert("Other sender", 6, OWNER, "hermes");
+      await insert("Later", 8);
+      return insert("Opened", 7);
+    });
+    const detail = await request(t, `/api/me/messages/${id}`, { bearer: await owner(t) });
+    expect(detail.json).toMatchObject({
+      message: { earlier: [{ title: "4" }, { title: "3" }, { title: "2" }] },
+    });
+  });
+
   test("follows its item's standing, even for an alert fixed while its item stays open", async () => {
     const t = await newBackendWithSources("cron");
     await t.run((ctx) =>

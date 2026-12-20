@@ -108,9 +108,16 @@ async function serviceCounts(ctx: QueryCtx, userId: string, since: number) {
     .query("mailboxMessages")
     .withIndex("by_recipient_received", (q) => q.eq("userId", userId).gte("receivedAt", since))
     .collect();
+  const counted = new Set<string>();
   for (const message of messages) {
     if (message.itemId || !message.deliveryResultJson) continue;
-    if (sentCount(message.deliveryResultJson) > 0) add(message.source, false);
+    if ((message.quietSent ?? sentCount(message.deliveryResultJson)) <= 0) continue;
+    if (message.quietBatchId) {
+      const key = `${message.quietBatchId}:${message.source}`;
+      if (counted.has(key)) continue;
+      counted.add(key);
+    }
+    add(message.source, false);
   }
   // Items push only to the owner.
   if (userId !== cowtailOwnerUserId()) return counts;
@@ -120,7 +127,6 @@ async function serviceCounts(ctx: QueryCtx, userId: string, since: number) {
     .withIndex("by_type_at", (q) => q.eq("type", "notified").gte("at", since))
     .collect();
   const itemSources = new Map<Id<"items">, string | undefined>();
-  const batches = new Set<string>();
   for (const { itemId, payload } of events) {
     if (!itemId || payload.decision !== "pushed" || !(Number(payload.sent) > 0)) continue;
     if (!itemSources.has(itemId)) itemSources.set(itemId, (await ctx.db.get(itemId))?.source);
@@ -128,8 +134,8 @@ async function serviceCounts(ctx: QueryCtx, userId: string, since: number) {
     if (!source) continue;
     if (payload.batchId !== undefined) {
       const key = `${payload.batchId}:${source}`;
-      if (batches.has(key)) continue;
-      batches.add(key);
+      if (counted.has(key)) continue;
+      counted.add(key);
     }
     add(source, payload.trigger === "resend");
   }

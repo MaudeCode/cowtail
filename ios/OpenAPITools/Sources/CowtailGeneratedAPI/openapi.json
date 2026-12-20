@@ -1961,6 +1961,13 @@
           },
           "delivery": {
             "$ref": "#/components/schemas/MailboxDelivery"
+          },
+          "earlier": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MailboxRow"
+            },
+            "maxItems": 3
           }
         },
         "required": [
@@ -4977,6 +4984,19 @@
             },
             "required": false,
             "name": "unread",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "needs_you",
+                "in_progress",
+                "handled"
+              ]
+            },
+            "required": false,
+            "name": "status",
             "in": "query"
           },
           {

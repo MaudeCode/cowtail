@@ -16,7 +16,7 @@ final class MailboxAPITests: XCTestCase {
         """)])
 
         let page = try await CowtailAPI(transport: transport).fetchMessages(
-            MailboxFilter(senderSlug: "doorbell", unreadOnly: true, search: " door "),
+            MailboxFilter(senderSlug: "doorbell", scope: .unread, search: " door "),
             cursor: "page-1",
             limit: 40,
             sessionToken: "session"
@@ -39,6 +39,16 @@ final class MailboxAPITests: XCTestCase {
         XCTAssertEqual(page.unreadCount, 4)
         XCTAssertTrue(page.historyPending)
         XCTAssertEqual(page.nextCursor, "page-2")
+    }
+
+    func testNeedsYouAsksForStandingWithoutRestrictingReadState() async throws {
+        let transport = RecordingTransport(routes: ["GET /api/me/messages": .init(
+            json: #"{"ok":true,"messages":[],"badge":0,"historyPending":false}"#
+        )])
+        _ = try await CowtailAPI(transport: transport).fetchMessages(
+            MailboxFilter(scope: .needsYou), cursor: nil, limit: 40, sessionToken: "session"
+        )
+        XCTAssertEqual(transport.requests.map(\.request.path), ["/api/me/messages?status=needs_you&limit=40"])
     }
 
     func testAnUndoSendsTheRevisionItReversesAndKeepsTheSavedService() async throws {

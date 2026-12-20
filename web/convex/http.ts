@@ -97,8 +97,6 @@ import {
   mailboxReadAllResponseSchema,
   mailboxBatchQuerySchema,
   mailboxBatchResponseSchema,
-  mailboxNotificationCategory,
-  mailboxPushRoutingSchema,
   pushTestRequestSchema,
   pushUnregisterRequestSchema,
   pushUnregisterResponseSchema,
@@ -120,7 +118,7 @@ import type {
 import type { Id } from "./_generated/dataModel";
 import type { ActionCtx } from "./_generated/server";
 import { internal } from "./_generated/api";
-import { configuredApnsEnvironment } from "./apns";
+import { configuredApnsEnvironment, directPush } from "./apns";
 import {
   AppleIdentityVerificationError,
   appleWebServicesId,
@@ -3150,18 +3148,7 @@ app.post("/api/push/send", async (c) => {
   }
   const result = await sendPushToUser(c.env, {
     userId,
-    title,
-    body: messageBody,
-    aps: {
-      ...(accepted.urgent ? { interruptionLevel: "time-sensitive" as const } : {}),
-      category: mailboxNotificationCategory,
-      badge: accepted.badge,
-    },
-    data: {
-      source: accepted.source,
-      ...normalizedData.data,
-      ...mailboxPushRoutingSchema.parse({ mailboxMessageId: accepted.id }),
-    },
+    ...directPush({ ...accepted, title, body: messageBody, data: normalizedData.data }),
   });
   const receipt = pushResultSchema.parse({ ...result, messageId: accepted.id });
   await c.env.runMutation(internal.push.finishDirectSend, {

@@ -1,4 +1,10 @@
-import { pushEnvironmentSchema, type PushEnvironment } from "@maudecode/cowtail-protocol";
+import {
+  mailboxNotificationCategory,
+  mailboxPushRoutingSchema,
+  type SourceInfo,
+  pushEnvironmentSchema,
+  type PushEnvironment,
+} from "@maudecode/cowtail-protocol";
 
 import { v, type Infer } from "convex/values";
 
@@ -45,4 +51,30 @@ export function parseApnsEnvironment(value: string | undefined): ApnsEnvironment
 
 export function configuredApnsEnvironment(): ApnsEnvironment {
   return parseApnsEnvironment(process.env.APNS_ENV);
+}
+
+// Immediate and delayed direct alerts carry the same routing and notification actions.
+export function directPush(message: {
+  id: string;
+  source: SourceInfo;
+  title: string;
+  body: string;
+  data?: Record<string, unknown>;
+  urgent?: boolean;
+  badge?: number;
+}) {
+  return {
+    title: message.title,
+    body: message.body,
+    data: {
+      ...message.data,
+      source: message.source,
+      ...mailboxPushRoutingSchema.parse({ mailboxMessageId: message.id }),
+    },
+    aps: {
+      ...(message.urgent ? { interruptionLevel: "time-sensitive" as const } : {}),
+      category: mailboxNotificationCategory,
+      badge: message.badge,
+    },
+  };
 }

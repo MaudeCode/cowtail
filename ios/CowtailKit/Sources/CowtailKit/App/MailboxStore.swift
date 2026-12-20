@@ -81,7 +81,7 @@ final class MailboxStore {
 
     private(set) var senders: [SenderPreference] = []
     /// The order the owner picked for the Services list; the server sorts it.
-    private(set) var senderSort = SenderPreference.Sort.name
+    private(set) var senderSort = SenderPreference.Sort.notifications
     private(set) var sendersError: String?
     private(set) var senderErrors: [String: String] = [:]
     private var undo: SenderUndo?
@@ -216,6 +216,15 @@ final class MailboxStore {
     func load(_ filter: MailboxFilter) async {
         let isRefresh = filter == self.filter && receivedAt != nil
         let wanted = isRefresh ? max(messages.count, Self.pageSize) : Self.pageSize
+        if !isRefresh {
+            // A toolbar action must never target the previous scope while a new page loads.
+            readAll = nil
+            cursor = nil
+            messages = []
+            receivedAt = nil
+            listError = nil
+            listGeneration += 1
+        }
         self.filter = filter
         loadSequence += 1
         let sequence = loadSequence
@@ -306,7 +315,7 @@ final class MailboxStore {
                 guard let cursor = page.nextCursor, page.messages.isEmpty else { break }
                 next = cursor
             } while requests < Self.mostRequests
-            guard generation == listGeneration else {
+            guard sequence == loadSequence, generation == listGeneration else {
                 return
             }
             let shown = Set(messages.map(\.id))
@@ -626,6 +635,7 @@ final class MailboxStore {
     private func overlaid(_ detail: MailboxMessageDetail, taken: Int) -> MailboxMessageDetail {
         var shown = detail
         shown.message = overlaid(detail.message, taken: taken)
+        shown.earlier = detail.earlier ?? details[detail.message.id]?.earlier
         return shown
     }
 

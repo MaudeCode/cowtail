@@ -134,6 +134,7 @@ struct SenderTitle<Accessory: View>: View {
                 Spacer(minLength: 8)
                 accessory()
             }
+            Divider().padding(.top, 17)
             if let title {
                 Text(title)
                     .cowtailFont(28, weight: .bold)

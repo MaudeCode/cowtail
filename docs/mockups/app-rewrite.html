@@ -256,7 +256,15 @@ svg.stm:not(.ch){width:12px;height:12px;margin-right:4px;vertical-align:-1px}
 .ios:not(.form) .cell{padding:9px 4px}
 .ios:not(.form) .cell.ic+.cell::before,.ios:not(.form) .cell+.cell.ic::before{left:44px}
 .ios [aria-current]{background:var(--cell);border-radius:12px}
-.ios-split [aria-current]{background:var(--cell)}
+.ios-split [aria-current]{background:color-mix(in srgb,var(--info) 14%,transparent)}
+.ios .src.un::after{background:var(--info);box-shadow:0 0 0 2px var(--bg)}
+.ios .src.un+.g>.s b{color:var(--info)!important}
+.ios .src:has([href="#spark"]){background:#a554dc22;color:#ab54de}
+.ios .src:has([href="#bell"]){background:#cc810022;color:var(--warn)}
+.ios .src:has([href="#box"]){background:#228cea22;color:var(--info)}
+.ios .tp .t,.ios .tp .t b{font-weight:600}
+.ios .hdr{padding-bottom:14px;border-bottom:1px solid var(--sep)}
+.ios .sa{width:48px;height:48px;margin:4px 10px;border-radius:50%;align-self:center}
 /* The page being read sits on the lighter surface. */
 .ios.rd,.ios-split>section.rd{background:var(--page)}
 .ios .sub{font-size:11px;color:var(--mut);padding:0 16px 6px}
@@ -380,6 +388,7 @@ svg.stm:not(.ch){width:12px;height:12px;margin-right:4px;vertical-align:-1px}
  <div class="nb"><span class="sp"></span><span class="tg"><button class="tb" title="Mark all as read"><svg><use href="#mail"/></svg></button><button class="tb" title="Filter"><svg><use href="#filter"/></svg></button></span></div>
  <div class="lt">Inbox</div>
  <div class="sub">3 unread</div>
+ <div class="seg" style="margin:4px 12px"><span class="on">All</span><span>Unread</span><span>Needs you</span></div>
  <div class="lst">
   <div class="grp">
    <div class="cell tp ic"><span class="src un"><svg><use href="#spark"/></svg></span><div class="g"><div class="s" style="display:flex;justify-content:space-between"><b style="color:var(--tx)">Hermes</b><span class="tm"><svg class="stm c-today"><title>Needs you</title><use href="#need"/></svg>22:53</span></div><div class="t"><b>Restart ingress in edge?</b></div><div class="s">Hermes wants to restart the ingress deployment in edge.</div></div></div>
@@ -390,7 +399,27 @@ svg.stm:not(.ch){width:12px;height:12px;margin-right:4px;vertical-align:-1px}
   </div>
  </div>
 </div>
-<p class="fn">Every message from every service, newest first, as plain rows on the canvas. The sender's icon leads each row and carries a red dot while the message is unread; an unread title is heavier. The unread count sits under the title. A message with no title leads with its body. The filter sheet holds the sender and Unread only; search is in the navigation bar; active filters show as removable chips above the list. A message with an item shows one symbol before its time for where that item stands, with no line of its own: needs you, in progress, or handled. VoiceOver reads its name. A message whose item becomes handled is read for you; mark it unread and it stays unread.</p></figure>
+<p class="fn">All, Unread and Needs you share the same rows, newest first. Needs you includes read requests that still need a decision. A blue dot and blue sender mark unread. The weight and line breaks stay fixed while swiping. The unread count sits under the title. A message with no title leads with its body. Filter by sender in the sheet. Search stays in the navigation bar. A chip clears the sender. Mark all is unavailable during a search or in Needs you. A message with an item shows one symbol before its time for where that item stands, with no line of its own: needs you, in progress, or handled. VoiceOver reads its name. A message whose item becomes handled is read for you; mark it unread and it stays unread.</p></figure>
+
+<figure id="ios-inbox-senders" class="w"><figcaption>Unfolded Inbox <span class="k">COW-105</span></figcaption>
+<div class="m ios ios-split">
+ <section aria-label="Inbox">
+  <div class="lt">Inbox</div><div class="sub">3 unread</div>
+  <div class="lst">
+   <div class="seg"><span class="on">All</span><span>Unread</span><span>Needs you</span></div>
+   <div class="cell tp"><span class="src un"><svg><use href="#spark"/></svg></span><div class="g"><div class="s">Hermes</div><div class="t">Restart ingress in edge?</div></div></div>
+   <div class="cell tp"><span class="src un"><svg><use href="#box"/></svg></span><div class="g"><div class="s">Mac deployer</div><div class="t">cowtail v0.23.1 installed</div></div></div>
+  </div>
+ </section>
+ <section class="rd" aria-label="Senders">
+  <div class="lt">Senders</div><div class="sub">Notifications in the last 7 days</div>
+  <div class="lst">
+   <div class="cell"><span class="src"><svg><use href="#bell"/></svg></span><div class="g"><b>Alertmanager</b><div class="s">Notifications on</div></div>14<span class="sw on"></span></div>
+   <div class="cell"><span class="src"><svg><use href="#box"/></svg></span><div class="g"><b>Backups</b><div class="s">Until 08:00</div></div>2<span class="sw"></span></div>
+  </div>
+ </section>
+</div>
+<p class="fn">Selecting a service filters the sidebar. Its switch controls delivery. Opening a message replaces Senders, and the people icon brings it back. Up to three earlier messages from that sender follow the open message.</p></figure>
 
 <figure id="ios-message"><figcaption>Message, after a quick mute <span class="k">COW-87</span><span class="k">COW-95</span><span class="k">COW-88</span><span class="k">COW-96</span></figcaption>
 <div class="m phone ios rd" data-tab="Inbox">
@@ -398,19 +427,21 @@ svg.stm:not(.ch){width:12px;height:12px;margin-right:4px;vertical-align:-1px}
  <div class="lst">
   <div class="hdr"><span class="src"><svg><use href="#box"/></svg></span><div class="g"><div class="t" style="font-weight:600">Backups</div><div class="s">2 Dec 2026, 13:54</div></div><svg class="stm c-ok"><title>Handled</title><use href="#okc"/></svg><span class="chip">Urgent only</span></div>
   <div class="h1">Nightly backup finished</div>
-  <div class="s" style="padding-top:6px">Saved quietly · Backups is muted</div>
   <p class="bd">42 GiB in 18 minutes. No errors.</p>
+  <div class="s"><svg><use href="#belloff"/></svg> Saved quietly · Backups is muted</div>
   <div class="lks"><span class="lk">Backup report<svg><use href="#link"/></svg></span></div>
+  <div class="sh">Earlier from Backups</div>
+  <div class="cell"><div class="g"><div class="s">1 Dec 2026, 13:54</div><b>Pruned 3 snapshots older than 30 days.</b></div><svg><use href="#chev"/></svg></div>
  </div>
  <div class="abar und"><span class="g" style="flex:1">Backups muted</span><button class="tb" title="Undo"><svg><use href="#undo"/></svg></button><button class="tb" title="Dismiss"><svg><use href="#x"/></svg></button></div>
 </div>
-<p class="fn">Opening a message marks it read on every device. A listed message opens at once from its row, sender, title and first lines, with no spinner in its place; the rest of its body and its item follow. The page reads top down: sender and time, the title, the body, then its links as chips. Under the title, one quiet line says what became of its notification, in words the app chooses for the server's outcome: Notified, Notification pending, Notification failed, or Saved quietly with the reason (Backups is muted, low urgency, maintenance window). The mute button mutes at once with no end; holding it opens the same duration menu as the message menu. A temporary mute's chip names its end (Until Thu 08:00) instead of its mode. The Undo capsule floats above the tab bar for a few seconds, or until the service changes again. A message that belongs to an item shows its status symbol in the header, as on its Inbox row, and continues straight into that item: its standing, details, timeline and graph, with the item's actions floating at the bottom, as on <a href="#ios-item">Item detail</a>.</p></figure>
+<p class="fn">Opening a message marks it read on every device. A listed message opens at once from its row, sender, title and first lines, with no spinner in its place; the rest of its body and its item follow. The page reads top down: sender and time, the title, the body, then its links as chips. Below the body, one quiet line says what became of its notification, in words the app chooses for the server's outcome: Notified, Notification pending, Notification failed, or Saved quietly with the reason (Backups is muted, low urgency, maintenance window). The mute button mutes at once with no end; holding it opens the same duration menu as the message menu. A temporary mute's chip names its end (Until Thu 08:00) instead of its mode. The Undo capsule floats above the tab bar for a few seconds, or until the service changes again. A message that belongs to an item shows its status symbol in the header, as on its Inbox row, and continues straight into that item: its standing, details, timeline and graph, with the item's actions floating at the bottom, as on <a href="#ios-item">Item detail</a>.</p></figure>
 
 <figure id="ios-message-actions"><figcaption>Swipe and long press on a message <span class="k">COW-87</span><span class="k">COW-88</span><span class="k">COW-90</span></figcaption>
 <div class="m phone ios short" style="min-height:440px">
  <div class="lst" style="padding-top:6px">
   <div class="sh"><span>Trailing: mark as read (full swipe), then mute the sender</span></div>
-  <div class="grp swp"><div class="cell tp ic" style="margin-left:-140px"><span class="src"><svg><use href="#box"/></svg></span><div class="g"><div class="s">Doorbell</div><div class="t">Someone is at the front door.</div></div></div><span class="sa" aria-label="Mute" style="background:#546173"><svg><use href="#belloff"/></svg></span><span class="sa" aria-label="Read" style="background:var(--info)"><svg><use href="#mail"/></svg></span></div>
+  <div class="grp swp"><div class="cell tp ic" style="margin-left:-140px"><span class="src"><svg><use href="#box"/></svg></span><div class="g"><div class="s">Doorbell</div><div class="t">Someone is at the front door.</div></div></div><span class="sa" aria-label="Mute" style="background:#546173"><svg><use href="#belloff"/></svg></span><span class="sa" aria-label="Read" style="background:var(--ok)"><svg><use href="#mail"/></svg></span></div>
   <div class="menu" style="margin-top:14px">
    <div>Mark as unread <svg><use href="#mail"/></svg></div>
    <div>Mute Doorbell <svg><use href="#belloff"/></svg></div>
@@ -900,7 +931,7 @@ svg.stm:not(.ch){width:12px;height:12px;margin-right:4px;vertical-align:-1px}
   <div class="s" style="color:#fff9;text-align:center;padding-top:12px">App badge: 3</div>
  </div>
 </div>
-<p class="fn">Clearing a notification marks its message or batch read without answering an item. Urgent alerts arrive once by default. Even with repeats on, a read message stays quiet.</p></figure>
+<p class="fn">Quiet hours collect ordinary direct messages into a digest per recipient. Read or muted messages drop out before it goes out. Clearing a notification marks its message or batch read without answering an item. Urgent alerts arrive once by default. Even with repeats on, a read message stays quiet.</p></figure>
 
 <figure id="push-actions"><figcaption>Actions on a held notification <span class="k">COW-9</span></figcaption>
 <div class="m phone">
@@ -1274,15 +1305,15 @@ $ du -sh /var/lib/* | sort -h | tail -3
 <ul class="rules">
 <li>iOS follows Apple's Human Interface Guidelines. The app is a calm notification inbox: the system typeface everywhere, with monospace only for code and identifiers, and no decoration. A phone 393 pt wide is drawn 320 px wide, so 44 pt is 36 px.</li>
 <li>Two neutral surfaces carry the layout. Lists sit on the canvas, and the page being read sits on the lighter surface. Cards, the selected row, sender icons and chips use the raised surface. There is no grid, gradient or tinted wash.</li>
-<li>Colour only carries a state. Red marks unread and failure, green handled, amber waiting on you, blue Hermes at work. Controls, links and the selected tab are ink, never the accent.</li>
+<li>Sender symbols have distinct tints. Blue marks unread and the selected message, red marks failure, green handled and amber waiting on you. Controls, links and the selected tab are ink, never the accent.</li>
 <li>Wording is plain language. A status reads as a sentence case phrase such as Healthy, Fixed or Investigation failed, never a raw value such as HEALTH_OK or hermes_update. Labels are sentence case, never uppercase.</li>
 <li>Three tabs: Inbox, Activity, Settings. Inbox is every message from every service. Activity is the work behind them: rows for Cluster, Hermes and History, each with its status, above Needs you, Hermes is on it and Upcoming. A notification opens the exact message it delivered, or exactly the messages a grouped one announced, and Back returns to the Inbox.</li>
 <li>Inbox and Activity use a <code>NavigationSplitView</code>. It places the list next to the selection at regular width and pushes the selection at compact width. The list never hides, so an empty second column is never the whole screen. Navigation-bar titles are large on a tab’s root.</li>
-<li>Content is a <code>List</code>, or a scrolling page of rows, with section headings. Either is plain: rows on the canvas, separated by hairlines, with a rounded neutral fill on the selected row. Only a sheet keeps a grouped <code>Form</code>. Settings is such a page with Account, Services, Notifications, Urgency overrides, Appearance, Devices, Developer and Links, in that order, and two columns of them when unfolded. Services lists every registered service with its notification switch and, under a muted one, Allow urgent alerts; each change saves at once. A row holds a name and its control, and help sits behind a question mark. A section's count sits in its header.</li>
+<li>Content is a <code>List</code>, or a scrolling page of rows, with section headings. Either is plain: rows on the canvas, separated by hairlines, with a rounded blue tint on the selected row. Only a sheet keeps a grouped <code>Form</code>. Settings is such a page with Account, Services, Notifications, Urgency overrides, Appearance, Devices, Developer and Links, in that order, and two columns of them when unfolded. Services lists every registered service with its notification switch and, under a muted one, Allow urgent alerts; each change saves at once. A row holds a name and its control, and help sits behind a question mark. A section's count sits in its header.</li>
 <li>Page actions are toolbar items in the navigation bar: Mark all as read and the filter on Inbox, Mark as read or unread and Mute on a message, maintenance on Activity, the filter on History, Add, Request postmortem and Resolve on an incident.</li>
 <li>Per-row actions are swipe actions and a context menu. Rows carry no buttons, and a tap anywhere on a row opens it. A trailing full swipe acknowledges, and Snooze follows it; without Acknowledge there is no full swipe. A leading swipe approves or unsnoozes. A long press shows every action the server lists for the item, then its alert calls.</li>
 <li>The item page is answer first: sender, time, title and body, then one card with the item's standing in words, its root cause and action, and its facts as chips. Links follow as chips, then details, timeline, graph and past occurrences. A message that belongs to an item shows the same page under its own sender and title. The actions float over the bottom of the page as glass buttons, with no bar behind them, and never sit in the chip row.</li>
-<li>A message row leads with the sender's icon, which carries a red dot while the message is unread, then the sender, the time and the title, or the start of the body when there is no title. An unread title is heavier. The unread count sits under the Inbox title. A full swipe marks it read. On a read row the swipe stops at the buttons. Tap the envelope to mark it unread. Blue is read state, slate is mute. Counts, rows and the reading pane ease together unless Reduce Motion is on. A long press adds Messages from the sender. A quick mute shows an Undo capsule floating above the tab bar.</li>
+<li>A message row leads with the sender's icon, which carries a blue dot while the message is unread, then the sender, the time and the title, or the start of the body when there is no title. Read state never changes the title’s typography. The unread count sits under the Inbox title. A full swipe marks it read. On a read row the swipe stops at the buttons. Tap the envelope to mark it unread. Green marks read, blue marks unread, slate mutes. Counts, rows and the reading pane ease together unless Reduce Motion is on. A long press adds Messages from the sender. A quick mute shows an Undo capsule floating above the tab bar.</li>
 <li>Activity holds Needs you, Hermes is on it and Upcoming, in that order, and hides an empty section. When Needs you is empty, an all-clear <code>ContentUnavailableView</code> takes its place. Other empty states, such as an empty History search, use <code>ContentUnavailableView</code> too. Handled items live in History.</li>
 <li>Sheets use detents: medium for Snooze, large for a maintenance window, each with Cancel in its bar and a prominent submit. A reply or a note is a system alert with a text field.</li>
 <li>With no session, the app's root is the sign-in screen instead of the tabs: Sign in with Apple and Pocket ID, then one skippable step that asks for notification permission, then the tabs. Signing out returns there.</li>

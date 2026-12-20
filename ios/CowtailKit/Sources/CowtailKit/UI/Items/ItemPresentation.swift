@@ -117,6 +117,9 @@ private func symbolName(forSource slug: String) -> String {
     switch slug {
     case "alertmanager": "bell.badge"
     case "hermes": "sparkles"
+    case "doorbell": "house.fill"
+    case "backups": "externaldrive.fill"
+    case "mac-deployer": "shippingbox.fill"
     default: "app.badge"
     }
 }
@@ -157,6 +160,15 @@ extension MuteOption.Duration {
 }
 
 extension MailboxDelivery {
+    var symbol: String {
+        switch outcome {
+        case .sent: "bell.badge"
+        case .pending: "clock"
+        case .failed: "exclamationmark.triangle"
+        case .suppressed: "bell.slash"
+        }
+    }
+
     /// The message page's line on what became of its notification.
     func line(sender: String) -> String {
         switch outcome {
