@@ -307,7 +307,7 @@ final class MailboxStore {
         } catch {
             guard sequence == loadSequence, !NetworkErrorClassifier.isCancellation(error) else { return }
             logger.error("load messages failed: \(String(describing: error), privacy: .public)")
-            listError = error.localizedDescription
+            listError = error.userMessage
         }
     }
 
@@ -341,7 +341,7 @@ final class MailboxStore {
             cursor = page.nextCursor
         } catch {
             guard generation == listGeneration, !NetworkErrorClassifier.isCancellation(error) else { return }
-            listError = error.localizedDescription
+            listError = error.userMessage
         }
     }
 
@@ -372,7 +372,7 @@ final class MailboxStore {
             batchErrors[id] = nil
         } catch {
             guard session == self.session, !NetworkErrorClassifier.isCancellation(error) else { return }
-            batchErrors[id] = error.localizedDescription
+            batchErrors[id] = error.userMessage
         }
     }
 
@@ -394,7 +394,7 @@ final class MailboxStore {
             }
         } catch {
             guard session == self.session, !NetworkErrorClassifier.isCancellation(error) else { return }
-            detailErrors[id] = error.localizedDescription
+            detailErrors[id] = error.userMessage
         }
     }
 
@@ -572,7 +572,7 @@ final class MailboxStore {
             }
         } catch {
             if session == self.session {
-                readAllError = error.localizedDescription
+                readAllError = error.userMessage
             }
         }
     }
@@ -754,7 +754,7 @@ final class MailboxStore {
         } catch {
             guard generation == senderWriteGeneration, !NetworkErrorClassifier.isCancellation(error) else { return }
             logger.error("load services failed: \(String(describing: error), privacy: .public)")
-            sendersError = error.localizedDescription
+            sendersError = error.userMessage
         }
     }
 

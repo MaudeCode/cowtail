@@ -43,7 +43,7 @@ extension RoundupDataClient {
             async let fixes = fetchRoundupFixes(from: fromDate, to: toDate)
             return try await .loaded(alerts: alerts, fixes: fixes)
         } catch {
-            return .failed(error.localizedDescription)
+            return .failed(error.userMessage)
         }
     }
 }

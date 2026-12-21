@@ -62,7 +62,7 @@ struct SnoozeSheet: View {
             do {
                 options = try await load()
             } catch {
-                loadError = error.localizedDescription
+                loadError = error.userMessage
             }
         }
         .presentationDetents([.medium])

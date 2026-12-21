@@ -65,7 +65,7 @@ final class OIDCSignIn: ObservableObject {
         } catch let error as ASWebAuthenticationSessionError where error.code == .canceledLogin {
             // The owner closed the sheet; they stay signed out with nothing to report.
         } catch {
-            lastError = error.localizedDescription
+            lastError = error.userMessage
         }
     }
 

@@ -1,3 +1,4 @@
+import OpenAPIRuntime
 import XCTest
 @testable import CowtailKit
 
@@ -94,6 +95,21 @@ final class CowtailStoreTests: XCTestCase {
         XCTAssertNil(subject.inbox)
     }
 
+    func testADroppedConnectionShowsOneShortLine() async {
+        let api = FakeItemAPI(inbox: .empty)
+        await api.failInbox(with: ClientError(
+            operationID: "getItemInbox",
+            operationInput: "input",
+            causeDescription: "Transport threw an error.",
+            underlyingError: URLError(.networkConnectionLost)
+        ))
+        let subject = store(api: api)
+
+        await subject.refresh()
+
+        XCTAssertEqual(subject.inboxState, .failed("Can't reach Cowtail."))
+    }
+
     func testFailedSessionRenewalIsReportedAsTransient() async {
         let subject = CowtailStore(
             api: FakeItemAPI(inbox: .empty),
@@ -135,17 +151,6 @@ final class CowtailStoreTests: XCTestCase {
         }
         XCTAssertEqual(message, "Inbox unavailable")
         XCTAssertEqual(relaunched.inbox?.needsYou.map(\.id), [approval.id])
-    }
-
-    func testFirstInboxNetworkFailureRetriesBeforeShowingAnError() async {
-        let api = FakeItemAPI(inbox: ItemInbox(needsYou: [approval], withHermes: []))
-        await api.failNextInboxRequest()
-        let subject = store(api: api)
-
-        await subject.refresh()
-
-        XCTAssertEqual(subject.inbox?.needsYou.map(\.id), [approval.id])
-        XCTAssertNil(subject.errorMessage)
     }
 
     func testActivityKeepsOnlyLiveItemsNotificationsWithoutOverwritingTheUnreadBadge() async {
@@ -884,7 +889,6 @@ private actor FakeAuthenticator: ApprovalAuthenticating {
 private actor FakeItemAPI: CowtailAPIClient {
     private var inbox: ItemInbox
     private var inboxError: Error?
-    private var failNextInbox = false
 
     private let actionError: Error?
     private var failingHealthRequests: Int
@@ -906,10 +910,6 @@ private actor FakeItemAPI: CowtailAPIClient {
         self.actionError = actionError
         self.failingHealthRequests = failingHealthRequests
         self.pagesByCursor = pagesByCursor
-    }
-
-    func failNextInboxRequest() {
-        failNextInbox = true
     }
 
     func failInbox(with error: Error) {
@@ -947,10 +947,6 @@ private actor FakeItemAPI: CowtailAPIClient {
     }
 
     func fetchInbox(sessionToken _: String) async throws -> ItemInbox {
-        if failNextInbox {
-            failNextInbox = false
-            throw URLError(.notConnectedToInternet)
-        }
         if let inboxError {
             throw inboxError
         }

@@ -75,7 +75,7 @@ actor CowtailAPI: CowtailAPIClient, AuthAPIClient {
     private let transport: any ClientTransport
 
     init(transport: any ClientTransport = CowtailAPI.makeTransport()) {
-        self.transport = transport
+        self.transport = RetryingTransport(base: transport)
     }
 
     private static func makeTransport() -> URLSessionTransport {
@@ -1037,6 +1037,31 @@ struct AppSessionAuthorizationMiddleware: ClientMiddleware {
         var request = request
         request.headerFields[.authorization] = "Bearer \(sessionToken)"
         return try await next(request, body, baseURL)
+    }
+}
+
+/// Every generated client's transport. A read that fails because a connection dropped, as every
+/// pooled connection does while the app sits in the background, is sent again. A write is never
+/// replayed: its outcome is unknown.
+struct RetryingTransport: ClientTransport {
+    private static let delays: [Duration] = [.milliseconds(300), .seconds(1)]
+    let base: any ClientTransport
+
+    func send(
+        _ request: HTTPRequest,
+        body: HTTPBody?,
+        baseURL: URL,
+        operationID: String
+    ) async throws -> (HTTPResponse, HTTPBody?) {
+        let isRead = request.method == .get || request.method == .head
+        for delay in isRead ? Self.delays : [] {
+            do {
+                return try await base.send(request, body: body, baseURL: baseURL, operationID: operationID)
+            } catch where NetworkErrorClassifier.isTransientConnectionFailure(error) {
+                try await Task.sleep(for: delay)
+            }
+        }
+        return try await base.send(request, body: body, baseURL: baseURL, operationID: operationID)
     }
 }
 

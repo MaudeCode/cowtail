@@ -283,7 +283,7 @@ final class NotificationManager: NSObject, ObservableObject {
             resumeNotificationSetupIfNeeded()
             await syncDeviceRegistration()
         } catch {
-            criticalError = error.localizedDescription
+            criticalError = error.userMessage
         }
     }
 
@@ -303,7 +303,7 @@ final class NotificationManager: NSObject, ObservableObject {
                 }
             } catch {
                 registrationState = .failed
-                registrationError = error.localizedDescription
+                registrationError = error.userMessage
             }
         }
     }
@@ -344,7 +344,7 @@ final class NotificationManager: NSObject, ObservableObject {
                 try await UNUserNotificationCenter.current().add(request)
                 lastNotificationResponse = "Test scheduled · 3s"
             } catch {
-                registrationError = error.localizedDescription
+                registrationError = error.userMessage
             }
         }
     }
@@ -358,7 +358,7 @@ final class NotificationManager: NSObject, ObservableObject {
 
     func didFailToRegister(error: Error) {
         registrationState = .failed
-        registrationError = error.localizedDescription
+        registrationError = error.userMessage
     }
 
     func resetForUITesting() {
@@ -576,7 +576,7 @@ final class NotificationManager: NSObject, ObservableObject {
                 : "No Cowtail device registration existed for this token."
         } catch {
             serverRegistrationState = .failed
-            serverRegistrationMessage = error.localizedDescription
+            serverRegistrationMessage = error.userMessage
         }
     }
 
@@ -739,7 +739,7 @@ final class NotificationManager: NSObject, ObservableObject {
     }
 
     private func userFacingServerError(for error: Error) -> String {
-        let message = error.localizedDescription
+        let message = error.userMessage
 
         if message.localizedCaseInsensitiveContains("Sign in to register this device for pushes") {
             return Self.signInAgainMessage
@@ -799,7 +799,7 @@ final class NotificationManager: NSObject, ObservableObject {
         preferences = previous
 
         dailyRoundupPreferenceRequiresSignIn = false
-        dailyRoundupPreferenceError = error.localizedDescription
+        dailyRoundupPreferenceError = error.userMessage
     }
 
     private func clearPersistedNotificationState() {
