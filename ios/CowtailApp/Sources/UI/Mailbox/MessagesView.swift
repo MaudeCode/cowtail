@@ -12,9 +12,21 @@ struct MessagesView: View {
         CowtailScreen(title: "Inbox", subtitle: subtitle, identifier: "screen.inbox", isList: true) {
             EmptyView()
         } actions: {
-            if mailbox.readAll != nil, mailbox.filter == filter {
-                CowtailIconButton(title: "Mark all as read", systemImage: "envelope.open", style: .borderless) {
+            if let offer = mailbox.readAll, mailbox.filter == filter {
+                let title = offer.senderSlug.map { slug in
+                    "Mark all from \(mailbox.sender(slug)?.sender.name ?? slug) as read"
+                } ?? "Mark all as read"
+                CowtailIconButton(title: title, systemImage: "tray.full", style: .borderless) {
                     Task { await mailbox.markAllRead() }
+                }
+                .overlay {
+                    Image(systemName: "checkmark.circle.fill")
+                        .font(.caption.bold())
+                        .foregroundStyle(palette.canvas, palette.ink)
+                        .background(palette.canvas, in: Circle())
+                        .offset(x: 9, y: -7)
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
                 }
                 .accessibilityIdentifier("button.inbox.mark-all-read")
             }

@@ -30,6 +30,42 @@ final class MailboxStoreTests: XCTestCase {
         XCTAssertEqual(delivered, ["push-2"])
     }
 
+    func testOpeningTheLastUnreadMessageWithdrawsMarkAllEvenAfterAnOlderRefresh() async {
+        let api = FakeMailboxAPI(messages: [.fixture("last", unread: true)])
+        let store = store(api: api)
+        await store.load(MailboxFilter())
+        XCTAssertNotNil(store.readAll)
+        await api.holdListReads()
+        let refresh = Task { await store.load(MailboxFilter()) }
+        await api.waitUntilHeld()
+
+        await store.open(messageID: "last")
+        await api.releaseHeld(with: nil)
+        await refresh.value
+
+        XCTAssertEqual(store.unreadCount, 0)
+        XCTAssertNil(store.readAll)
+        await store.markAllRead()
+        let writes = await api.readAllWrites
+        XCTAssertTrue(writes.isEmpty)
+    }
+
+    func testMarkAllFollowsTheFilteredSendersLastUnreadAcrossPages() async {
+        let other = MailboxMessageDetail.fixture("other", unread: true, sender: "doorbell")
+        let rows = (0 ... 40).map { MailboxMessageDetail.fixture("m\($0)", unread: $0 == 0 || $0 == 40) }
+        let api = FakeMailboxAPI(messages: rows + [other])
+        let store = store(api: api)
+        await store.load(MailboxFilter(senderSlug: "backups"))
+        await store.setRead(true, messageID: "m0")
+        XCTAssertEqual(store.readAll?.senderSlug, "backups")
+
+        await store.setRead(true, messageID: "m40")
+        XCTAssertEqual(store.unreadCount, 1)
+        XCTAssertNil(store.readAll)
+        await store.setRead(false, messageID: "m0")
+        XCTAssertEqual(store.readAll?.senderSlug, "backups")
+    }
+
     func testARefusedReadPutsBackTheUnreadMarkAndCountAndShowsTheServersError() async {
         let api = FakeMailboxAPI(messages: [.fixture("m1", unread: true)])
         let store = store(api: api)
@@ -40,12 +76,14 @@ final class MailboxStoreTests: XCTestCase {
         await api.waitUntilHeld()
         XCTAssertEqual(store.messages.first?.unread, false)
         XCTAssertEqual(store.unreadCount, 0)
+        XCTAssertNil(store.readAll)
         await api.releaseHeld(with: CowtailAPIError.refused("Message not found"))
         await write.value
 
         XCTAssertEqual(store.messages.first?.unread, true)
         XCTAssertEqual(store.unreadCount, 1)
         XCTAssertEqual(store.readErrors["m1"], "Message not found")
+        XCTAssertNotNil(store.readAll)
     }
 
     func testARefusedReadLeavesAnotherMessagesConfirmedReadAlone() async {
@@ -532,11 +570,11 @@ final class MailboxStoreTests: XCTestCase {
 private extension MailboxMessageDetail {
     static let receivedAt = Date(timeIntervalSince1970: 1_800_000_000)
 
-    static func fixture(_ id: String, unread: Bool = false) -> MailboxMessageDetail {
+    static func fixture(_ id: String, unread: Bool = false, sender: String = "backups") -> MailboxMessageDetail {
         MailboxMessageDetail(
             message: MailboxMessage(
                 id: id,
-                sender: MessageSender(slug: "backups", name: "Backups"),
+                sender: MessageSender(slug: sender, name: sender.capitalized),
                 title: "Message \(id)",
                 hasTitle: true,
                 bodyPreview: "Body of \(id)",

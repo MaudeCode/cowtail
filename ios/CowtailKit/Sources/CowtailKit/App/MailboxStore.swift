@@ -37,9 +37,17 @@ final class MailboxStore {
     // MARK: Read state
 
     private(set) var readErrors: [String: String] = [:]
-    /// The Mark all as read request the server offered with the list. Nil while none is offered or
-    /// one is on its way.
-    private(set) var readAll: MailboxReadAll?
+    /// Keep the server's cutoff through an optimistic read so a refusal can restore it.
+    private var offeredReadAll: MailboxReadAll?
+
+    /// Both the toolbar and the tap use the same current offer. The badge spans all
+    /// senders, so a filtered list can be finished even with unread messages elsewhere.
+    var readAll: MailboxReadAll? {
+        guard let offer = offeredReadAll, readAllOnItsWay == nil, unreadCount != 0 else { return nil }
+        guard hasMore || messages.contains(where: { $0.unread && offer.covers($0) }) else { return nil }
+        return offer
+    }
+
     /// Why the last Mark all as read was turned down or is still unconfirmed.
     private(set) var readAllError: String?
     /// The Mark all as read on its way. A write to a message it reaches waits for it.
@@ -169,7 +177,7 @@ final class MailboxStore {
         details = [:]
         detailErrors = [:]
         readErrors = [:]
-        readAll = nil
+        offeredReadAll = nil
         readAllError = nil
         readAllOnItsWay = nil
         pendingUnread = [:]
@@ -218,7 +226,7 @@ final class MailboxStore {
         let wanted = isRefresh ? max(messages.count, Self.pageSize) : Self.pageSize
         if !isRefresh {
             // A toolbar action must never target the previous scope while a new page loads.
-            readAll = nil
+            offeredReadAll = nil
             cursor = nil
             messages = []
             receivedAt = nil
@@ -278,7 +286,9 @@ final class MailboxStore {
             let unread = taken == readsSettled ? first.unreadCount : serverUnreadCount ?? first.unreadCount
             serverUnreadCount = unread
             historyPending = first.historyPending
-            readAll = readAllOnItsWay == nil ? first.readAll : nil
+            if taken == readsSettled, readAllOnItsWay == nil {
+                offeredReadAll = first.readAll
+            }
             receivedAt = .now
             listError = nil
             await DeliveredNotifications.show(
@@ -447,6 +457,19 @@ final class MailboxStore {
             serverUnreadCount = reply.unreadCount
             details[id] = overlaid(reply.detail, taken: taken)
             settleRead(read, messageID: id, .confirmed(reply.detail.message.unread))
+            // Only the server knows whether the sender still has older unread mail.
+            // Reuse the normal reconciliation read for that boundary and when a
+            // newly unread message needs a fresh cutoff after Mark all.
+            if reply.unreadCount > 0, filter.scope != .needsYou, filter.trimmedSearch == nil,
+               filter.senderSlug == nil || filter.senderSlug == reply.detail.message.sender.slug {
+                if reply.detail.message.unread, offeredReadAll == nil {
+                    totalMayBeStale = true
+                } else if read, filter.senderSlug != nil, hasMore, offeredReadAll != nil,
+                          !messages.contains(where: \.unread) {
+                    offeredReadAll = nil
+                    totalMayBeStale = true
+                }
+            }
             await DeliveredNotifications.show(
                 unreadCount: reply.unreadCount,
                 readMessageIDs: reply.detail.message.unread ? [] : [id],
@@ -556,7 +579,7 @@ final class MailboxStore {
 
     private func markAllRead(_ request: MailboxReadAll, previous: [String]? = nil) async {
         let ids = messages.filter { $0.unread && request.covers($0) }.map(\.id)
-        readAll = nil
+        offeredReadAll = nil
         readAllError = nil
         readAllOnItsWay = request
         for id in ids {
@@ -583,7 +606,7 @@ final class MailboxStore {
         func refuse(_ message: String) {
             settle(.refused)
             if filter.senderSlug == request.senderSlug, filter.scope != .needsYou, filter.trimmedSearch == nil {
-                readAll = readAll ?? request
+                offeredReadAll = offeredReadAll ?? request
             }
             readAllError = message
         }
