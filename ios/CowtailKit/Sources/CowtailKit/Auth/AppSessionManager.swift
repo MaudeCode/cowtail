@@ -231,7 +231,7 @@ final class AppSessionManager: ObservableObject {
                 guard self.refreshToken == refreshToken, !Task.isCancelled else { return nil }
                 self.logger.error("Session renewal failed: \(error.localizedDescription, privacy: .public)")
                 self.sessionState = .failed
-                self.lastError = error.localizedDescription
+                self.lastError = error.userMessage
                 if let fallback, NetworkErrorClassifier.isTransientConnectionFailure(error) || (error as? CowtailAPIError)?.isTemporaryFailure == true {
                     // The server still authorizes every use of this bearer. Back off after a
                     // temporary failure without replaying the caller's operation.

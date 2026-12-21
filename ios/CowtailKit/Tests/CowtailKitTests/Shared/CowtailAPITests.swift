@@ -1,8 +1,27 @@
+import HTTPTypes
 import OpenAPIRuntime
 import XCTest
 @testable import CowtailKit
 
 final class CowtailAPITests: XCTestCase {
+    func testAReadIsSentAgainAfterItsConnectionDrops() async {
+        let server = RecordingTransport(routes: [
+            "GET /api/auth/providers": .init(json: #"{"apple":true,"appleWeb":false,"oidc":{"name":"Pocket ID"}}"#),
+        ])
+
+        let name = try? await CowtailAPI(transport: DropsFirstConnection(server: server)).fetchOIDCProviderName()
+
+        XCTAssertEqual(name, "Pocket ID")
+    }
+
+    func testAWriteIsNeverSentAgain() async {
+        let server = RecordingTransport(routes: ["POST /api/auth/logout": .init(json: #"{"ok":true}"#)])
+
+        try? await CowtailAPI(transport: DropsFirstConnection(server: server)).logout(sessionToken: "session")
+
+        XCTAssertTrue(server.requests.isEmpty)
+    }
+
     func testResponseBodyStringKeepsBackendErrorDetails() async {
         let body = HTTPBody("Apple identity token verification failed")
 
@@ -408,4 +427,31 @@ final class CowtailAPITests: XCTestCase {
     "createdBy":"owner","matchers":[{"label":"namespace","value":"media"}],"sources":["hermes"],\
     "allAlerts":false,"heldSources":["hermes"],"active":true,"silenceIds":[],"silenceError":"Alertmanager answered 503"}
     """
+}
+
+/// Drops the first request's connection, as a pooled one is after the app sat in the background.
+private final class DropsFirstConnection: ClientTransport, @unchecked Sendable {
+    private let server: RecordingTransport
+    private let lock = NSLock()
+    private var dropped = false
+
+    init(server: RecordingTransport) {
+        self.server = server
+    }
+
+    func send(
+        _ request: HTTPRequest,
+        body: HTTPBody?,
+        baseURL: URL,
+        operationID: String
+    ) async throws -> (HTTPResponse, HTTPBody?) {
+        let drops = lock.withLock {
+            defer { dropped = true }
+            return !dropped
+        }
+        if drops {
+            throw URLError(.networkConnectionLost)
+        }
+        return try await server.send(request, body: body, baseURL: baseURL, operationID: operationID)
+    }
 }

@@ -93,7 +93,6 @@ final class CowtailStore {
     private var inboxReceivedAt: Date?
     private var inboxLoadError: String?
     private var hasLoadedInbox = false
-    private var hasStartedInboxRequest = false
     private var inboxGeneration = 0
 
     var inboxState: InboxState {
@@ -228,7 +227,6 @@ final class CowtailStore {
         inboxReceivedAt = nil
         inboxLoadError = nil
         hasLoadedInbox = false
-        hasStartedInboxRequest = false
         errorMessage = nil
         if let inboxCacheURL {
             try? FileManager.default.removeItem(at: inboxCacheURL)
@@ -269,7 +267,7 @@ final class CowtailStore {
         } catch {
             guard !NetworkErrorClassifier.isCancellation(error) else { return }
             logger.error("refresh health failed: \(String(describing: error), privacy: .public)")
-            healthErrorMessage = error.localizedDescription
+            healthErrorMessage = error.userMessage
         }
     }
 
@@ -289,7 +287,7 @@ final class CowtailStore {
         } catch {
             guard !NetworkErrorClassifier.isCancellation(error) else { return }
             logger.error("refresh Hermes failed: \(String(describing: error), privacy: .public)")
-            hermesErrorMessage = error.localizedDescription
+            hermesErrorMessage = error.userMessage
         }
     }
 
@@ -320,7 +318,7 @@ final class CowtailStore {
         } catch {
             // The window may have started; the banners show what the server holds.
             await refreshMaintenance(sessionToken: token)
-            return error.localizedDescription
+            return error.userMessage
         }
     }
 
@@ -343,7 +341,7 @@ final class CowtailStore {
             maintenanceError = message
         } catch {
             endingWindowIDs.remove(window.id)
-            maintenanceError = error.localizedDescription
+            maintenanceError = error.userMessage
             await refreshMaintenance(sessionToken: token)
         }
     }
@@ -353,23 +351,12 @@ final class CowtailStore {
             .sorted { $0.endsAt < $1.endsAt }
     }
 
-    private func fetchInbox(sessionToken token: String) async throws -> ItemInbox {
-        let isFirstRequest = !hasStartedInboxRequest
-        hasStartedInboxRequest = true
-        do {
-            return try await api.fetchInbox(sessionToken: token)
-        } catch where isFirstRequest && NetworkErrorClassifier.isTransientConnectionFailure(error) {
-            try Task.checkCancellation()
-            return try await api.fetchInbox(sessionToken: token)
-        }
-    }
-
     /// True when the server answered.
     @discardableResult
     private func reloadInbox(sessionToken token: String) async -> Bool {
         let generation = inboxGeneration
         do {
-            let read = try await fetchInbox(sessionToken: token)
+            let read = try await api.fetchInbox(sessionToken: token)
             guard generation == inboxGeneration, !Task.isCancelled else { return false }
             inbox = pendingSnoozes.reduce(read) { shown, pending in
                 shown.showingPending(pending.request, on: pending.itemID)
@@ -391,9 +378,9 @@ final class CowtailStore {
             return true
         } catch {
             guard generation == inboxGeneration, !NetworkErrorClassifier.isCancellation(error) else { return false }
-            inboxLoadError = error.localizedDescription
+            inboxLoadError = error.userMessage
             logger.error("refresh inbox failed: \(String(describing: error), privacy: .public)")
-            errorMessage = error.localizedDescription
+            errorMessage = error.userMessage
             return false
         }
     }
@@ -415,7 +402,7 @@ final class CowtailStore {
             }
         } catch {
             guard !NetworkErrorClassifier.isCancellation(error) else { return }
-            detailErrors[itemID] = error.localizedDescription
+            detailErrors[itemID] = error.userMessage
         }
     }
 
@@ -449,7 +436,7 @@ final class CowtailStore {
             await loadDetail(itemID: item.id)
         } catch {
             guard !NetworkErrorClassifier.isCancellation(error) else { return }
-            detailErrors[errorKey] = error.localizedDescription
+            detailErrors[errorKey] = error.userMessage
         }
     }
 
@@ -475,7 +462,7 @@ final class CowtailStore {
             }
         } catch {
             guard !NetworkErrorClassifier.isCancellation(error) else { return }
-            incidentErrors[id] = error.localizedDescription
+            incidentErrors[id] = error.userMessage
         }
     }
 
@@ -554,7 +541,7 @@ final class CowtailStore {
             // Only a read started from here on can say whether it landed.
             incidentWriteGenerations[id, default: 0] += 1
             guard !NetworkErrorClassifier.isCancellation(error) else { return }
-            incidentErrors[id] = error.localizedDescription
+            incidentErrors[id] = error.userMessage
             await loadIncident(id: id)
         }
     }
@@ -639,7 +626,7 @@ final class CowtailStore {
             // The write may or may not have landed. Keep showing it, and take no new action on
             // the item, until a read from the server says which.
             unconfirmedItemIDs.insert(item.id)
-            actionErrors[item.id] = error.localizedDescription
+            actionErrors[item.id] = error.userMessage
             if await reloadInbox(sessionToken: token) {
                 actionErrors[item.id] = nil
             } else {
@@ -768,7 +755,7 @@ final class CowtailStore {
             await reloadInbox(sessionToken: token)
         } catch {
             guard !NetworkErrorClassifier.isCancellation(error) else { return }
-            actionErrors[item.id] = error.localizedDescription
+            actionErrors[item.id] = error.userMessage
         }
     }
 
@@ -866,7 +853,7 @@ final class CowtailStore {
                 }
             } catch {
                 guard !NetworkErrorClassifier.isCancellation(error) else { return }
-                runbook.error = error.localizedDescription
+                runbook.error = error.userMessage
             }
             try? await Task.sleep(for: interval)
         }
@@ -906,7 +893,7 @@ final class CowtailStore {
             history.error = nil
         } catch {
             guard !NetworkErrorClassifier.isCancellation(error) else { return }
-            history.error = error.localizedDescription
+            history.error = error.userMessage
         }
     }
 
@@ -927,7 +914,7 @@ final class CowtailStore {
             history.cursor = page.nextCursor
         } catch {
             guard !NetworkErrorClassifier.isCancellation(error) else { return }
-            history.error = error.localizedDescription
+            history.error = error.userMessage
         }
     }
 

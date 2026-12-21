@@ -54,3 +54,20 @@ enum NetworkErrorClassifier {
         return false
     }
 }
+
+extension Error {
+    /// The sentence a page shows for a failure. A generated client's error carries the operation
+    /// and the whole underlying `NSError`; this gives only what the owner can act on.
+    var userMessage: String {
+        if NetworkErrorClassifier.isOffline(self) {
+            return "You're offline."
+        }
+        if NetworkErrorClassifier.isTransientConnectionFailure(self) {
+            return "Can't reach Cowtail."
+        }
+        if let clientError = self as? ClientError {
+            return clientError.underlyingError.userMessage
+        }
+        return localizedDescription
+    }
+}

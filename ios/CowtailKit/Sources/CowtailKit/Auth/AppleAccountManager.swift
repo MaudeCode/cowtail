@@ -93,7 +93,7 @@ final class AppleAccountManager: NSObject, ObservableObject {
         case .failure(let error):
             print("[roundup-debug] AppleAccountManager.handleCompletion failure error=\(error.localizedDescription)")
             signInState = .failed
-            lastError = error.localizedDescription
+            lastError = error.userMessage
         }
     }
 
@@ -125,7 +125,7 @@ final class AppleAccountManager: NSObject, ObservableObject {
             }
         } catch {
             signInState = .failed
-            lastError = error.localizedDescription
+            lastError = error.userMessage
         }
     }
 

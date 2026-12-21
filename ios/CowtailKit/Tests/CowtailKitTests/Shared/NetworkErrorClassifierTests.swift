@@ -27,4 +27,9 @@ final class NetworkErrorClassifierTests: XCTestCase {
     func testIgnoresNonCancellationErrors() {
         XCTAssertFalse(NetworkErrorClassifier.isCancellation(URLError(.badServerResponse)))
     }
+
+    func testUserMessageNamesTheFailureInOneLine() {
+        XCTAssertEqual(URLError(.notConnectedToInternet).userMessage, "You're offline.")
+        XCTAssertEqual(CowtailAPIError.refused("Item is closed").userMessage, "Item is closed")
+    }
 }
