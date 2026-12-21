@@ -18,12 +18,14 @@ extension CowtailPreviewFixtures {
         itemID: String? = nil,
         workload: Workload? = nil,
         itemStatus: ItemStatus? = nil,
-        links: [ItemLink] = []
+        links: [ItemLink] = [],
+        brief: MessageBrief? = nil
     ) -> MailboxMessageDetail {
         // Backups is muted, so its messages were saved quietly.
         let delivery = sender == backups
             ? MailboxDelivery(outcome: .suppressed, reason: .sourceMuted)
             : MailboxDelivery(outcome: .sent)
+        let received = Date.now.addingTimeInterval(-minutesAgo * 60)
         return MailboxMessageDetail(
             message: MailboxMessage(
                 id: id,
@@ -31,11 +33,13 @@ extension CowtailPreviewFixtures {
                 title: title ?? "",
                 hasTitle: title != nil,
                 bodyPreview: body,
-                receivedAt: .now.addingTimeInterval(-minutesAgo * 60),
+                receivedAt: received,
                 unread: unread,
                 itemID: itemID,
                 workload: workload,
-                itemStatus: itemStatus
+                itemStatus: itemStatus,
+                receivedDate: SeededCowtailAPI.day(received),
+                brief: brief ?? itemID.flatMap { id in items.first { $0.id == id }?.brief }
             ),
             body: body,
             links: links,
@@ -58,17 +62,20 @@ extension CowtailPreviewFixtures {
         message(
             "message-deploy",
             from: deployer,
-            title: "cowtail v0.23.1 installed",
-            body: "Installed the CLI and verified `cowtail --version`.",
+            title: "Relay v2.4.1 deployed",
+            body: "Installed on the studio Mac. The version check passed.",
             minutesAgo: 12,
             unread: true,
-            links: [ItemLink(label: "Release notes", url: URL(string: "https://example.com/releases/v0.23.1")!)]
+            links: [ItemLink(label: "Release notes", url: URL(string: "https://example.com/releases/v2.4.1")!)],
+            brief: .init(kind: .deployment, lane: .settled, summary: "Installed · v2.4.0 → v2.4.1",
+                         impact: "Restores the reconnect queue and fixes duplicate delivery after sleep.",
+                         target: "Relay", version: "v2.4.1", previousVersion: "v2.4.0", result: .succeeded)
         ),
         message(
             "message-memory",
             from: alertmanager,
             title: withHermes[0].title,
-            body: "Memory on node-2 is above 90%.",
+            body: withHermes[0].body,
             minutesAgo: 20,
             itemID: withHermes[0].id,
             itemStatus: .inProgress
@@ -77,7 +84,7 @@ extension CowtailPreviewFixtures {
         message(
             "message-crashloop",
             from: alertmanager,
-            title: crashLoop.title,
+            title: "Transcoder keeps restarting",
             body: "The pod restarted 6 times in 10 minutes.",
             minutesAgo: 95,
             itemID: crashLoop.id,

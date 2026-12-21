@@ -36,7 +36,6 @@ struct HistoryView: View {
             }
             days
         }
-        .searchable(text: $filter.search, placement: .navigationBarDrawer)
         .sheet(isPresented: $isFiltering) {
             HistoryFilterSheet(filter: $filter, sources: store.history.sources)
                 .presentationDetents([.medium, .large])
@@ -57,6 +56,9 @@ struct HistoryView: View {
 
     private var chips: some View {
         var chips: [FilterChip] = []
+        if !filter.search.isEmpty {
+            chips.append(FilterChip(key: "search", title: filter.search) { filter.search = "" })
+        }
         if let source = filter.source {
             chips.append(FilterChip(key: "source", title: source) { filter.source = nil })
         }
@@ -142,24 +144,10 @@ struct HistoryView: View {
         .accessibilityIdentifier("row.history.roundup")
     }
 
-    /// The server's days, in the server's order.
-    private var dayGroups: [(date: String, items: [Item])] {
-        var groups: [(date: String, items: [Item])] = []
-        for item in store.history.items {
-            let date = item.createdDate ?? ""
-            if groups.last?.date == date {
-                groups[groups.count - 1].items.append(item)
-            } else {
-                groups.append((date, [item]))
-            }
-        }
-        return groups
-    }
-
     @ViewBuilder
     private var days: some View {
-        ForEach(dayGroups, id: \.date) { group in
-            Section(Self.dayLabel(group.date), detail: store.history.dayCounts[group.date].map(String.init)) {
+        ForEach(store.history.items.dayGroups(by: \.createdDate), id: \.date) { group in
+            Section(ItemFormat.dayLabel(group.date), detail: store.history.dayCounts[group.date].map(String.init)) {
                 ForEach(group.items) { item in
                     ItemRow(item: item, style: .history)
                         .onAppear {
@@ -178,14 +166,6 @@ struct HistoryView: View {
             .listRowBackground(Color.clear)
             .accessibilityIdentifier("button.history.load-more")
         }
-    }
-
-    private static func dayLabel(_ date: String) -> String {
-        let parser = DateFormatter()
-        parser.calendar = Calendar(identifier: .gregorian)
-        parser.dateFormat = "yyyy-MM-dd"
-        guard let day = parser.date(from: date) else { return date }
-        return day.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated))
     }
 
     private func keyValue(_ key: String, _ value: String) -> some View {
@@ -208,6 +188,9 @@ struct HistoryFilterSheet: View {
     var body: some View {
         NavigationStack {
             Form {
+                TextField("Search history", text: $filter.search)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
                 Picker("Source", selection: $filter.source) {
                     Text("Any").tag(String?.none)
                     ForEach(sources, id: \.self) { Text($0).tag(Optional($0)) }
@@ -238,5 +221,21 @@ struct HistoryFilterSheet: View {
                 }
             }
         }
+    }
+}
+
+extension Array {
+    /// Preserve the server's order and day boundaries across pages.
+    func dayGroups(by key: KeyPath<Element, String?>) -> [(date: String, items: [Element])] {
+        var groups: [(date: String, items: [Element])] = []
+        for item in self {
+            let date = item[keyPath: key] ?? ""
+            if groups.last?.date == date {
+                groups[groups.count - 1].items.append(item)
+            } else {
+                groups.append((date, [item]))
+            }
+        }
+        return groups
     }
 }

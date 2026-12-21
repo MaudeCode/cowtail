@@ -5,7 +5,7 @@ enum CowtailPreviewFixtures {
     static let health = HealthSummary(
         nodes: [
             HealthNode(id: "node-1", name: "node-1", isReady: true, cpu: 34, memory: 58),
-            HealthNode(id: "node-2", name: "node-2", isReady: true, cpu: 71, memory: 86),
+            HealthNode(id: "node-2", name: "node-2", isReady: true, cpu: 71, memory: 94),
             HealthNode(id: "node-3", name: "node-3", isReady: true, cpu: 22, memory: 49),
         ],
         cephStatus: "HEALTH_OK",
@@ -43,7 +43,13 @@ enum CowtailPreviewFixtures {
         availableActions: [.approve, .deny, .snooze],
         expiresAt: .now.addingTimeInterval(4 * 60),
         createdAt: minutesAgo(1),
-        standing: .needsOwner
+        standing: .needsOwner,
+        brief: .init(
+            kind: .decision, lane: .attention, summary: "Restart the ingress deployment in edge.",
+            recommendation: "Check that both replicas are ready before restarting.",
+            impact: "Pods restart one at a time. Active connections may be interrupted.",
+            target: "edge / ingress", expiresAt: CowtailAPI.milliseconds(.now.addingTimeInterval(4 * 60))
+        )
     )
 
     static let question = Item(
@@ -78,7 +84,9 @@ enum CowtailPreviewFixtures {
         createdAt: minutesAgo(30),
         subtitle: "media / transcoder",
         investigationStep: .failed,
-        standing: .investigationFailed
+        standing: .investigationFailed,
+        brief: .init(kind: .alert, lane: .attention, summary: "Investigation failed · Review needed",
+                     recommendation: "Retry the investigation or escalate it for review.", target: "media/transcoder", result: .failed, repeats: 6)
     )
 
     static let withHermes = [
@@ -88,14 +96,18 @@ enum CowtailPreviewFixtures {
             sourceName: "Alertmanager",
             kind: .alert,
             urgency: .today,
-            title: "NodeMemoryPressure · node-2",
+            title: "High memory usage on node-2",
+            body: "Memory usage crossed 90% and has stayed above the threshold.",
+            occurrenceCount: 3,
             actions: [.ack, .snooze],
             alertID: "alert-2",
+            alertSignal: .init(name: "NodeMemoryPressure", firing: true, since: minutesAgo(20), memoryNode: "node-2"),
             createdAt: minutesAgo(20),
             subtitle: "kube-system / node-2",
-            latestUpdate: ItemUpdate(text: "Checking top memory consumers", at: minutesAgo(2)),
+            latestUpdate: ItemUpdate(text: "Checking whether the media workers are releasing memory.", at: minutesAgo(2)),
             investigationStep: .investigating,
-            standing: .investigating
+            standing: .investigating,
+            brief: .init(kind: .alert, lane: .following, summary: "Hermes is checking the media workers.", target: "node-2", repeats: 3)
         ),
         Item(
             id: "failure-backup",
@@ -217,7 +229,9 @@ enum CowtailPreviewFixtures {
             resolvedAt: minutesAgo(250),
             standing: .resolved,
             outcome: .other,
-            resolvedAfter: 0
+            resolvedAfter: 0,
+            brief: .init(kind: .deployment, lane: .settled, summary: "Installation recovered · v1.8.1 → v1.8.2",
+                         target: "Web", version: "v1.8.2", previousVersion: "v1.8.1", result: .recovered)
         ),
         Item(
             id: "alert-targetdown",
@@ -407,6 +421,19 @@ enum CowtailPreviewFixtures {
             ItemEvent(id: "\(item.id)-\(type.rawValue)-\(minutes)", at: minutesAgo(minutes), type: type, actor: actor, payload: payload)
         }
         switch item.id {
+        case "alert-memory":
+            return [
+                event(20, .created, "alertmanager"),
+                event(19, .dispatched, "cowtail"),
+                event(12, .repeated, "alertmanager", ["occurrenceCount": "2"]),
+                event(6, .repeated, "alertmanager", ["occurrenceCount": "3"]),
+                ItemEvent(id: "memory-samples", at: minutesAgo(2), type: .hermesUpdate, actor: "hermes",
+                          payload: ["text": item.latestUpdate?.text ?? ""], evidence: [
+                              EvidenceStep(step: "Compare pod working sets", command: "kubectl top pods -A --sort-by=memory",
+                                           output: "media  transcoder-7d9f  420m  8806Mi"),
+                              EvidenceStep(step: "Check whether the media queue is draining"),
+                          ]),
+            ]
         case replicas.id:
             return [
                 event(150, .created, "alertmanager", ["state": "open"]),
@@ -619,15 +646,33 @@ enum CowtailPreviewFixtures {
         ),
     ]
 
-    /// The crash-looping pod's memory, crossing its 512Mi limit while the alert fired; no other
-    /// item has a graph.
+    /// Synthetic Prometheus samples for the node and pod alerts.
     static func graph(for item: Item, range: ItemGraphRange) -> ItemGraph? {
-        guard item.id == crashLoop.id else { return nil }
         let span: Double = switch range {
         case .oneHour: 60
         case .sixHours: 360
         case .oneDay: 1440
         }
+        if let node = item.alertSignal?.memoryNode {
+            let points = (0...120).map { index in
+                let offset = span * Double(120 - index) / 120
+                let baseline = 67 + 20 * exp(-offset / 80)
+                let value = offset <= 20 ? 94 - offset / 6 : baseline + 1.4 * sin(offset * 0.3) + cos(offset)
+                return ItemGraph.Point(at: minutesAgo(offset), value: value)
+            }
+            let gib = 1_073_741_824.0
+            return ItemGraph(
+                range: range, query: "Memory usage", from: minutesAgo(span), to: .now,
+                threshold: .init(op: ">", value: 90), firing: .init(start: item.createdAt),
+                series: [.init(labels: ["nodename": node], points: points)],
+                memory: .init(usedPercent: 94, sampledAt: .now, availableBytes: 1.92 * gib, consumers: [
+                    .init(pod: "media/transcoder-7d9f", bytes: 8.6 * gib),
+                    .init(pod: "monitoring/prometheus-0", bytes: 5.2 * gib),
+                    .init(pod: "data/postgres-1", bytes: 3.7 * gib),
+                ])
+            )
+        }
+        guard item.id == crashLoop.id else { return nil }
         let limit = 536_870_912.0
         let firingStart = item.createdAt
         let points = (0...60).map { step in
@@ -649,6 +694,12 @@ enum CowtailPreviewFixtures {
 
     /// The earlier firings item detail shows for an item's alert.
     static func priorOccurrences(for item: Item) -> [PriorOccurrence] {
+        if item.id == "alert-memory" {
+            return [PriorOccurrence(
+                alertID: "alert-memory-prior", firedAt: daysAgo(3, hour: 16), outcome: .selfResolved, rootCause: nil,
+                summary: "Memory pressure on node-2", cause: "Usage fell after the media queue drained."
+            )]
+        }
         guard item.id == replicas.id else { return [] }
         return [
             PriorOccurrence(

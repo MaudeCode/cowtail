@@ -10,7 +10,14 @@ Configure the CLI with the registered service's token as `pushBearerToken`, then
 The response includes the accepted message ID even if the recipient has no device online.
 Supply `--idempotency-key` when retrying a send, or omit it to create a separate message.
 Optional `--title`, `--link "View hold=https://library.example/hold"` and
-`--priority normal|urgent|silent` control the presentation.
+`--priority normal|urgent|critical|silent` control the presentation.
+
+For an outage, use `cowtail send "Cluster lost quorum" --priority critical --idempotency-key outage-42`.
+The equivalent item uses `cowtail notify --urgency critical` with the usual item fields.
+The message and direct push endpoints accept `"priority":"critical"`. The items endpoint accepts
+`"urgency":"critical"`. A matching sender and kind rule takes precedence over a sender rule,
+then the sender's requested level. Muting still applies. Critical sound requires permission on
+the receiving device. Other devices get a time-sensitive alert.
 
 For a direct send to a specific account, `cowtail push send --user-id … --title … --body …`
 uses the service credential. Its JSON result includes the durable `messageId` and the APNs

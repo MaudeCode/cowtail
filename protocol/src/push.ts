@@ -1,6 +1,11 @@
 import { z } from "zod";
 
-import { itemLinkSchema, itemStatusSchema } from "./items.ts";
+import {
+  itemLinkSchema,
+  itemStatusSchema,
+  messageBriefSchema,
+  messageLaneSchema,
+} from "./items.ts";
 import { workloadSchema } from "./notifications.ts";
 import { sourceSlugSchema, sourceInfoSchema } from "./sources.ts";
 import { jsonObjectSchema, nonEmptyStringSchema, timestampSchema } from "./shared.ts";
@@ -15,6 +20,7 @@ export const pushRegisterRequestSchema = z.object({
   platform: nonEmptyStringSchema.optional(),
   environment: pushEnvironmentSchema.optional(),
   deviceName: nonEmptyStringSchema.optional(),
+  criticalAlerts: z.boolean().optional(),
 });
 
 export const pushRegisterResponseSchema = z.object({
@@ -35,7 +41,7 @@ export const pushUnregisterResponseSchema = z.object({
 
 export const pushSendRequestSchema = z.object({
   source: sourceSlugSchema.optional(),
-  priority: z.enum(["normal", "urgent"]).optional(),
+  priority: z.enum(["normal", "urgent", "critical"]).optional(),
   idempotencyKey: nonEmptyStringSchema.max(500).optional(),
   userId: nonEmptyStringSchema,
   title: nonEmptyStringSchema,
@@ -56,6 +62,8 @@ export const mailboxRowSchema = z
     hasTitle: z.boolean(),
     bodyPreview: z.string(),
     receivedAt: timestampSchema,
+    receivedDate: z.iso.date().optional(),
+    brief: messageBriefSchema.optional(),
     unread: z.boolean(),
     itemId: nonEmptyStringSchema.optional(),
     // The workload the message is about, when its producer named one; a client offers to
@@ -102,6 +110,15 @@ export const mailboxReadAllRequestSchema = z
   .strictObject({ source: nonEmptyStringSchema.optional(), before: timestampSchema })
   .meta({ id: "MailboxReadAllRequest" });
 export const mailboxPageResponseSchema = z.object({
+  // A short, server-ranked reading list from this page. Opening it marks nothing read.
+  highlights: z
+    .array(
+      z.object({
+        lane: messageLaneSchema,
+        ids: z.array(nonEmptyStringSchema).max(4),
+      }),
+    )
+    .optional(),
   ok: z.literal(true),
   messages: z.array(mailboxRowSchema),
   badge: z.number().int().nonnegative(),

@@ -15,7 +15,12 @@ export const apsExtrasValidator = v.object({
   // Lets the Notification Service Extension rewrite the push, to show its source's icon.
   mutableContent: v.optional(v.literal(1)),
   interruptionLevel: v.optional(
-    v.union(v.literal("passive"), v.literal("active"), v.literal("time-sensitive")),
+    v.union(
+      v.literal("passive"),
+      v.literal("active"),
+      v.literal("time-sensitive"),
+      v.literal("critical"),
+    ),
   ),
   threadId: v.optional(v.string()),
   badge: v.optional(v.number()),
@@ -61,6 +66,7 @@ export function directPush(message: {
   body: string;
   data?: Record<string, unknown>;
   urgent?: boolean;
+  critical?: boolean;
   badge?: number;
 }) {
   return {
@@ -72,7 +78,13 @@ export function directPush(message: {
       ...mailboxPushRoutingSchema.parse({ mailboxMessageId: message.id }),
     },
     aps: {
-      ...(message.urgent ? { interruptionLevel: "time-sensitive" as const } : {}),
+      ...(message.urgent
+        ? {
+            interruptionLevel: message.critical
+              ? ("critical" as const)
+              : ("time-sensitive" as const),
+          }
+        : {}),
       category: mailboxNotificationCategory,
       mutableContent: 1 as const,
       threadId: `source:${message.source.slug}`,

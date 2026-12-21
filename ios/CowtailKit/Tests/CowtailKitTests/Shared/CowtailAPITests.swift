@@ -182,6 +182,25 @@ final class CowtailAPITests: XCTestCase {
         ))
     }
 
+    func testMemorySnapshotKeepsItsSampleTimeAndOrderedPods() async throws {
+        let transport = RecordingTransport(routes: ["GET /api/items/node/graph": .init(json: """
+        {
+          "ok": true, "available": true, "range": "1h", "query": "node_memory",
+          "from": 1795518000000, "to": 1795521600000,
+          "memory": {"usedPercent": 91.5, "sampledAt": 1795521570000, "availableBytes": 1024,
+            "consumers": [{"pod":"media/jobs","bytes":512},{"pod":"data/cache","bytes":128}]},
+          "series": [{"labels": {"nodename": "node-2"}, "points": [{"at": 1795521570000, "value": 91.5}]}]
+        }
+        """)])
+        let graph = try await CowtailAPI(transport: transport)
+            .fetchItemGraph(itemID: "node", range: .oneHour, sessionToken: "session")
+
+        XCTAssertEqual(graph?.memory, .init(
+            usedPercent: 91.5, sampledAt: Date(timeIntervalSince1970: 1_795_521_570), availableBytes: 1024,
+            consumers: [.init(pod: "media/jobs", bytes: 512), .init(pod: "data/cache", bytes: 128)]
+        ))
+    }
+
     func testAnUnavailableItemGraphIsNoGraph() async throws {
         let transport = RecordingTransport(routes: ["GET /api/items/item-1/graph": .init(json: """
         {"ok": true, "available": false, "range": "6h", "reason": "The alert has no generator URL"}

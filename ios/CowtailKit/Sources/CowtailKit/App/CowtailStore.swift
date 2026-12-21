@@ -37,7 +37,7 @@ private func fetchHealthSummaryWithRetry(
     }
 }
 
-/// The History tab's filter. Everything but `search` shows as a removable chip.
+/// The History tab's filter. Every filter shows as a removable chip.
 struct HistoryFilter: Hashable, Sendable {
     /// A window ending now, in the protocol's values; the server measures it on its own clock.
     enum Range: String, CaseIterable, Identifiable, Sendable {
@@ -423,7 +423,9 @@ final class CowtailStore {
     func loadGraph(itemID: String, range: ItemGraphRange) async {
         guard let token = await sessionToken() else { return }
         do {
-            graphs[itemID] = try await api.fetchItemGraph(itemID: itemID, range: range, sessionToken: token)
+            let graph = try await api.fetchItemGraph(itemID: itemID, range: range, sessionToken: token)
+            guard !Task.isCancelled else { return }
+            graphs[itemID] = graph
         } catch {
             guard !NetworkErrorClassifier.isCancellation(error) else { return }
             logger.error("Graph load failed: \(error.localizedDescription, privacy: .public)")

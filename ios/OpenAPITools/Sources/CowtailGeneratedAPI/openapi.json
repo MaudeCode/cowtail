@@ -680,6 +680,9 @@
           "deviceName": {
             "type": "string",
             "minLength": 1
+          },
+          "criticalAlerts": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -767,6 +770,16 @@
                     "whenever"
                   ]
                 }
+              },
+              "criticalOverrides": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64,
+                  "pattern": "^[a-z0-9][a-z0-9:_-]*$"
+                },
+                "maxItems": 100
               },
               "requireAuthForApprovals": {
                 "type": "boolean"
@@ -1036,6 +1049,16 @@
               ]
             }
           },
+          "criticalOverrides": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "pattern": "^[a-z0-9][a-z0-9:_-]*$"
+            },
+            "maxItems": 100
+          },
           "requireAuthForApprovals": {
             "type": "boolean"
           }
@@ -1100,6 +1123,12 @@
       "ItemRecord": {
         "type": "object",
         "properties": {
+          "brief": {
+            "$ref": "#/components/schemas/MessageBrief"
+          },
+          "critical": {
+            "type": "boolean"
+          },
           "id": {
             "type": "string",
             "minLength": 1
@@ -1219,6 +1248,31 @@
           "alertId": {
             "type": "string",
             "minLength": 1
+          },
+          "alertSignal": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string",
+                "minLength": 1
+              },
+              "firing": {
+                "type": "boolean"
+              },
+              "since": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "memoryNode": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": [
+              "name",
+              "firing",
+              "since"
+            ]
           },
           "investigationJobId": {
             "type": "string",
@@ -1381,6 +1435,78 @@
           "actions",
           "createdAt",
           "updatedAt"
+        ]
+      },
+      "MessageBrief": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "deployment",
+              "decision",
+              "alert",
+              "message",
+              "task"
+            ]
+          },
+          "lane": {
+            "$ref": "#/components/schemas/MessageLane"
+          },
+          "summary": {
+            "type": "string"
+          },
+          "recommendation": {
+            "type": "string"
+          },
+          "impact": {
+            "type": "string"
+          },
+          "target": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          },
+          "previousVersion": {
+            "type": "string"
+          },
+          "result": {
+            "type": "string",
+            "enum": [
+              "succeeded",
+              "failed",
+              "recovered"
+            ]
+          },
+          "repeats": {
+            "type": "integer",
+            "minimum": 0,
+            "exclusiveMinimum": true
+          },
+          "expiresAt": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "related": {
+            "type": "integer",
+            "minimum": 0,
+            "exclusiveMinimum": true
+          }
+        },
+        "required": [
+          "kind",
+          "lane",
+          "summary"
+        ]
+      },
+      "MessageLane": {
+        "type": "string",
+        "enum": [
+          "attention",
+          "following",
+          "settled",
+          "recent"
         ]
       },
       "ItemAction": {
@@ -1725,6 +1851,29 @@
       "MailboxPage": {
         "type": "object",
         "properties": {
+          "highlights": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "lane": {
+                  "$ref": "#/components/schemas/MessageLane"
+                },
+                "ids": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "maxItems": 4
+                }
+              },
+              "required": [
+                "lane",
+                "ids"
+              ]
+            }
+          },
           "ok": {
             "type": "boolean",
             "enum": [
@@ -1800,6 +1949,13 @@
           "receivedAt": {
             "type": "integer",
             "minimum": 0
+          },
+          "receivedDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "brief": {
+            "$ref": "#/components/schemas/MessageBrief"
           },
           "unread": {
             "type": "boolean"
@@ -1911,6 +2067,13 @@
           "receivedAt": {
             "type": "integer",
             "minimum": 0
+          },
+          "receivedDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "brief": {
+            "$ref": "#/components/schemas/MessageBrief"
           },
           "unread": {
             "type": "boolean"
@@ -2729,6 +2892,50 @@
               "1h",
               "6h",
               "24h"
+            ]
+          },
+          "memory": {
+            "type": "object",
+            "properties": {
+              "usedPercent": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 100
+              },
+              "sampledAt": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "availableBytes": {
+                "type": "number",
+                "minimum": 0
+              },
+              "consumers": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "pod": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "bytes": {
+                      "type": "number",
+                      "minimum": 0
+                    }
+                  },
+                  "required": [
+                    "pod",
+                    "bytes"
+                  ]
+                },
+                "maxItems": 3
+              }
+            },
+            "required": [
+              "usedPercent",
+              "sampledAt",
+              "consumers"
             ]
           },
           "query": {

@@ -8,6 +8,7 @@ final class HostedSettingsTests: XCTestCase {
     func testOnlyAMutedServiceOffersTheUrgentSwitch() throws {
         let screen = try HostedScreen.root(.notificationsReady, settings: true)
         defer { screen.close() }
+        try screen.activate("settings.page.services")
         // The seeded server mutes Backups and leaves Alertmanager on.
         screen.assertVisible(["toggle.service.alertmanager", "toggle.service.backups", "toggle.service.backups.urgent"])
         XCTAssertNil(screen.element("toggle.service.alertmanager.urgent"))
@@ -16,6 +17,7 @@ final class HostedSettingsTests: XCTestCase {
     func testOnlyAServiceTheServerReportsAsResendingOffersAlertOnce() throws {
         let screen = try HostedScreen.root(.notificationsReady, settings: true)
         defer { screen.close() }
+        try screen.activate("settings.page.services")
         // The seeded server reports re-sends from Alertmanager and none from Backups.
         screen.assertVisible(["toggle.service.alertmanager.alert-once", "button.settings.services-filter"])
         XCTAssertNil(screen.element("toggle.service.backups.alert-once"))
@@ -24,29 +26,27 @@ final class HostedSettingsTests: XCTestCase {
     func testAServicesMutedWorkloadShowsUnderItAsASwitchedOffRow() throws {
         let screen = try HostedScreen.root(.notificationsReady, settings: true)
         defer { screen.close() }
+        try screen.activate("settings.page.services")
         // The seeded server mutes edge/ingress inside Alertmanager.
         screen.assertVisible(["toggle.workload./edge/deployment/ingress"])
         screen.assertValue("0", for: "toggle.workload./edge/deployment/ingress")
     }
 
-    func testSettingsTabShowsItsSectionsInOrder() throws {
+    func testPriorityRulesOpenTheSenderPickerWithoutTypingAKey() throws {
         let screen = try HostedScreen.root(.notificationsReady, settings: true)
         defer { screen.close() }
-        let sections = [
-            "Account", "Services", "Notifications", "Urgency overrides", "Appearance", "Devices", "Developer", "Links",
-        ]
-        .map { "section.\($0)" }
-        screen.assertVisible(Array(sections.prefix(1)))
-
-        XCTAssertEqual(try screen.scrolledOrder(of: sections), sections)
+        try screen.activate("settings.page.priority")
+        try screen.activate("button.settings.add-override")
+        screen.assertVisible(["picker.settings.sender", "button.settings.override-save"])
     }
 
     func testDailyRoundupToggleChangesValue() throws {
         let screen = try HostedScreen.root(.notificationsReady, settings: true)
         defer { screen.close() }
+        try screen.activate("settings.page.schedule")
         let id = "toggle.notifications.daily-roundup"
         screen.assertVisible([id])
-        XCTAssertEqual(screen.element(id)?.accessibilityValue, "1")
+        screen.assertValue("1", for: id)
         try screen.activate(id)
         screen.assertValue("0", for: id)
     }
@@ -54,6 +54,7 @@ final class HostedSettingsTests: XCTestCase {
     func testDeniedNotificationsOfferSystemSettings() throws {
         let screen = try HostedScreen.root(.notificationsPermissionDenied, settings: true)
         defer { screen.close() }
+        try screen.activate("settings.page.delivery")
         screen.assertVisible(["button.notifications.open-settings"])
         XCTAssertNil(screen.element("button.notifications.primary-action"))
     }
@@ -61,15 +62,17 @@ final class HostedSettingsTests: XCTestCase {
     func testOIDCSessionNamesProviderAndOffersSignOut() throws {
         let screen = try HostedScreen.root(.signedInWithOIDC, settings: true)
         defer { screen.close() }
+        try screen.activate("settings.page.account")
         screen.assertVisible(["text.settings.signed-in", "button.settings.sign-out"])
-        XCTAssertEqual(screen.element("text.settings.signed-in")?.accessibilityLabel, "Signed in with Pocket ID")
-        XCTAssertEqual(screen.element("button.settings.sign-out")?.accessibilityLabel, "Sign out")
+        screen.assertLabel("Signed in with Pocket ID", for: "text.settings.signed-in")
+        screen.assertLabel("Sign out", for: "button.settings.sign-out")
         XCTAssertNil(screen.element("button.sign-in.apple"))
     }
 
     func testNotificationSyncErrorOffersRetry() throws {
         let screen = try HostedScreen.root(.notificationsSyncError, settings: true)
         defer { screen.close() }
+        try screen.activate("settings.page.delivery")
         screen.assertVisible(["button.notifications.primary-action"])
         XCTAssertNil(screen.element("button.notifications.open-settings"))
     }

@@ -65,7 +65,9 @@ function NeedsYouStatus({ item, now }: { item: ItemRecord; now: number }) {
     ? investigationLabel[item.investigationStep]
     : item.expiresAt !== undefined
       ? `expires in ${formatDuration(item.expiresAt - now)}`
-      : item.urgency;
+      : item.critical
+        ? "critical"
+        : item.urgency;
   return <span className={toneText[urgencyTone[item.urgency]]}>{status}</span>;
 }
 

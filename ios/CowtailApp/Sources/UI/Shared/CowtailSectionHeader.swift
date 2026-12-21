@@ -82,6 +82,11 @@ private struct CowtailRowModifier: ViewModifier {
 }
 
 extension View {
+    /// Put the hit area on the label itself so UIKit and VoiceOver measure the same button.
+    func cowtailHitTarget() -> some View {
+        frame(minWidth: 44, minHeight: 44).contentShape(.rect)
+    }
+
     /// `padding` is smaller for a row whose control is already 44 pt tall.
     func cowtailRow(padding: CGFloat = 11) -> some View {
         modifier(CowtailRowModifier(padding: padding))

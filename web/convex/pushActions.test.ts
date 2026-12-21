@@ -214,6 +214,44 @@ describe("item push payloads", () => {
     });
   });
 
+  test("critical pages use full-volume critical sound and normal alerts keep the default", () => {
+    const page = { ...item("alert", "now"), critical: true };
+    expect(payload(itemPush(page, 1)).aps).toMatchObject({
+      "interruption-level": "critical",
+      sound: { critical: 1, name: "default", volume: 1 },
+    });
+    expect(payload(itemPush({ ...page, urgency: "today" }, 1)).aps).toMatchObject({
+      "interruption-level": "active",
+      sound: "default",
+    });
+  });
+
+  test("one incident groups alerts on the phone without losing either route", () => {
+    const first = {
+      ...item("alert", "today"),
+      title: "Replica unavailable",
+      incidentId: "inc-1" as Id<"incidents">,
+      incidentTitle: "Edge",
+    };
+    const second = { ...first, _id: "item-2" as Id<"items">, title: "Restart loop" };
+    const group = payload(batchPush([first, second], 2, cowtail, "batch-1"));
+    expect(group).toMatchObject({
+      itemIds: ["item-1", "item-2"],
+      aps: {
+        "thread-id": "incident:inc-1",
+        alert: { title: "2 alerts · Edge", body: "Replica unavailable · Restart loop" },
+      },
+    });
+    expect(payload(itemPush(first, 1))).toMatchObject({
+      itemId: "item-1",
+      aps: { "thread-id": "incident:inc-1" },
+    });
+    expect(
+      payload(batchPush([first, { ...second, incidentId: "inc-2" as Id<"incidents"> }], 2, cowtail))
+        .aps,
+    ).not.toHaveProperty("thread-id");
+  });
+
   test("an item without a dedupeKey threads by its id, and an alert item names its alert", () => {
     const pushed = payload(
       itemPush({ ...item("alert", "now"), alertId: "alert-1" as Id<"alerts"> }, 0),

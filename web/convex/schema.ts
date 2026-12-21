@@ -54,6 +54,7 @@ export default defineSchema({
     .index("by_fingerprint_status", ["alertmanagerFingerprint", "status"])
     .index("by_fingerprint_timestamp", ["alertmanagerFingerprint", "timestamp"])
     .index("by_alertname_namespace_timestamp", ["alertname", "namespace", "timestamp"])
+    .index("by_rule_namespace_node_time", ["alertname", "namespace", "node", "timestamp"])
     .index("by_sourceEventId", ["sourceEventId"])
     .index("by_status_timestamp", ["status", "timestamp"]),
 
@@ -63,6 +64,8 @@ export default defineSchema({
     .index("by_state_updatedAt", ["state", "updatedAt"])
     .index("by_dedupeKey", ["dedupeKey"])
     .index("by_source_createdAt", ["source", "createdAt"])
+    .index("by_deployment_created", ["deploymentKey", "kind", "createdAt"])
+    .index("by_deployment_state", ["deploymentKey", "kind", "state"])
     .index("by_alertId", ["alertId"])
     .index("by_createdAt", ["createdAt"])
     .index("by_state_expiresAt", ["state", "expiresAt"])
@@ -403,6 +406,7 @@ export default defineSchema({
     environment: v.string(),
     enabled: v.boolean(),
     deviceName: v.optional(v.string()),
+    criticalAlerts: v.optional(v.boolean()),
     // The app session that registered the device; pushes stop when that session ends.
     // Absent when an Apple identity token registered it.
     sessionId: v.optional(v.id("authSessions")),
@@ -439,6 +443,7 @@ export default defineSchema({
     inFlightRoundupClaimedAt: v.optional(v.number()),
     quietHours: v.optional(quietHoursValidator),
     urgencyOverrides: v.optional(v.record(v.string(), itemUrgencyValidator)),
+    criticalOverrides: v.optional(v.array(v.string())),
     requireAuthForApprovals: v.optional(v.boolean()),
     createdAt: v.number(),
     updatedAt: v.number(),

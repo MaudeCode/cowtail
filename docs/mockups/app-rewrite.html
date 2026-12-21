@@ -256,28 +256,26 @@ svg.stm:not(.ch){width:12px;height:12px;margin-right:4px;vertical-align:-1px}
 .ios:not(.form) .cell{padding:9px 4px}
 .ios:not(.form) .cell.ic+.cell::before,.ios:not(.form) .cell+.cell.ic::before{left:44px}
 .ios [aria-current]{background:var(--cell);border-radius:12px}
-.ios-split [aria-current]{background:color-mix(in srgb,var(--info) 14%,transparent)}
-.ios .src.un::after{background:var(--info);box-shadow:0 0 0 2px var(--bg)}
+.ios-split [aria-current]{border-radius:12px;background:color-mix(in srgb,var(--tx) 9%,transparent)}
+#ios-inbox .grp{overflow:visible}
+.ios .cell:has(>.src.un)::after{content:"";position:absolute;inset-block:10px;inset-inline-start:-6px;width:4px;border-radius:4px;background:var(--info)}
 .ios .src.un+.g>.s b{color:var(--info)!important}
 .ios .src:has([href="#spark"]){background:#a554dc22;color:#ab54de}
 .ios .src:has([href="#bell"]){background:#cc810022;color:var(--warn)}
 .ios .src:has([href="#box"]){background:#228cea22;color:var(--info)}
 .ios .tp .t,.ios .tp .t b{font-weight:600}
-.ios .hdr{padding-bottom:14px;border-bottom:1px solid var(--sep)}
+.ios .hdr{padding-top:18px}
 .ios .sa{width:48px;height:48px;margin:4px 10px;border-radius:50%;align-self:center}
 /* The page being read sits on the lighter surface. */
 .ios.rd,.ios-split>section.rd{background:var(--page)}
 .ios .sub{font-size:11px;color:var(--mut);padding:0 16px 6px}
-/* An unread message: a red dot on the sender's icon, and a heavier title. */
-.src.un{position:relative}
-.src.un::after{content:"";position:absolute;left:-3px;top:-3px;width:8px;height:8px;border-radius:50%;background:var(--acct)}
 /* Sender, time and title open a message or an item. */
 .hdr{display:flex;gap:10px;align-items:center;padding:4px 4px 0}
 .hdr .src{width:34px;height:34px;border-radius:10px}
 .h1{font-size:21px;font-weight:700;letter-spacing:-.01em;line-height:1.2;padding:12px 4px 0}
 .bd{font-size:14px;line-height:1.45;margin:6px 4px 12px}
 /* The item's standing: what happened to it, in words, then its facts as chips. */
-.st{background:var(--cell);border-radius:14px;padding:11px 12px;display:grid;gap:7px}
+.st{padding:12px 4px 0;display:grid;gap:7px}
 .st>b{display:flex;gap:7px;align-items:center;font-size:13.5px}
 .st .cap{font-size:11px;color:var(--mut);font-weight:500}
 .ios .st svg:not(.ch){width:15px;height:15px}
@@ -285,13 +283,15 @@ svg.stm:not(.ch){width:12px;height:12px;margin-right:4px;vertical-align:-1px}
 .lks{display:flex;flex-wrap:wrap;gap:7px;padding:10px 0 0}
 .lk{display:inline-flex;gap:5px;align-items:center;min-height:36px;padding:0 13px;border-radius:99px;background:var(--cell);font-weight:500}
 .ios .lk svg:not(.ch){width:11px;height:11px;color:var(--mut)}
-/* Actions float over the page as glass buttons. No bar, no divider. */
+/* The reader keeps named actions above the system tabs. */
 .ios .abar{border:0;background:linear-gradient(#0000,var(--page) 45%);margin-top:-14px;position:relative;padding:14px 16px 8px}
 .ios:not(.rd) .abar{background:linear-gradient(#0000,var(--bg) 45%)}
 .ios .abar .bc,.ios .abar .bt,.ios .abar.und{background:var(--cell);box-shadow:0 2px 10px #0005}
 .ios .abar .bc.pro,.ios .abar .bt.pro{background:var(--tx)}
 .ios .abar.und{margin:0 16px 8px;border-radius:99px;padding:2px 4px 2px 14px;flex-wrap:nowrap}
 .ios .abar.und .tb{box-shadow:none}
+.ios .abar.dock{margin:8px;padding:4px;background:transparent;justify-content:center;flex-wrap:wrap}
+.ios .dock .tb{box-shadow:none;background:transparent}
 .pair{display:flex;gap:16px;flex-wrap:wrap}
 .fn{font-size:12px;opacity:.75;max-width:320px;margin:8px 0 0;line-height:1.45}
 .rh{font-size:14px;margin:22px 0 0;font-weight:600}
@@ -340,6 +340,8 @@ svg.stm:not(.ch){width:12px;height:12px;margin-right:4px;vertical-align:-1px}
 <symbol id="x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
 <symbol id="reply" viewBox="0 0 24 24"><path d="M9 17 4 12l5-5"/><path d="M20 18v-2a4 4 0 0 0-4-4H4"/></symbol>
 <symbol id="clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+<symbol id="briefing" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M9 5v14m6-14v14"/></symbol>
+<symbol id="pulse" viewBox="0 0 24 24"><path d="M2 12h6l2-8 4 16 2-8h6"/></symbol>
 <symbol id="ack" viewBox="0 0 24 24"><path d="M18 6 7 17l-5-5"/><path d="m22 10-7.5 7.5L13 16"/></symbol>
 <symbol id="filter" viewBox="0 0 24 24"><path d="M22 3H2l8 9.5V19l4 2v-8.5z"/></symbol>
 <symbol id="search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></symbol>
@@ -385,47 +387,82 @@ svg.stm:not(.ch){width:12px;height:12px;margin-right:4px;vertical-align:-1px}
 
 <figure id="ios-inbox"><figcaption>Inbox <span class="k">COW-87</span><span class="k">COW-95</span><span class="k">COW-94</span><span class="k">COW-96</span></figcaption>
 <div class="m phone ios" data-tab="Inbox">
- <div class="nb"><span class="sp"></span><span class="tg"><button class="tb" title="Mark all as read" style="position:relative"><svg><use href="#inbox"/></svg><svg style="position:absolute;right:5px;top:6px;width:10px;height:10px;background:var(--tx);color:var(--bg);border-radius:50%" aria-hidden="true"><use href="#check"/></svg></button><button class="tb" title="Filter"><svg><use href="#filter"/></svg></button></span></div>
- <div class="lt">Inbox</div>
- <div class="sub">3 unread</div>
- <div class="seg" style="margin:4px 12px"><span class="on">All</span><span>Unread</span><span>Needs you</span></div>
+ <div class="nb"><b>Inbox</b><span class="sp"></span>Filter</div>
+ <div class="sub">3 unread</div><div class="cell"><div class="g">Briefing</div>Mark all read</div>
+ <div class="sh">Today</div>
  <div class="lst">
   <div class="grp">
    <div class="cell tp ic"><span class="src un"><svg><use href="#spark"/></svg></span><div class="g"><div class="s" style="display:flex;justify-content:space-between"><b style="color:var(--tx)">Hermes</b><span class="tm"><svg class="stm c-today"><title>Needs you</title><use href="#need"/></svg>22:53</span></div><div class="t"><b>Restart ingress in edge?</b></div><div class="s">Hermes wants to restart the ingress deployment in edge.</div></div></div>
-   <div class="cell tp ic"><span class="src un"><svg><use href="#box"/></svg></span><div class="g"><div class="s" style="display:flex;justify-content:space-between"><b style="color:var(--tx)">Mac deployer</b><span class="tm">22:42</span></div><div class="t"><b>cowtail v0.23.1 installed</b></div><div class="s">Installed the CLI and verified cowtail --version.</div></div></div>
+   <div class="cell tp ic"><span class="src un"><svg><use href="#box"/></svg></span><div class="g"><div class="s" style="display:flex;justify-content:space-between"><b style="color:var(--tx)">Mac deployer</b><span class="tm">22:42</span></div><div class="t"><b>Relay v2.4.1 deployed</b></div><div class="s">Installed the CLI and verified cowtail --version.</div></div></div>
    <div class="cell tp ic"><span class="src un"><svg><use href="#box"/></svg></span><div class="g"><div class="s" style="display:flex;justify-content:space-between"><b style="color:var(--tx)">Doorbell</b><span class="tm">22:07</span></div><div class="t"><b>Someone is at the front door.</b></div></div></div>
    <div class="cell tp ic"><span class="src"><svg><use href="#bell"/></svg></span><div class="g"><div class="s" style="display:flex;justify-content:space-between"><span>Alertmanager</span><span class="tm"><svg class="stm" style="color:var(--mut)"><title>In progress</title><use href="#clock"/></svg>21:19</span></div><div class="t">KubePodCrashLooping</div><div class="s">The pod restarted 6 times in 10 minutes.</div></div></div>
    <div class="cell tp ic"><span class="src"><svg><use href="#box"/></svg></span><div class="g"><div class="s" style="display:flex;justify-content:space-between"><span>Backups</span><span class="tm"><svg class="stm c-ok"><title>Handled</title><use href="#okc"/></svg>13:54</span></div><div class="t">Nightly backup finished</div><div class="s">42 GiB in 18 minutes. No errors.</div></div></div>
   </div>
  </div>
 </div>
-<p class="fn">All, Unread and Needs you share the same rows, newest first. Needs you includes read requests that still need a decision. A blue dot and blue sender mark unread. The weight and line breaks stay fixed while swiping. The unread count sits under the title. A message with no title leads with its body. Filter by sender in the sheet. Search stays in the navigation bar. A chip clears the sender. The checked tray marks all messages read, limited to the chosen sender when filtered. It disappears after the last unread message and stays hidden during a search or in Needs you. A message with an item shows one symbol before its time for where that item stands, with no line of its own: needs you, in progress, or handled. VoiceOver reads its name. A message whose item becomes handled is read for you; mark it unread and it stays unread.</p></figure>
+<p class="fn">All, Unread and Needs you share the same rows, newest first. Needs you includes read requests that still need a decision. A blue bar at the leading edge and a blue sender name mark unread messages. The weight and line breaks stay fixed while swiping. The unread count sits under the title. A message with no title leads with its body. The filter opens search, scope and sender together. Each active filter has a removable chip. Mark all read clears unread messages, limited to the chosen sender when filtered. It disappears after the last unread message and stays hidden during a search or in Needs you. A message with an item shows one symbol before its time for where that item stands, with no line of its own: needs you, in progress, or handled. VoiceOver reads its name. A message whose item becomes handled is read for you; mark it unread and it stays unread.</p></figure>
 
-<figure id="ios-inbox-senders" class="w"><figcaption>Unfolded Inbox <span class="k">COW-105</span></figcaption>
+<figure id="ios-inbox-senders" class="w"><figcaption>Inbox and Briefing <span class="k">COW-105</span></figcaption>
 <div class="m ios ios-split">
  <section aria-label="Inbox">
   <div class="lt">Inbox</div><div class="sub">3 unread</div>
   <div class="lst">
-   <div class="seg"><span class="on">All</span><span>Unread</span><span>Needs you</span></div>
+   <div class="sh">Today</div>
    <div class="cell tp"><span class="src un"><svg><use href="#spark"/></svg></span><div class="g"><div class="s">Hermes</div><div class="t">Restart ingress in edge?</div></div></div>
-   <div class="cell tp"><span class="src un"><svg><use href="#box"/></svg></span><div class="g"><div class="s">Mac deployer</div><div class="t">cowtail v0.23.1 installed</div></div></div>
+   <div class="cell tp"><span class="src un"><svg><use href="#box"/></svg></span><div class="g"><div class="s">Mac deployer</div><div class="t">Relay v2.4.1 deployed</div></div></div>
   </div>
  </section>
- <section class="rd" aria-label="Senders">
-  <div class="lt">Senders</div><div class="sub">Notifications in the last 7 days</div>
+ <section class="rd" aria-label="Briefing">
+  <div class="lt">Briefing</div><div class="sub">Recent messages</div>
   <div class="lst">
-   <div class="cell"><span class="src"><svg><use href="#bell"/></svg></span><div class="g"><b>Alertmanager</b><div class="s">Notifications on</div></div>14<span class="sw on"></span></div>
-   <div class="cell"><span class="src"><svg><use href="#box"/></svg></span><div class="g"><b>Backups</b><div class="s">Until 08:00</div></div>2<span class="sw"></span></div>
+   <div class="sh">Needs you</div>
+   <div class="cell tp"><div class="g"><b>Restart ingress in edge?</b><div class="s">Pods restart one at a time. Active connections may be interrupted.</div></div><time>By 20:45</time></div>
+   <div class="cell tp"><div class="g"><b>Transcoder keeps restarting</b><div class="s">6 reports · Retry the investigation or escalate it for review.</div></div><time>19:07</time></div>
+   <div class="sh">In progress</div>
+   <div class="cell tp"><div class="g"><b>High memory usage on node-2</b><div class="s">3 reports · Hermes is checking the media workers.</div></div><time>20:22</time></div>
+   <div class="sh">Results</div>
+   <div class="cell tp"><div class="g"><b>Relay · Installed · v2.4.0 → v2.4.1</b><div class="s">Restores the reconnect queue.</div></div><time>20:30</time></div>
+   <div class="sh">Other messages</div>
+   <div class="cell">Someone is at the front door.</div>
   </div>
  </section>
 </div>
-<p class="fn">Selecting a service filters the sidebar. Its switch controls delivery. Opening a message replaces Senders, and the people icon brings it back. Up to three earlier messages from that sender follow the open message.</p></figure>
+<p class="fn">Briefing is the initial reading pane when unfolded and opens from the Inbox toolbar on phones. The server places pending decisions first, prefers earlier deadlines, and shows one update per incident or deployment. A tap opens that message. The people button opens Senders. Reading a briefing leaves unread counts alone.</p></figure>
+
+<figure id="ios-deployment"><figcaption>Installation result <span class="k">COW-105</span></figcaption>
+<div class="m phone ios rd short" data-tab="Inbox">
+ <div class="nb"><span class="bk"><svg><use href="#back"/></svg>Inbox</span></div>
+ <div class="lst">
+  <div class="hdr"><span class="src"><svg><use href="#box"/></svg></span><b>Mac deployer</b></div>
+  <div class="h1">Relay</div>
+  <div class="st"><b class="c-ok">Installed</b><span class="mono">v2.4.0 → v2.4.1</span></div>
+  <div class="sh">What changed</div>
+  <p class="bd">Restores the reconnect queue and fixes duplicate delivery after sleep.</p>
+  <p class="bd">Installed on the studio Mac. The version check passed.</p>
+  <div class="lks"><span class="lk">Release notes<svg><use href="#link"/></svg></span></div>
+ </div>
+ <div class="abar dock"><button class="bt pro">Mark as unread</button><button class="bt">Mute Mac deployer</button></div>
+</div><p class="fn">Use the last successful tag for this app and repository. Show change notes only when supplied. A later success settles prior failed attempts in that stream.</p></figure>
+
+<figure id="ios-decision"><figcaption>Approval <span class="k">COW-105</span></figcaption>
+<div class="m phone ios rd short" data-tab="Inbox">
+ <div class="nb"><span class="bk"><svg><use href="#back"/></svg>Inbox</span></div>
+ <div class="lst">
+  <div class="hdr"><span class="src"><svg><use href="#spark"/></svg></span><b>Hermes</b></div>
+  <div class="h1">Restart ingress in edge?</div>
+  <p class="bd mono">kubectl rollout restart deploy/ingress -n edge</p>
+  <div class="sh">Needs you <time>Expires 20:45</time></div>
+  <div class="sh">What will change</div><p class="bd">Pods restart one at a time. Active connections may be interrupted.</p>
+  <div class="sh">Recommended next step</div><p class="bd">Check that both replicas are ready before restarting.</p>
+ </div>
+ <div class="abar dock"><button class="bt pro">Approve</button><button class="bt">Deny</button><button class="bt">More</button></div>
+</div><p class="fn">Both response buttons name the answer they submit. Reading the request never submits one.</p></figure>
 
 <figure id="ios-message"><figcaption>Message, after a quick mute <span class="k">COW-87</span><span class="k">COW-95</span><span class="k">COW-88</span><span class="k">COW-96</span></figcaption>
 <div class="m phone ios rd" data-tab="Inbox">
- <div class="nb"><span class="bk"><svg><use href="#back"/></svg>Inbox</span><span class="sp"></span><span class="tg"><button class="tb" title="Mark as unread"><svg><use href="#mail"/></svg></button><button class="tb" title="Unmute Backups"><svg><use href="#bell"/></svg></button></span></div>
+ <div class="nb"><span class="bk"><svg><use href="#back"/></svg>Inbox</span><span class="sp"></span></div>
  <div class="lst">
-  <div class="hdr"><span class="src"><svg><use href="#box"/></svg></span><div class="g"><div class="t" style="font-weight:600">Backups</div><div class="s">2 Dec 2026, 13:54</div></div><svg class="stm c-ok"><title>Handled</title><use href="#okc"/></svg><span class="chip">Urgent only</span></div>
+  <div class="hdr"><span class="src"><svg><use href="#box"/></svg></span><div class="g"><div class="t" style="font-weight:600">Backups</div><div class="s">2 Dec 2026, 13:54</div></div><span class="chip">Muted</span></div>
   <div class="h1">Nightly backup finished</div>
   <p class="bd">42 GiB in 18 minutes. No errors.</p>
   <div class="s"><svg><use href="#belloff"/></svg> Saved quietly · Backups is muted</div>
@@ -434,8 +471,40 @@ svg.stm:not(.ch){width:12px;height:12px;margin-right:4px;vertical-align:-1px}
   <div class="cell"><div class="g"><div class="s">1 Dec 2026, 13:54</div><b>Pruned 3 snapshots older than 30 days.</b></div><svg><use href="#chev"/></svg></div>
  </div>
  <div class="abar und"><span class="g" style="flex:1">Backups muted</span><button class="tb" title="Undo"><svg><use href="#undo"/></svg></button><button class="tb" title="Dismiss"><svg><use href="#x"/></svg></button></div>
+ <div class="abar dock"><button class="bt pro">Mark as unread</button><button class="bt">Unmute Backups</button></div>
 </div>
-<p class="fn">Opening a message marks it read on every device. A listed message opens at once from its row, sender, title and first lines, with no spinner in its place; the rest of its body and its item follow. The page reads top down: sender and time, the title, the body, then its links as chips. Below the body, one quiet line says what became of its notification, in words the app chooses for the server's outcome: Notified, Notification pending, Notification failed, or Saved quietly with the reason (Backups is muted, low urgency, maintenance window). The mute button mutes at once with no end; holding it opens the same duration menu as the message menu. A temporary mute's chip names its end (Until Thu 08:00) instead of its mode. The Undo capsule floats above the tab bar for a few seconds, or until the service changes again. A message that belongs to an item shows its status symbol in the header, as on its Inbox row, and continues straight into that item: its standing, details, timeline and graph, with the item's actions floating at the bottom, as on <a href="#ios-item">Item detail</a>.</p></figure>
+<p class="fn">Opening a message marks it read. The reader keeps its preview while details load. Only pending, failed or suppressed delivery needs an explanation. Press and hold the mute button for durations. Undo appears above the pinned controls.</p></figure>
+
+<figure id="ios-message-alert" class="w"><figcaption>Alert in the unfolded Inbox <span class="k">COW-105</span></figcaption>
+<div class="m ios ios-split">
+ <section aria-label="Inbox">
+  <div class="nb"><b>Inbox</b><span class="sp"></span><button class="tb" title="Filter"><svg><use href="#filter"/></svg></button></div>
+  <div class="lst">
+   <div class="sh">Today</div>
+   <div class="cell tp"><span class="src"><svg><use href="#spark"/></svg></span><div class="g"><div class="s">Hermes · 20:41</div><b>Restart ingress in edge?</b></div></div>
+   <div class="cell tp"><span class="src"><svg><use href="#box"/></svg></span><div class="g"><div class="s">Mac deployer · 20:30</div><b>cowtail v0.23.1 installed</b></div></div>
+   <div class="cell tp" aria-current="true"><span class="src"><svg><use href="#pulse"/></svg></span><div class="g"><div class="s">Alertmanager · 20:22</div><b>High memory usage on node-2</b><div class="s">Memory usage crossed 90% and has stayed above the threshold.</div></div></div>
+  </div>
+ </section>
+ <section class="rd" aria-label="Alert">
+  <div class="lst">
+   <div class="hdr"><span class="src"><svg><use href="#pulse"/></svg></span><div><b>Alertmanager</b><div class="s">20 Dec 2026, 20:22</div></div></div>
+   <div class="h1">High memory usage on node-2</div>
+   <p class="bd">Memory usage crossed 90% and has stayed above the threshold.</p>
+   <div class="s" style="color:var(--warn)">Firing for 20m</div>
+   <div class="st"><b>Hermes is investigating<span class="sp"></span><time>20:40</time></b><span class="s">Checking whether the media workers are releasing memory.</span><span class="s">Evidence · 2 steps</span></div>
+   <div class="sh"><span>94% memory used</span><span>1h · <b>6h</b> · 24h</span></div>
+   <div class="s">1.9 GiB available · Sampled 20:42</div>
+   <svg viewBox="0 0 300 88" style="width:100%;height:auto" role="img" aria-label="Memory rose from 67 to 94 percent"><path stroke="var(--ln2)" d="M0 3h300M0 44h300M0 85h300"/><path stroke="var(--info)" stroke-width="2" fill="none" d="M0 30l35 -2 15 3 29 -3 16 4 24 -2 21 1 20 -3 18 1 20 -4 32 0 12 -4 15 1 20 -5 8 -1 7 -7 8 -1"/></svg>
+   <div class="sh">Top memory consumers</div>
+   <div class="cell"><span class="g mono">media/transcoder-7d9f</span>8.6 GiB</div>
+   <div class="cell"><span class="g mono">monitoring/prometheus-0</span>5.2 GiB</div>
+   <div class="cell"><span class="g mono">data/postgres-1</span>3.7 GiB</div>
+  </div>
+  <div class="abar dock"><button class="bt pro">Acknowledge</button><button class="bt">Snooze</button><button class="bt">More</button></div>
+ </section>
+</div>
+<p class="fn">Firing and recovery describe the alert. The investigation has its own state and update time. Memory samples and pod rankings share a timestamp. Show the original rule in Details, related firings in Past occurrences and ordinary sender history only on non-alert messages.</p></figure>
 
 <figure id="ios-message-actions"><figcaption>Swipe and long press on a message <span class="k">COW-87</span><span class="k">COW-88</span><span class="k">COW-90</span></figcaption>
 <div class="m phone ios short" style="min-height:440px">
@@ -477,7 +546,7 @@ svg.stm:not(.ch){width:12px;height:12px;margin-right:4px;vertical-align:-1px}
   </div>
   <div class="sh"><span>Hermes is on it</span><span>4</span></div>
   <div class="grp">
-   <div class="cell tp ic"><span class="src"><svg><use href="#bell"/></svg></span><div class="g"><div class="t">NodeMemoryPressure · node-2</div><div class="s"><span class="c-info">Hermes</span> Checking top memory consumers · 2m</div></div><svg class="chv"><use href="#chev"/></svg></div>
+   <div class="cell tp ic"><span class="src"><svg><use href="#bell"/></svg></span><div class="g"><div class="t">High memory usage on node-2</div><div class="s"><span class="c-info">Hermes</span> Checking top memory consumers · 2m</div></div><svg class="chv"><use href="#chev"/></svg></div>
    <div class="cell tp ic"><span class="src"><svg><use href="#clock"/></svg></span><div class="g"><div class="t">Nightly backup verify failed</div><div class="s"><span class="c-info">Hermes</span> Re-running against a fresh snapshot · 9m</div></div><svg class="chv"><use href="#chev"/></svg></div>
    <div class="cell tp ic"><span class="src"><svg><use href="#bell"/></svg></span><div class="g"><div class="t">CephHealthWarn</div><div class="s"><span class="c-info">Hermes</span> Waiting 10m for PGs to settle · 14m</div></div><svg class="chv"><use href="#chev"/></svg></div>
    <div class="cell tp ic"><span class="src"><svg><use href="#box"/></svg></span><div class="g"><div class="t">Merge queue stalled 40m</div><div class="s">Factory · failure · queued</div></div><svg class="chv"><use href="#chev"/></svg></div>
@@ -615,40 +684,35 @@ svg.stm:not(.ch){width:12px;height:12px;margin-right:4px;vertical-align:-1px}
    <b><svg class="c-ok"><use href="#okc"/></svg>Fixed <span class="cap">after 19m</span></b>
    <div><div class="cap">Root cause</div>OOMKilled 4 times. Limit 512Mi, peak 610Mi.</div>
    <div><div class="cap">Action</div>Hermes raised the limit to 1Gi at 09:31.</div>
-   <div class="chips"><span class="chip">Alert</span><span class="chip c-now">Urgent</span><span class="chip">6 times</span><span class="chip"><svg><use href="#layers"/></svg>Storage outage</span></div>
+   <div class="chips"><span class="chip">6 times</span><span class="chip"><svg><use href="#layers"/></svg>Storage outage</span></div>
   </div>
-  <div class="lks"><span class="lk">Grafana panel<svg><use href="#link"/></svg></span><span class="lk">Runbook<svg><use href="#link"/></svg></span><span class="lk">Cowtail Web<svg><use href="#link"/></svg></span></div>
+  <div class="sh"><span>Memory · 1h</span></div>
+  <div class="lks"><span class="lk">Grafana panel<svg><use href="#link"/></svg></span><span class="lk">Runbook<svg><use href="#link"/></svg></span><span class="lk">View alert on the web<svg><use href="#link"/></svg></span></div>
   <div class="sh"><span>Details</span></div>
   <div class="chips" style="padding:0 4px"><span class="chip kv"><i>namespace</i>media</span><span class="chip kv"><i>severity</i>critical</span><span class="chip kv"><i>container</i>worker</span></div>
   <div class="sh"><span>Timeline</span></div>
   <ol class="tl" style="margin:0 4px">
-   <li class="al"><time>09:12</time><div class="ty">Arrived</div></li>
+   <li><time>09:12</time><div class="ty">Arrived</div></li>
    <li><time>09:12</time><div class="ty">Sent to Hermes</div></li>
-   <li class="al"><time>09:17</time><div class="ty">Happened again</div>6 times so far</li>
+   <li><time>09:17</time><div class="ty">Happened again</div>6 times so far</li>
    <li class="h"><time>09:19</time><div class="ty">Hermes</div>OOMKilled 4 times. Limit 512Mi, peak 610Mi.</li>
    <li class="h"><time>09:31</time><div class="ty">Hermes</div>Raised the limit to 1Gi.</li>
   </ol>
-  <div class="sh"><span>Memory · 1h</span></div>
   <div class="sh"><span>Past occurrences</span><span>2</span></div>
   <div class="grp">
    <div class="cell"><span class="g">Thu 19 Nov · 14m</span><span class="chip c-ok">fixed</span><svg class="chv"><use href="#chev"/></svg></div>
    <div class="cell"><span class="g">Tue 10 Nov · 3m</span><span class="chip">noise</span><svg class="chv"><use href="#chev"/></svg></div>
   </div>
  </div>
- <div class="abar"><button class="bc" title="Acknowledge"><svg><use href="#ack"/></svg></button><button class="bc" title="Snooze"><svg><use href="#clock"/></svg></button><span class="sp" style="flex:1"></span><button class="bc" title="Retry investigation"><svg><use href="#refresh"/></svg></button><button class="bc" title="Mark as noise"><svg><use href="#mute"/></svg></button><button class="bc" title="Escalate"><svg><use href="#up"/></svg></button></div>
+ <div class="abar dock"><button class="bt pro">Acknowledge</button><button class="bt">Snooze</button><button class="bt">More</button></div>
 </div>
-<p class="fn">Answer first. Sender, title and body, then one card with the item's standing in words: its outcome, else what Hermes is doing, else whether it needs you. The card holds the root cause, the action and the item's facts as chips; a finished item's state is not repeated as a chip. Links are chips. Details follow as chips, each label's name quiet before its value, then the timeline, graph and past occurrences. The actions float over the bottom of the page as glass buttons and never scroll away.</p></figure>
+<p class="fn">Lead with the sender, title, body and investigation result. Show the metric before technical details. Keep evidence collapsed until opened. Past occurrences are limited to three matching firings.</p></figure>
 
-<figure id="ios-item-actions"><figcaption>Item action area, by kind <span class="k">COW-59</span><span class="k">COW-16</span></figcaption>
-<div class="m phone ios short">
- <div class="lst" style="padding:8px 0 14px;display:grid;gap:10px">
-  <div class="abar"><span class="lbl">approval</span><button class="bc pro" title="Approve"><svg><use href="#check"/></svg></button><button class="bc des" title="Deny"><svg><use href="#x"/></svg></button><button class="bc" title="Snooze"><svg><use href="#clock"/></svg></button></div>
-  <div class="abar"><span class="lbl">question</span><button class="bt">Rebalance now</button><button class="bt">Wait</button><button class="bc" title="Reply"><svg><use href="#reply"/></svg></button><button class="bc" title="Snooze"><svg><use href="#clock"/></svg></button></div>
-  <div class="abar"><span class="lbl">snoozed</span><button class="bc" title="Unsnooze"><svg><use href="#refresh"/></svg></button></div>
-  <div class="abar"><span class="lbl">failure</span><button class="bt"><svg style="vertical-align:-2px;width:12px;height:12px"><use href="#play"/></svg> Restart Hermes gateway</button><button class="bc" title="Acknowledge"><svg><use href="#ack"/></svg></button><button class="bc" title="Snooze"><svg><use href="#clock"/></svg></button></div>
- </div>
-</div>
-<p class="fn">Every control has a 44 × 44 pt hit area. Text stays on a question's answers and a script action.</p></figure>
+<figure id="ios-item-actions"><figcaption>Actions <span class="k">COW-105</span></figcaption>
+<div class="m phone ios short"><div class="lt">Actions</div>
+<div class="lst">
+<div class="sh">Item</div><div class="cell"><div class="g"><b>Acknowledge</b></div></div><div class="cell"><div class="g"><b>Snooze</b></div></div><div class="sh">Investigation</div><div class="cell"><div class="g"><b>Retry investigation</b></div></div><div class="cell"><div class="g"><b>Mark as noise</b></div></div><div class="cell"><div class="g"><b>Escalate</b></div></div><div class="sh">Message</div><div class="cell"><div class="g"><b>Mark as unread</b></div></div><div class="sh">Notifications</div><div class="cell"><div class="g"><b>Mute media/transcoder</b></div></div><div class="cell"><div class="g"><b>Mute Alertmanager</b></div></div>
+</div></div></figure>
 
 <figure id="ios-incident"><figcaption>Incident <span class="k">COW-18</span><span class="k">COW-59</span><span class="k">COW-60</span></figcaption>
 <div class="m phone ios rd" data-tab="Activity">
@@ -784,55 +848,24 @@ svg.stm:not(.ch){width:12px;height:12px;margin-right:4px;vertical-align:-1px}
  </div>
 </div></figure>
 
-<figure id="ios-settings"><figcaption>Settings <span class="k">COW-12</span><span class="k">COW-9</span><span class="k">COW-59</span><span class="k">COW-62</span><span class="k">COW-87</span><span class="k">COW-89</span><span class="k">COW-88</span><span class="k">COW-90</span></figcaption>
-<div class="m phone ios" data-tab="Settings">
- <div class="lt">Settings</div>
- <div class="lst">
-  <div class="sh"><span>Account</span></div>
-  <div class="grp">
-   <div class="cell ic"><span class="src"><svg><use href="#face"/></svg></span><span class="g">Alex Owner<div class="s">Signed in with Apple</div></span><button class="tb" title="Sign out"><svg><use href="#out"/></svg></button></div>
-  </div>
-  <div class="sh"><span>Services</span><button class="tb" title="About services" style="opacity:.55;margin-right:auto"><svg><use href="#help"/></svg></button><button class="tb" title="Filter"><svg><use href="#filter"/></svg></button></div>
-  <div class="grp">
-   <div class="cell ic"><span class="src"><svg><use href="#bell"/></svg></span><span class="g">Alertmanager</span><span class="v mono">14</span><span class="sw on"></span></div>
-   <div class="cell" style="padding-left:44px"><span class="g">Alert once</span><span class="sw on"></span></div>
-   <div class="cell" style="padding-left:44px"><span class="g">edge/ingress</span><span class="sw"></span></div>
-   <div class="cell ic"><span class="src"><svg><use href="#box"/></svg></span><span class="g">Backups</span><span class="s">Until Thu 08:00</span><span class="v mono">2</span><span class="sw"></span></div>
-   <div class="cell" style="padding-left:44px"><span class="g">Allow urgent alerts</span><span class="sw on"></span></div>
-   <div class="cell ic"><span class="src"><svg><use href="#box"/></svg></span><span class="g">Doorbell</span><span class="v mono">9</span><span class="sw on"></span></div>
-  </div>
-  <div class="sh"><span>Notifications</span></div>
-  <div class="grp">
-   <div class="cell"><span class="g">Push notifications</span><span class="chip c-ok">Ready</span></div>
-   <div class="cell"><span>Quiet hours</span><button class="tb" title="About quiet hours" style="opacity:.55"><svg><use href="#help"/></svg></button><span class="g"></span><span class="sw on"></span></div>
-   <div class="cell"><span class="g">Between</span><span class="pill">22:00</span><span class="s">and</span><span class="pill">07:30</span></div>
-   <div class="cell"><span class="g">Require Face ID for approvals</span><span class="sw on"></span></div>
-   <div class="cell"><span class="g">Daily roundup</span><span class="sw on"></span></div>
-  </div>
-  <div class="sh"><span>Urgency overrides</span><button class="tb" title="About urgency overrides" style="opacity:.55;margin-right:auto"><svg><use href="#help"/></svg></button><button class="tb" title="Add override"><svg><use href="#plus"/></svg></button></div>
-  <div class="grp">
-   <div class="cell"><span class="g mono">factory</span><span class="v">Whenever <svg><use href="#updown"/></svg></span></div>
-   <div class="cell"><span class="g mono">hermes:failure</span><span class="v c-now">Urgent <svg><use href="#updown"/></svg></span></div>
-   <div class="cell"><span class="g mono">deployer:done</span><span class="v">Whenever <svg><use href="#updown"/></svg></span></div>
-  </div>
-  <div class="sh"><span>Appearance</span></div>
-  <div class="grp">
-   <div class="cell"><span class="g">Mode</span><span class="seg" style="width:150px"><span class="on">System</span><span>Light</span><span>Dark</span></span></div>
-   <div class="cell"><span class="g">Theme</span><span class="seg" style="width:150px"><span class="on">Cowtail</span><span>Graphite</span></span></div>
-  </div>
-  <div class="sh"><span>Devices</span></div>
-  <div class="grp">
-   <div class="cell"><span class="g">iPhone</span><span class="v">Seen 1m ago</span></div>
-   <div class="cell"><span class="g">iPad</span><span class="v">Seen 3d ago</span></div>
-  </div>
-  <div class="sh"><span>Developer</span></div>
-  <div class="grp"><div class="cell"><span class="g">Push diagnostics</span><svg class="chv"><use href="#chev"/></svg></div></div>
-  <div class="sh"><span>Links</span></div>
-  <div class="lks"><span class="lk">Public site<svg><use href="#link"/></svg></span><span class="lk">Convex query endpoint<svg><use href="#link"/></svg></span><span class="lk">Alert write endpoint<svg><use href="#link"/></svg></span><span class="lk">Push registration endpoint<svg><use href="#link"/></svg></span></div>
-  <div class="s" style="padding:18px 4px 0">Cowtail 0.23.1 (412)</div>
- </div>
-</div>
-<p class="fn">The same page as every other: the canvas, the leading title, section headings and plain rows split by hairlines, with the app's eight sections in this order. No grouped grey cells. The account is one row with Sign out as an icon. A row is a name and its control: no line under a switch says what the switch already shows, and what a setting does sits behind a question mark beside its name, which opens a short popover. The Push notifications row carries its state as a chip of one word (Ready, Off, Error) and, when setup has a step left, that step as a bare icon beside it: a gear for System Settings, a bell to allow, an arrow to retry. No sentence sits under it; a failed setup says why on a red line. Each service row ends in the number of notifications it sent in the last 7 days, before its switch; the question mark beside Services names the window, and its filter button sorts the list by name or by Most notifications, which the server orders. A service that re-sent an urgent alert lately gets an Alert once switch under it. Each workload muted inside Alertmanager is a row under it, its name and a switch that is off; turning it on unmutes the workload, the row goes, and the Undo bar offers it back. A service's switch, while on, opens the duration menu of <a href="#ios-message-actions">the message menu</a>; while off, it turns notifications back on. A temporary mute shows its end as the row's short status, before the count. Quiet hours are one row, Between and its two times. Mode and Theme are segments, all in view. Links are chips. The version ends the page. Unfolded, the sections sit in two columns: Account, Services and Devices on the left, the rest on the right. Push diagnostics pushes the developer-mode switch, the diagnostics and their buttons.</p></figure>
+<figure id="ios-settings"><figcaption>Settings <span class="k">COW-105</span></figcaption>
+<div class="m phone ios short"><div class="lt">Settings</div>
+<div class="lst">
+<div class="sh">Notifications</div><div class="cell"><div class="g"><b>Delivery</b><div class="s">Ready</div></div><i class="dot c-ok"></i></div><div class="cell"><div class="g"><b>Senders</b></div></div><div class="cell"><div class="g"><b>Schedule</b><div class="s">22:00–07:30</div></div></div><div class="cell"><div class="g"><b>Priority</b></div></div><div class="sh">App</div><div class="cell"><div class="g"><b>Appearance</b><div class="s">Dark · Cowtail</div></div></div><div class="cell"><div class="g"><b>Account &amp; devices</b><div class="s">Apple</div></div></div><div class="cell"><div class="g"><b>Advanced</b></div></div>
+</div></div></figure>
+<figure id="ios-senders"><figcaption>Senders <span class="k">COW-105</span></figcaption>
+<div class="m phone ios short"><div class="lt">Senders</div>
+<div class="lst">
+<div class="sh">Last 7 days</div><div class="cell"><div class="g"><b>Alertmanager</b><div class="s">14 notifications · 6 repeats</div></div>Mute</div><div class="cell"><div class="g"><b>Alert once</b></div><span class="sw on"></span></div><div class="cell"><div class="g"><b>Alerts for edge/ingress</b></div><span class="sw"></span></div><div class="cell"><div class="g"><b>Backups</b><div class="s">Muted until tomorrow · 2 notifications</div></div>Unmute</div><div class="cell"><div class="g"><b>Allow urgent alerts</b></div><span class="sw"></span></div><div class="cell"><div class="g"><b>Doorbell</b><div class="s">9 notifications</div></div>Mute</div>
+</div></div></figure>
+<figure id="ios-priority"><figcaption>New rule <span class="k">COW-105</span></figcaption>
+<div class="m phone ios short"><div class="lt">New rule</div>
+<div class="lst">
+<div class="cell"><div class="g"><b>Sender</b></div>Hermes</div><div class="cell"><div class="g"><b>Messages</b></div>Failure</div><div class="sh">Priority</div><div class="cell"><b>Critical</b></div><div class="cell"><div class="g"><b>Urgent</b></div></div><div class="cell"><div class="g"><b>Normal</b></div>✓</div><div class="cell"><div class="g"><b>Silent</b></div></div>
+</div></div></figure>
+<figure id="ios-settings-wide" class="w"><figcaption>Unfolded Settings</figcaption>
+<div class="m ios ios-split"><section><div class="lt">Settings</div><div class="lst"><div class="sh">Notifications</div><div class="cell"><div class="g"><b>Delivery</b><div class="s">Ready</div></div><i class="dot c-ok"></i></div><div class="cell"><div class="g"><b>Senders</b></div></div><div class="cell"><div class="g"><b>Schedule</b><div class="s">22:00–07:30</div></div></div><div class="cell"><div class="g"><b>Priority</b></div></div><div class="sh">App</div><div class="cell"><div class="g"><b>Appearance</b><div class="s">Dark · Cowtail</div></div></div><div class="cell"><div class="g"><b>Account &amp; devices</b><div class="s">Apple</div></div></div><div class="cell"><div class="g"><b>Advanced</b></div></div></div></section><section class="rd"><div class="lt">Delivery</div><div class="lst"><div class="sh">This device</div><div class="cell"><div class="g"><b>Push notifications</b></div>Ready</div><div class="cell"><div class="g"><b>iOS permission</b></div>Allowed</div><div class="cell"><div class="g"><b>Apple Push</b></div>Registered</div><div class="cell"><div class="g"><b>Cowtail</b></div>Registered</div><div class="cell"><div class="g"><b>Local test</b></div></div><div class="cell"><div class="g"><b>Refresh</b></div></div><div class="sh">Critical Alerts</div><div class="cell"><span class="g">Permission</span>Allowed</div><div class="cell">Test critical alert</div><div class="sh">Approvals</div><div class="cell"><div class="g"><b>Require Face ID for approvals</b></div><span class="sw on"></span></div></div></section></div>
+<p class="fn">Keep the directory visible beside the selected page on wide screens. A phone pushes the same page. Priority select a sender and optional message type. Sign out and device removal require confirmation.</p></figure>
 
 <figure id="ios-signin"><figcaption>Signed out, then notifications <span class="k">COW-34</span><span class="k">COW-63</span></figcaption>
 <div class="pair">
@@ -1017,7 +1050,7 @@ COWTAIL_OWNER_OIDC_SUBJECT</pre></div></div>
     <div class="row"><span class="src"><svg><use href="#spark"/></svg></span><div class="g"><div class="t">OSD 4 is 88% full. Rebalance now or wait for the new disk?</div><div class="s">Hermes · question · <span class="c-now">now</span></div></div><div class="acts"><button class="ob">Rebalance now</button><button class="ob">Wait</button><button class="ib" title="Reply"><svg><use href="#reply"/></svg></button><button class="ib" title="Snooze"><svg><use href="#clock"/></svg></button></div></div>
     <div class="row"><span class="src"><svg><use href="#bell"/></svg></span><div class="g"><div class="t">KubePodCrashLooping <span class="chip">×6</span></div><div class="s">media / transcoder · Alertmanager · alert · <span class="c-now">investigation failed</span></div></div><div class="acts"><button class="ib" title="Acknowledge"><svg><use href="#ack"/></svg></button><button class="ib" title="Snooze"><svg><use href="#clock"/></svg></button></div></div>
     <div class="lab"><span>Hermes is on it</span><span>4</span></div>
-    <div class="row"><span class="src"><svg><use href="#bell"/></svg></span><div class="g"><div class="t">NodeMemoryPressure · node-2</div><div class="s"><span class="c-info">Hermes</span> Checking top memory consumers</div></div><span class="s tn">2m</span></div>
+    <div class="row"><span class="src"><svg><use href="#bell"/></svg></span><div class="g"><div class="t">High memory usage on node-2</div><div class="s"><span class="c-info">Hermes</span> Checking top memory consumers</div></div><span class="s tn">2m</span></div>
     <div class="row"><span class="src"><svg><use href="#clock"/></svg></span><div class="g"><div class="t">Nightly backup verify failed</div><div class="s"><span class="c-info">Hermes</span> Re-running against a fresh snapshot</div></div><span class="s tn">9m</span></div>
     <div class="row"><span class="src"><svg><use href="#bell"/></svg></span><div class="g"><div class="t">CephHealthWarn</div><div class="s"><span class="c-info">Hermes</span> Waiting 10m for PGs to settle</div></div><span class="s tn">14m</span></div>
     <div class="row"><span class="src"><svg><use href="#box"/></svg></span><div class="g"><div class="t">Merge queue stalled 40m</div><div class="s">Factory · failure · queued</div></div><span class="s tn">21m</span></div>
@@ -1178,7 +1211,7 @@ Last State:  Terminated
     <div class="lab"><span style="display:flex;align-items:center;gap:6px">Urgency overrides<button class="ib" title="About urgency overrides" style="width:20px;height:20px;border:0;background:none;opacity:.55"><svg><use href="#help"/></svg></button></span><button class="ib" title="Add override" style="width:20px;height:20px"><svg><use href="#plus"/></svg></button></div>
     <table><tr><th>Source or source:kind</th><th>Urgency</th><th></th></tr>
      <tr><td class="mono">factory</td><td><span class="chip">Whenever</span></td><td style="width:26px"><button class="ib" title="Remove override" style="width:20px;height:20px"><svg><use href="#x"/></svg></button></td></tr>
-     <tr><td class="mono">hermes:failure</td><td><span class="chip c-now">Now</span></td><td><button class="ib" title="Remove override" style="width:20px;height:20px"><svg><use href="#x"/></svg></button></td></tr>
+     <tr><td class="mono">hermes:failure</td><td><span class="chip c-now">Critical</span></td><td><button class="ib" title="Remove override" style="width:20px;height:20px"><svg><use href="#x"/></svg></button></td></tr>
      <tr><td class="mono">deployer:done</td><td><span class="chip">Whenever</span></td><td><button class="ib" title="Remove override" style="width:20px;height:20px"><svg><use href="#x"/></svg></button></td></tr></table>
    </div>
   </div>
@@ -1318,20 +1351,20 @@ $ du -sh /var/lib/* | sort -h | tail -3
 <ul class="rules">
 <li>iOS follows Apple's Human Interface Guidelines. The app is a calm notification inbox: the system typeface everywhere, with monospace only for code and identifiers, and no decoration. A phone 393 pt wide is drawn 320 px wide, so 44 pt is 36 px.</li>
 <li>Two neutral surfaces carry the layout. Lists sit on the canvas, and the page being read sits on the lighter surface. Cards, the selected row, sender icons and chips use the raised surface. There is no grid, gradient or tinted wash.</li>
-<li>Sender symbols have distinct tints. Blue marks unread and the selected message, red marks failure, green handled and amber waiting on you. Controls, links and the selected tab are ink, never the accent.</li>
+<li>Sender symbols have distinct tints. Blue marks unread, red marks failure, green handled and amber waiting on you. Controls, links and the selected tab are ink, never the accent.</li>
 <li>Wording is plain language. A status reads as a sentence case phrase such as Healthy, Fixed or Investigation failed, never a raw value such as HEALTH_OK or hermes_update. Labels are sentence case, never uppercase.</li>
 <li>The three tabs are Inbox, Activity and Settings. Only Inbox carries the unread badge. Inbox is every message from every service. Activity is the work behind them: rows for Cluster, Hermes and History, each with its status, above Needs you, Hermes is on it and Upcoming. A notification opens the exact message it delivered, or exactly the messages a grouped one announced, and Back returns to the Inbox.</li>
-<li>Inbox and Activity use a <code>NavigationSplitView</code>. It places the list next to the selection at regular width and pushes the selection at compact width. The list never hides, so an empty second column is never the whole screen. Navigation-bar titles are large on a tab’s root.</li>
-<li>Content is a <code>List</code>, or a scrolling page of rows, with section headings. Either is plain: rows on the canvas, separated by hairlines, with a rounded blue tint on the selected row. Only a sheet keeps a grouped <code>Form</code>. Settings is such a page with Account, Services, Notifications, Urgency overrides, Appearance, Devices, Developer and Links, in that order, and two columns of them when unfolded. Services lists every registered service with its notification switch and, under a muted one, Allow urgent alerts; each change saves at once. A row holds a name and its control, and help sits behind a question mark. A section's count sits in its header.</li>
-<li>Page actions are toolbar items in the navigation bar: Mark all as read and the filter on Inbox, Mark as read or unread and Mute on a message, maintenance on Activity, the filter on History, Add, Request postmortem and Resolve on an incident.</li>
+<li>Inbox and Activity use a <code>NavigationSplitView</code>. It places the list next to the selection at regular width and pushes the selection at compact width. The list stays visible beside Briefing or the selected message. The reader header switches to the previous or next visible message or returns to Briefing. Navigation-bar titles are large on a tab’s root.</li>
+<li>Content is a <code>List</code>, or a scrolling page of rows, with section headings. Either is plain: rows on the canvas, separated by hairlines, with a neutral highlight on the selected row and no separators in the Inbox. Only a sheet keeps a grouped <code>Form</code>. Settings has a directory of notification controls and app preferences. </li>
+<li>Page actions are toolbar items in the navigation bar: the filter on Inbox, maintenance on Activity, the filter on History, Add, Request postmortem and Resolve on an incident.</li>
 <li>Per-row actions are swipe actions and a context menu. Rows carry no buttons, and a tap anywhere on a row opens it. A trailing full swipe acknowledges, and Snooze follows it; without Acknowledge there is no full swipe. A leading swipe approves or unsnoozes. A long press shows every action the server lists for the item, then its alert calls.</li>
-<li>The item page is answer first: sender, time, title and body, then one card with the item's standing in words, its root cause and action, and its facts as chips. Links follow as chips, then details, timeline, graph and past occurrences. A message that belongs to an item shows the same page under its own sender and title. The actions float over the bottom of the page as glass buttons, with no bar behind them, and never sit in the chip row.</li>
-<li>A message row leads with the sender's icon, which carries a blue dot while the message is unread, then the sender, the time and the title, or the start of the body when there is no title. Read state never changes the title’s typography. The unread count sits under the Inbox title. A full swipe marks it read. On a read row the swipe stops at the buttons. Tap the envelope to mark it unread. Green marks read, blue marks unread, slate mutes. Counts, rows and the reading pane ease together unless Reduce Motion is on. A long press adds Messages from the sender. A quick mute shows an Undo capsule floating above the tab bar.</li>
+<li>The item page is answer first: sender, time, title and body, then the alert signal when known, current investigation or decision, root cause, action and graph. Links, details, fixes, timeline and past occurrences follow. Omit an arrival-only timeline. A message that belongs to an item shows the same page under its own sender and title. Pin up to two named actions beside More. The sheet groups named actions by scope without descriptions. If the labels do not fit, show one Actions button.</li>
+<li>A blue bar in the leading margin marks each unread row. The sender icon, sender name, time and message keep their positions. Read state never changes the title’s typography. The unread count sits under the Inbox title only while positive. A full swipe marks it read. On a read row the swipe stops at the buttons. Tap the envelope to mark it unread. Green marks read, blue marks unread, slate mutes. Counts, rows and the reading pane ease together unless Reduce Motion is on. A long press adds Messages from the sender. A quick mute shows an Undo capsule floating above the tab bar.</li>
 <li>Activity holds Needs you, Hermes is on it and Upcoming, in that order, and hides an empty section. When Needs you is empty, an all-clear <code>ContentUnavailableView</code> takes its place. Other empty states, such as an empty History search, use <code>ContentUnavailableView</code> too. Handled items live in History.</li>
 <li>Sheets use detents: medium for Snooze, large for a maintenance window, each with Cancel in its bar and a prominent submit. A reply or a note is a system alert with a text field.</li>
 <li>With no session, the app's root is the sign-in screen instead of the tabs: Sign in with Apple and Pocket ID, then one skippable step that asks for notification permission, then the tabs. Signing out returns there.</li>
 <li>Buttons use system styles at system sizes: <code>.glass</code>, <code>.glassProminent</code> in ink for Approve and a sheet's submit, <code>role: .destructive</code> for Deny, Sign out and similar. Every control has a hit area of at least 44 × 44 pt.</li>
-<li>In-content and toolbar actions are icon buttons with accessible names. Swipe actions, context-menu items, alert and sheet buttons, the sign-in and notification steps, and notification actions carry text labels as the system draws them. Text also stays on a question's answer options and a script action on an item.</li>
+<li>Give ambiguous actions visible names, including the reader controls, bulk read action, senders and maintenance. Swipe actions, context-menu items, alert and sheet buttons, the sign-in and notification steps, and notification actions carry text labels as the system draws them. Text also stays on approval submissions, question answers and named scripts.</li>
 <li>Text and glyphs scale with Dynamic Type everywhere; nothing uses a fixed point size. A completed action plays success haptic feedback, and a refused one plays error feedback.</li>
 </ul>
 

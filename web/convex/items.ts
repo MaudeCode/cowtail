@@ -13,6 +13,8 @@ import { internalMutation, internalQuery } from "./_generated/server";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
 import {
   alertContext,
+  deploymentKey,
+  messageBrief,
   alertItemState,
   alertItemUrgency,
   alertOwnerActions,
@@ -22,6 +24,8 @@ import {
   itemNeedsOwner,
   itemStandingOf,
   itemSubtitle,
+  itemTitle,
+  memoryNode,
   terminalItemStates,
 } from "./itemModel";
 import {
@@ -34,7 +38,7 @@ import {
 import { fixesForAlert } from "./fixes";
 import { findPriorOccurrences } from "./priorOccurrences";
 import { withRunbookCalls } from "./runbookModel";
-import { approvalsNeedAuth, effectiveUserUrgency } from "./notificationPreferences";
+import { approvalsNeedAuth, effectiveDelivery } from "./notificationPreferences";
 import { dateOnlyForInstant, resolveRoundupWindow } from "./roundup";
 import {
   accountFor,
@@ -139,11 +143,11 @@ function raisesUrgency(from: ItemUrgency, to: ItemUrgency) {
 }
 
 // The owner's override for this source and kind, `source:kind` before `source`.
-async function ownerUrgency(
+async function ownerDelivery(
   ctx: QueryCtx,
-  item: { source: string; kind: ItemKind; urgency: ItemUrgency },
-): Promise<ItemUrgency> {
-  return await effectiveUserUrgency(ctx, cowtailOwnerUserId(), item);
+  item: { source: string; kind: ItemKind; urgency: ItemUrgency; critical?: boolean },
+) {
+  return await effectiveDelivery(ctx, cowtailOwnerUserId(), item);
 }
 
 /**
@@ -166,7 +170,7 @@ export async function transitionItem(
     const id = await ctx.db.insert("items", {
       occurrenceCount: 1,
       ...target.create,
-      urgency: await ownerUrgency(ctx, target.create),
+      ...(await ownerDelivery(ctx, target.create)),
       state: to,
       createdAt: at,
       ...timing,
@@ -277,6 +281,8 @@ function alertItemContent(alert: Doc<"alerts">) {
     outcome: alert.outcome,
   };
   if (alert.node) context.node = alert.node;
+  if (typeof alert.labels?.pod === "string" && alert.labels.pod.trim())
+    context.pod = alert.labels.pod.trim();
   if (alertWorkflowState(alert) === "classifiedNoise") context.disposition = "noise";
 
   return {
@@ -310,7 +316,7 @@ export async function syncAlertItem(
   const alert = await ctx.db.get(alertId);
   if (!alert) return;
   const raw = alertItemContent(alert);
-  const content = { ...raw, urgency: await ownerUrgency(ctx, raw) };
+  const content = { ...raw, ...(await ownerDelivery(ctx, raw)) };
   const occurrenceCount = alert.occurrenceCount ?? 1;
   const workflow = alertWorkflowState(alert);
   const wanted = alertItemState(workflow);
@@ -446,7 +452,12 @@ export async function deleteItemsForAlert(ctx: MutationCtx, alertId: Id<"alerts"
 
 function investigationResult(alert: Doc<"alerts">) {
   const rootCause = alert.rootCause?.trim() || undefined;
-  const action = alert.action.trim() || undefined;
+  // Initial ingest bookkeeping isn't an action Hermes took.
+  const action =
+    alert.action.startsWith("Recorded by Cowtail Alertmanager ingest.") ||
+    alert.action === "Alertmanager reported this alert resolved."
+      ? undefined
+      : alert.action.trim() || undefined;
   const ownerNote = alert.ownerNote?.trim() || undefined;
   return rootCause || action || ownerNote ? { rootCause, action, ownerNote } : undefined;
 }
@@ -486,12 +497,31 @@ export async function itemRecord(ctx: QueryCtx, item: Doc<"items">) {
     maintenanceWindowId,
     incidentId,
     groupKey: _groupKey,
+    deploymentKey: _deploymentKey,
+    previousVersion: _previousVersion,
+    recoveredDeployment: _recoveredDeployment,
     ...fields
   } = item;
+  const status = await itemStandingOf(ctx, item);
   const { alert, jobs, workflow, needsOwner, investigationStep, resolvedAt, outcome, standing } =
-    await itemStandingOf(ctx, item);
+    status;
+  const incident = incidentId ? await incidentSummary(ctx, incidentId) : undefined;
   return {
     ...fields,
+    title: itemTitle(item),
+    brief: messageBrief(item, status, incident?.memberCount),
+    alertSignal:
+      alert && (alert.status === "firing" || alert.status === "resolved")
+        ? {
+            name: alert.alertname,
+            firing: alert.status === "firing",
+            since:
+              alert.status === "firing"
+                ? (alert.startsAt ?? alert.timestamp)
+                : (alert.resolvedAt ?? alert.endsAt ?? alert.timestamp),
+            memoryNode: memoryNode(alert.alertname, alert.node),
+          }
+        : undefined,
     id: String(_id),
     sourceInfo: await sourceInfo(ctx, item.source),
     alertId: alertId ? String(alertId) : undefined,
@@ -516,7 +546,7 @@ export async function itemRecord(ctx: QueryCtx, item: Doc<"items">) {
     resolvedAfterMs:
       resolvedAt === undefined ? undefined : Math.max(0, resolvedAt - item.createdAt),
     fix: alertId ? (await fixesForAlert(ctx, alertId))[0] : undefined,
-    incident: incidentId ? await incidentSummary(ctx, incidentId) : undefined,
+    incident,
   };
 }
 
@@ -555,9 +585,13 @@ type ItemRecord = Awaited<ReturnType<typeof itemRecord>>;
 function matchesSearch(record: ItemRecord, q: string) {
   const needle = q.toLowerCase();
   // A member of an incident also matches its incident's title, which its row shows.
-  return [record.title, record.subtitle ?? "", record.body, record.incident?.title ?? ""].some(
-    (text) => text.toLowerCase().includes(needle),
-  );
+  return [
+    record.title,
+    record.alertSignal?.name ?? "",
+    record.subtitle ?? "",
+    record.body,
+    record.incident?.title ?? "",
+  ].some((text) => text.toLowerCase().includes(needle));
 }
 
 // --- Functions ----------------------------------------------------------------------
@@ -567,6 +601,7 @@ export const createItemRequest = v.object({
   source: v.string(),
   kind: itemKindValidator,
   urgency: itemUrgencyValidator,
+  critical: v.optional(v.boolean()),
   title: v.string(),
   body: v.optional(v.string()),
   links: v.optional(v.array(v.object({ label: v.string(), url: v.string() }))),
@@ -584,12 +619,63 @@ type CreateItemRequest = Infer<typeof createItemRequest>;
  * The open item a source's `dedupeKey` names, if any. A dedupeKey belongs to its source:
  * another source's item never answers for it.
  */
-export async function openItemByDedupeKey(ctx: QueryCtx, source: string, dedupeKey: string) {
+export async function openItemByDedupeKey(
+  ctx: QueryCtx,
+  source: string,
+  dedupeKey: string,
+  release?: string,
+) {
   const matches = await ctx.db
     .query("items")
     .withIndex("by_dedupeKey", (q) => q.eq("dedupeKey", dedupeKey))
     .collect();
-  return matches.find((item) => item.source === source && !terminalItemStates.has(item.state));
+  return matches.find(
+    (item) =>
+      item.source === source &&
+      !terminalItemStates.has(item.state) &&
+      (!release || (item.deploymentKey ?? deploymentKey(item)) === release),
+  );
+}
+
+// A successful installation retires outstanding failures in this release stream. It
+// never settles a different repository, sender, target or a producer's pending decision.
+async function reconcileDeployment(
+  ctx: MutationCtx,
+  key: string,
+  request: CreateItemRequest,
+  now: number,
+) {
+  const previous = await ctx.db
+    .query("items")
+    .withIndex("by_deployment_created", (q) => q.eq("deploymentKey", key).eq("kind", "done"))
+    .order("desc")
+    .first();
+  let recovered = false;
+  if (request.kind === "done") {
+    for (const state of ["open", "acked", "snoozed"] as const) {
+      const failures = await ctx.db
+        .query("items")
+        .withIndex("by_deployment_state", (q) =>
+          q.eq("deploymentKey", key).eq("kind", "failure").eq("state", state),
+        )
+        .take(50);
+      for (const failure of failures) {
+        if (failure.replyTo || failure.actions.length) continue;
+        await transitionItem(ctx, failure, "resolved", {
+          actor: request.source,
+          at: now,
+          payload: { reason: `Installed ${request.context!.tag}` },
+        });
+        await ctx.db.patch(failure._id, { recoveredDeployment: request.context!.tag });
+        recovered = true;
+      }
+    }
+  }
+  return {
+    deploymentKey: key,
+    previousVersion: previous?.context.tag,
+    recoveredDeployment: recovered ? request.context!.tag : undefined,
+  };
 }
 
 /** Creates an item, or records a repeat on the open item that shares its `dedupeKey`. */
@@ -599,16 +685,24 @@ export async function createItem(
   now: number,
 ) {
   const actor = request.source;
+  const deployment = deploymentKey(request);
   if (request.dedupeKey) {
-    const open = await openItemByDedupeKey(ctx, request.source, request.dedupeKey);
-    if (open) {
+    const open = await openItemByDedupeKey(ctx, request.source, request.dedupeKey, deployment);
+    // A failed reinstall after success must reach the owner. Only the same result is a repeat.
+    if (open && deployment && open.kind === "done" && request.kind === "failure") {
+      await transitionItem(ctx, open, "resolved", {
+        actor,
+        at: now,
+        payload: { reason: "A later installation failed" },
+      });
+    } else if (open && (!deployment || open.kind === request.kind)) {
       const occurrenceCount = open.occurrenceCount + 1;
-      const urgency = await ownerUrgency(ctx, request);
-      const raised = raisesUrgency(open.urgency, urgency);
+      const { urgency, critical } = await ownerDelivery(ctx, request);
+      const raised = raisesUrgency(open.urgency, urgency) || (critical === true && !open.critical);
       await patchItemContent(ctx, open._id, {
         occurrenceCount,
         updatedAt: now,
-        ...(raised ? { urgency } : {}),
+        ...(raised ? { urgency, critical } : {}),
       });
       await appendItemEvent(ctx, open._id, "repeated", actor, now, {
         occurrenceCount,
@@ -620,11 +714,13 @@ export async function createItem(
     }
   }
 
+  const release = deployment ? await reconcileDeployment(ctx, deployment, request, now) : undefined;
   const id = await transitionItem(
     ctx,
     {
       create: {
         ...request,
+        ...release,
         body: request.body ?? "",
         links: request.links ?? [],
         context: request.context ?? {},
@@ -645,7 +741,9 @@ export const acceptMessage = internalMutation({
     tokenHash: v.string(),
     message: v.string(),
     title: v.optional(v.string()),
-    priority: v.optional(v.union(v.literal("normal"), v.literal("urgent"), v.literal("silent"))),
+    priority: v.optional(
+      v.union(v.literal("normal"), v.literal("urgent"), v.literal("silent"), v.literal("critical")),
+    ),
     links: createItemRequest.fields.links,
     idempotencyKey: v.optional(v.string()),
   },
@@ -662,7 +760,12 @@ export const acceptMessage = internalMutation({
         .unique();
       if (existing) return { id: existing._id, created: false };
     }
-    const urgency = priority === "urgent" ? "now" : priority === "silent" ? "whenever" : "today";
+    const urgency =
+      priority === "critical" || priority === "urgent"
+        ? "now"
+        : priority === "silent"
+          ? "whenever"
+          : "today";
     const id = await transitionItem(
       ctx,
       {
@@ -670,6 +773,7 @@ export const acceptMessage = internalMutation({
           source: sender.slug,
           kind: "fyi",
           urgency,
+          critical: priority === "critical" || undefined,
           title: title ?? sender.displayName,
           body: message,
           links: links ?? [],
@@ -1017,6 +1121,7 @@ export const inbox = internalQuery({
     const withHermes: ItemRecord[] = [];
     for (const item of active) {
       const record = await itemRecord(ctx, item);
+      if (!record.needsOwner && (record.brief.kind === "deployment" || item.message)) continue;
       (record.needsOwner ? needsYou : withHermes).push(record);
     }
 
@@ -1071,6 +1176,7 @@ export const graphAlert = internalQuery({
     return {
       alert: {
         generatorURL: alert.generatorURL,
+        memoryNode: memoryNode(alert.alertname, alert.node),
         labels: alert.labels,
         firedAt: alert.startsAt ?? alert.timestamp,
         resolvedAt: alert.status === "resolved" ? (alert.resolvedAt ?? alert.endsAt) : undefined,

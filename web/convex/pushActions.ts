@@ -1,5 +1,6 @@
 "use node";
 
+import { criticalAlertPayload } from "@maudecode/cowtail-protocol";
 import { connect, type IncomingHttpHeaders } from "node:http2";
 import { createPrivateKey, sign } from "node:crypto";
 
@@ -107,7 +108,10 @@ export function buildApnsPayload(args: SendApnsNotificationArgs): string {
         title: args.title,
         body: args.body,
       },
-      sound: "default",
+      sound:
+        extras.interruptionLevel === criticalAlertPayload["interruption-level"]
+          ? criticalAlertPayload.sound
+          : "default",
       "mutable-content": extras.mutableContent,
       "interruption-level": extras.interruptionLevel,
       "thread-id": extras.threadId,

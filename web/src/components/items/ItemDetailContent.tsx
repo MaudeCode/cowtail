@@ -84,7 +84,9 @@ function Standing({ item }: { item: ItemRecord }) {
         <div className="flex flex-wrap items-center gap-1.5">
           <Badge>{item.kind}</Badge>
           {item.urgency !== "whenever" && (
-            <Badge tone={urgencyTone[item.urgency]}>{item.urgency}</Badge>
+            <Badge tone={urgencyTone[item.urgency]}>
+              {item.critical ? "critical" : item.urgency}
+            </Badge>
           )}
           {/* The heading already says how a finished item ended. */}
           {item.state !== "open" && !item.outcome && item.state !== item.standing && (

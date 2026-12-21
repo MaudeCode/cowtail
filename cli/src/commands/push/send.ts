@@ -17,7 +17,7 @@ export class PushSendCommand extends JsonCommand {
     description: PUSH_SEND_DESCRIPTION,
   });
 
-  priority = Option.String("--priority", { description: "normal or urgent." });
+  priority = Option.String("--priority", { description: "normal, urgent or critical." });
   source = Option.String("--source", {
     description: "Registered sender slug. Defaults to manual.",
   });

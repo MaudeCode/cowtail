@@ -175,3 +175,64 @@ test("graph is unavailable with a reason when Prometheus fails", async () => {
 
   expect([body.available, body.reason]).toEqual([false, "Prometheus query failed with status 503"]);
 });
+
+test("a node pressure alert shows usage and its largest pods at the same instant", async () => {
+  const t = newBackend();
+  const id = await seedAlertItem(t, {
+    alertname: "NodeMemoryPressure",
+    node: "node-2",
+    generatorURL: graphUrl(
+      "(1 - node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes) * 100 > 90",
+    ),
+    startsAt: NOW - HOUR,
+  });
+  const sample = (metric: Record<string, string>, value: string) => ({
+    metric,
+    values: [[NOW / 1000, value]],
+  });
+  const calls = stubPrometheus(() =>
+    Response.json({
+      status: "success",
+      data: {
+        result:
+          calls.length === 1
+            ? [sample({ nodename: "node-2" }, "92.5")]
+            : [
+                sample({ nodename: "node-2" }, "1024"),
+                sample({ namespace: "media", pod: "player" }, "200"),
+                sample({ namespace: "api", pod: "web" }, "500"),
+                sample({ namespace: "api", pod: "bad" }, "NaN"),
+              ],
+      },
+    }),
+  );
+  const result = await graph(t, id);
+  expect(calls.map((call) => call.searchParams.get("query"))).toEqual([
+    expect.stringContaining('nodename="node-2"'),
+    expect.stringContaining('node="node-2"'),
+  ]);
+  expect(result.threshold).toEqual({ op: ">", value: 90 });
+  expect(result.memory).toEqual({
+    usedPercent: 92.5,
+    availableBytes: 1024,
+    sampledAt: NOW,
+    consumers: [
+      { pod: "api/web", bytes: 500 },
+      { pod: "media/player", bytes: 200 },
+    ],
+  });
+});
+
+test("a missing pod metric leaves the measured node trend intact", async () => {
+  const t = newBackend();
+  const id = await seedAlertItem(t, { alertname: "NodeMemoryPressure", node: "node-2" });
+  const calls = stubPrometheus(() =>
+    calls.length === 1
+      ? Response.json({
+          status: "success",
+          data: { result: [{ metric: { nodename: "node-2" }, values: [[NOW / 1000, "94"]] }] },
+        })
+      : new Response(null, { status: 503 }),
+  );
+  expect((await graph(t, id)).memory).toEqual({ usedPercent: 94, sampledAt: NOW, consumers: [] });
+});

@@ -12,6 +12,7 @@ import { sourceInfoSchema } from "./sources.ts";
 
 export const itemKinds = ["alert", "failure", "approval", "question", "fyi", "done"] as const;
 export const itemUrgencies = ["now", "today", "whenever"] as const;
+export const deliveryPriorities = ["critical", ...itemUrgencies] as const;
 export const itemStates = ["open", "acked", "snoozed", "resolved", "expired"] as const;
 export const itemEventTypes = [
   "created",
@@ -130,7 +131,34 @@ export const incidentSummarySchema = z.object({
   durationMs: z.number().int().nonnegative(),
 });
 
+// One interpretation of an event for the reader, the Inbox and the push planner.
+// Producers still send their original title, body and context.
+export const messageKinds = ["deployment", "decision", "alert", "message", "task"] as const;
+export const messageLanes = ["attention", "following", "settled", "recent"] as const;
+export const messageResults = ["succeeded", "failed", "recovered"] as const;
+
+export const messageLaneSchema = z.enum(messageLanes).meta({ id: "MessageLane" });
+export const messageBriefSchema = z
+  .object({
+    kind: z.enum(messageKinds),
+    lane: messageLaneSchema,
+    summary: z.string(),
+    recommendation: z.string().optional(),
+    impact: z.string().optional(),
+    target: z.string().optional(),
+    version: z.string().optional(),
+    previousVersion: z.string().optional(),
+    result: z.enum(messageResults).optional(),
+    repeats: z.number().int().positive().optional(),
+    expiresAt: timestampSchema.optional(),
+    related: z.number().int().positive().optional(),
+  })
+  .meta({ id: "MessageBrief" });
+export type MessageBrief = z.infer<typeof messageBriefSchema>;
+
 export const itemRecordSchema = z.object({
+  brief: messageBriefSchema.optional(),
+  critical: z.boolean().optional(),
   id: nonEmptyStringSchema,
   source: nonEmptyStringSchema,
   sourceInfo: sourceInfoSchema,
@@ -147,6 +175,15 @@ export const itemRecordSchema = z.object({
   actions: z.array(itemActionSchema),
   replyTo: itemReplyToSchema.optional(),
   alertId: nonEmptyStringSchema.optional(),
+  // Independent of the owner's acknowledgement and the investigation's disposition.
+  alertSignal: z
+    .object({
+      name: nonEmptyStringSchema,
+      firing: z.boolean(),
+      since: timestampSchema,
+      memoryNode: nonEmptyStringSchema.optional(),
+    })
+    .optional(),
   investigationJobId: nonEmptyStringSchema.optional(),
   expiresAt: timestampSchema.optional(),
   snoozedUntil: timestampSchema.optional(),
@@ -243,7 +280,7 @@ export const priorOccurrenceSchema = z.object({
 export const itemCreateRequestSchema = z.object({
   source: itemSourceSchema.optional(),
   kind: itemKindSchema,
-  urgency: itemUrgencySchema,
+  urgency: z.enum(deliveryPriorities),
   title: nonEmptyStringSchema.max(500),
   body: z.string().max(20_000).optional(),
   links: z.array(itemLinkSchema).max(20).optional(),
@@ -261,7 +298,7 @@ export const itemCreateRequestSchema = z.object({
 export const messageSendRequestSchema = z.strictObject({
   message: nonEmptyStringSchema.max(20_000),
   title: nonEmptyStringSchema.max(500).optional(),
-  priority: z.enum(["normal", "urgent", "silent"]).optional(),
+  priority: z.enum(["normal", "urgent", "silent", "critical"]).optional(),
   links: z.array(itemLinkSchema).max(20).optional(),
   idempotencyKey: nonEmptyStringSchema.max(500).optional(),
 });
@@ -532,6 +569,17 @@ export const itemGraphResponseSchema = z.object({
   available: z.boolean(),
   reason: z.string().optional(),
   range: itemGraphRangeSchema,
+  // The series is node usage in percent. Supplemental samples belong to this node and instant.
+  memory: z
+    .object({
+      usedPercent: z.number().min(0).max(100),
+      sampledAt: timestampSchema,
+      availableBytes: z.number().nonnegative().optional(),
+      consumers: z
+        .array(z.object({ pod: nonEmptyStringSchema, bytes: z.number().nonnegative() }))
+        .max(3),
+    })
+    .optional(),
   query: z.string().optional(),
   from: timestampSchema.optional(),
   to: timestampSchema.optional(),

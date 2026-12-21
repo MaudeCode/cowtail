@@ -16,7 +16,9 @@ final class HostedSignInTests: XCTestCase {
     func testSigningOutFromSettingsReturnsToSignIn() throws {
         let screen = try HostedScreen.root(.signedInWithOIDC, settings: true)
         defer { screen.close() }
+        try screen.activate("settings.page.account")
         try screen.activate("button.settings.sign-out")
+        try screen.confirmAlert(title: "Sign out of Cowtail?", message: nil, action: "Sign out")
         screen.assertVisible(["button.sign-in.oidc"])
         // The outgoing tabs stay in the hierarchy while the root swaps.
         XCTAssertTrue(HostedScreen.waitUntil { screen.firstView(ofType: UITabBar.self) == nil },

@@ -1570,3 +1570,122 @@ describe("message delivery", () => {
     });
   });
 });
+
+describe("deployment notifications", () => {
+  function report(t: Backend, version: string, kind: "done" | "failure", repository = "tools") {
+    return createItem(t, {
+      source: "cron",
+      kind,
+      urgency: kind === "failure" ? "now" : "today",
+      title: `Relay ${version} ${kind}`,
+      context: { app: "Relay", tag: version },
+      dedupeKey: `deployer:Relay:${repository}:${version}`,
+    });
+  }
+
+  test("a retry recovers only its own installation and preserves the last installed version", async () => {
+    const t = await newBackendWithSources("cron");
+    await report(t, "v1", "done");
+    const failed = await report(t, "v2", "failure");
+    const other = await report(t, "v2", "failure", "other");
+    const next = await report(t, "v2", "done");
+    expect((await getItem(t, failed)).item.state).toBe("resolved");
+    expect((await getItem(t, other)).item.state).toBe("open");
+    expect((await getItem(t, next)).item.brief).toMatchObject({
+      kind: "deployment",
+      previousVersion: "v1",
+      version: "v2",
+      result: "recovered",
+    });
+    const page = (await request(t, "/api/me/messages", { bearer: await ownerSession(t) })).json as {
+      messages: { id: string; itemId: string; unread: boolean }[];
+      highlights: unknown;
+    };
+    const message = (id: string) => page.messages.find((m) => m.itemId === id)!;
+    expect(message(failed).unread).toBe(false);
+    expect(page.highlights).toEqual([
+      { lane: "attention", ids: [message(other).id] },
+      { lane: "settled", ids: [message(next).id] },
+    ]);
+  });
+
+  test("a new failure after success is a fresh interruption, repeated failures are one thread", async () => {
+    const t = await newBackendWithSources("cron");
+    await report(t, "v2", "done");
+    const failure = await report(t, "v2", "failure");
+    await report(t, "v2", "failure");
+    expect((await getItem(t, failure)).item.brief).toMatchObject({
+      result: "failed",
+      repeats: 2,
+      lane: "attention",
+    });
+    expect(pushTitles()).toEqual(["Relay v2 failure"]);
+  });
+});
+
+test("an expired decision never escapes a delayed delivery batch", async () => {
+  const t = await newBackendWithSources("cron");
+  const id = await createItem(t, {
+    kind: "approval",
+    title: "Restart?",
+    urgency: "today",
+    expiresAt: NOW + MINUTE,
+    actions: [{ type: "approve" }, { type: "deny" }],
+  });
+  await advance(t, 5 * MINUTE, { only: [] });
+  expect(pushTitles()).toEqual([]);
+  expect(await decisions(t, id)).toContainEqual(
+    expect.objectContaining({ decision: "skipped", why: "handled" }),
+  );
+});
+
+describe("critical delivery", () => {
+  test("a sender can page immediately on every send route and an ordinary urgent send stays time sensitive", async () => {
+    const t = await newBackendWithSources("cron");
+    const registration = await request(t, "/api/sources", {
+      method: "POST",
+      bearer: SERVICE,
+      body: { slug: "cluster-monitor", displayName: "Cluster monitor" },
+    });
+    const bearer = (registration.json as { token: string }).token;
+    const send = async () =>
+      request(t, "/api/messages", {
+        method: "POST",
+        bearer,
+        body: { message: "Cluster unavailable", priority: "critical", idempotencyKey: "outage-1" },
+      });
+    const first = await send();
+    expect(first.status).toBe(200);
+    expect((await send()).json).toEqual({ ...(first.json as object), created: false });
+    await advance(t, 1, { only: [] });
+    await createItem(t, { kind: "failure", urgency: "critical", title: "Lost quorum" });
+    for (const priority of ["critical", "urgent"]) {
+      const result = await request(t, "/api/push/send", {
+        method: "POST",
+        bearer: SERVICE,
+        body: { userId: OWNER, priority, title: "Storage", body: "Down" },
+      });
+      expect(result.status).toBe(200);
+    }
+    expect(alertPushes().map((p) => p.aps)).toMatchObject(
+      ["critical", "critical", "critical", "time-sensitive"].map((interruptionLevel) => ({
+        interruptionLevel,
+      })),
+    );
+  });
+
+  test("a specific rule wins over the sender and critical delivery can be removed", async () => {
+    const t = await newBackendWithSources("cron");
+    const urgencyOverrides = { hermes: "now", "hermes:approval": "now" };
+    await setPreferences(t, { urgencyOverrides, criticalOverrides: ["hermes"] });
+    await createItem(t, { kind: "failure", urgency: "today" });
+    await createItem(t, { kind: "approval", urgency: "critical" });
+    await setPreferences(t, { urgencyOverrides, criticalOverrides: [] });
+    await createItem(t, { kind: "failure", urgency: "critical" });
+    expect(alertPushes().map((p) => p.aps)).toMatchObject([
+      { interruptionLevel: "critical" },
+      { interruptionLevel: "time-sensitive" },
+      { interruptionLevel: "time-sensitive" },
+    ]);
+  });
+});

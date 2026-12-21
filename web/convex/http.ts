@@ -130,7 +130,7 @@ import { alertLifecycleDedupeKey, alertmanagerFingerprint } from "./alertLifecyc
 import { previewDeviceToken } from "./deviceTokenPreview";
 import { hermesHookItem } from "./hermesHooks";
 import { itemErrorCode } from "./items";
-import { itemGraph, type RangeSeries } from "./itemGraph";
+import { itemGraph, nodeMemoryUsage, type RangeSeries } from "./itemGraph";
 import { expireWindowSilences, silenceWindow } from "./maintenance";
 import { resolveItemStatsRange, resolveRangeStart } from "./itemStats";
 import {
@@ -798,9 +798,7 @@ async function fetchClusterHealth(): Promise<HealthResponse> {
     promQuery(
       '(1 - avg by(instance) (rate(node_cpu_seconds_total{mode="idle"}[5m]))) * 100 * on(instance) group_left(nodename) node_uname_info',
     ),
-    promQuery(
-      "(1 - node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes) * 100 * on(instance) group_left(nodename) node_uname_info",
-    ),
+    promQuery(nodeMemoryUsage),
     promQuery('kube_node_status_condition{condition="Ready",status="true"}'),
     promQuery("ceph_health_status"),
     promQuery("ceph_cluster_total_bytes"),
@@ -1687,6 +1685,7 @@ app.post("/api/items", async (c) => {
 
   const result = await c.env.runMutation((internal as any).items.create, {
     ...parsed.data,
+    ...(parsed.data.urgency === "critical" ? { urgency: "now", critical: true } : {}),
     source,
     now: Date.now(),
   });
@@ -2859,6 +2858,7 @@ app.post("/api/push/register", async (c) => {
     environment: parsed.data.environment ?? configuredApnsEnvironment(),
     enabled: true,
     deviceName: nonEmptyString(parsed.data.deviceName),
+    criticalAlerts: parsed.data.criticalAlerts === true,
     lastSeenAt: Date.now(),
   });
 
@@ -2894,16 +2894,22 @@ app.get("/api/me/notification-preferences", async (c) => {
   const auth = await requireAppSession(c);
   if ("error" in auth) return auth.error;
 
-  const { dailyRoundupEnabled, quietHours, urgencyOverrides, requireAuthForApprovals } =
-    await c.env.runQuery(internal.notificationPreferences.getEffectiveForUser, {
-      userId: auth.userId,
-    });
+  const {
+    dailyRoundupEnabled,
+    quietHours,
+    urgencyOverrides,
+    criticalOverrides,
+    requireAuthForApprovals,
+  } = await c.env.runQuery(internal.notificationPreferences.getEffectiveForUser, {
+    userId: auth.userId,
+  });
 
   return c.json(
     preferencesResponse({
       dailyRoundupEnabled,
       quietHours,
       urgencyOverrides,
+      criticalOverrides,
       requireAuthForApprovals,
     }),
   );

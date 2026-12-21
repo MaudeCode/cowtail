@@ -30,7 +30,9 @@ export class NotifyCommand extends JsonCommand {
     description: `Required. alert, failure, approval, question, fyi or done.`,
   });
 
-  urgency = Option.String(`--urgency`, { description: `Required. now, today or whenever.` });
+  urgency = Option.String(`--urgency`, {
+    description: `Required. critical, now, today or whenever.`,
+  });
 
   body = Option.String(`--body`, { description: `Markdown body.` });
 

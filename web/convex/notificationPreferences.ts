@@ -16,13 +16,20 @@ import { sourceBySlug, registeredSourceInfo, sourceInfoValidator } from "./sourc
 import { cowtailOwnerUserId } from "./owner";
 import { parseWorkloadKey, WORKLOAD_SOURCE, type WorkloadName } from "./workloads";
 
-export async function effectiveUserUrgency(
+// Specific rules win, including an explicit downgrade from a sender-requested critical alert.
+export async function effectiveDelivery(
   ctx: QueryCtx,
   userId: string | undefined,
-  item: Pick<Doc<"items">, "source" | "kind" | "urgency">,
+  item: Pick<Doc<"items">, "source" | "kind" | "urgency" | "critical">,
 ) {
-  const overrides = userId ? (await preferencesRow(ctx, userId))?.urgencyOverrides : undefined;
-  return overrides?.[`${item.source}:${item.kind}`] ?? overrides?.[item.source] ?? item.urgency;
+  const prefs = userId ? await preferencesRow(ctx, userId) : null;
+  const overrides = prefs?.urgencyOverrides;
+  const specific = `${item.source}:${item.kind}`;
+  const rule = overrides && [specific, item.source].find((key) => Object.hasOwn(overrides, key));
+  const urgency = rule && overrides ? overrides[rule] : item.urgency;
+  const critical =
+    urgency === "now" && (rule ? prefs?.criticalOverrides?.includes(rule) : item.critical);
+  return { urgency, critical: critical || undefined };
 }
 
 const defaults = { notificationsEnabled: true, allowUrgentWhileMuted: true, alertOnce: true };
@@ -400,6 +407,7 @@ export function effectivePreferences(
     dailyRoundupEnabled: row?.dailyRoundupEnabled ?? false,
     quietHours: row?.quietHours ?? null,
     urgencyOverrides: row?.urgencyOverrides ?? {},
+    ...(row?.criticalOverrides?.length ? { criticalOverrides: row.criticalOverrides } : {}),
     requireAuthForApprovals: row?.requireAuthForApprovals ?? false,
   };
 }
@@ -476,14 +484,18 @@ export const upsertForUser = internalMutation({
     dailyRoundupEnabled: v.optional(v.boolean()),
     quietHours: v.optional(v.union(quietHoursValidator, v.null())),
     urgencyOverrides: v.optional(v.record(v.string(), itemUrgencyValidator)),
+    criticalOverrides: v.optional(v.array(v.string())),
     requireAuthForApprovals: v.optional(v.boolean()),
   },
   handler: async (ctx, { userId, quietHours, ...update }) => {
     const existing = await preferencesRow(ctx, userId);
     const now = Date.now();
     // `null` clears quiet hours; a field left out keeps what is stored.
+    const priorities = update.urgencyOverrides ?? existing?.urgencyOverrides ?? {};
+    const critical = update.criticalOverrides ?? existing?.criticalOverrides ?? [];
     const patch = {
       ...update,
+      criticalOverrides: [...new Set(critical)].filter((key) => priorities[key] === "now"),
       ...(quietHours === undefined ? {} : { quietHours: quietHours ?? undefined }),
       updatedAt: now,
     };

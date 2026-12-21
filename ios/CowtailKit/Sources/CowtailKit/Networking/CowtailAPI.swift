@@ -186,7 +186,8 @@ actor CowtailAPI: CowtailAPIClient, AuthAPIClient {
         credential: PushCredential,
         deviceToken: String,
         environment: String,
-        deviceName: String
+        deviceName: String,
+        criticalAlerts: Bool
     ) async throws -> PushRegistrationResponse {
         guard let pushEnvironment = Components.Schemas.PushRegisterRequest.EnvironmentPayload(rawValue: environment) else {
             throw CowtailAPIError.requestFailed("Invalid APNS environment: \(environment)")
@@ -199,7 +200,8 @@ actor CowtailAPI: CowtailAPIClient, AuthAPIClient {
                     deviceToken: deviceToken,
                     platform: "ios",
                     environment: pushEnvironment,
-                    deviceName: deviceName
+                    deviceName: deviceName,
+                    criticalAlerts: criticalAlerts ? true : nil
                 )
             )
         )
@@ -1106,6 +1108,9 @@ struct AppNotificationPreferences: Equatable, Sendable {
         }
         urgencyOverrides = preferences.urgencyOverrides.additionalProperties.compactMapValues {
             ItemUrgency(rawValue: $0.rawValue)
+        }
+        for key in preferences.criticalOverrides ?? [] where urgencyOverrides[key] == .now {
+            urgencyOverrides[key] = .critical
         }
         urgencyOverrideOrder = response.urgencyOverrideOrder ?? Array(urgencyOverrides.keys)
     }

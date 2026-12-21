@@ -10,7 +10,7 @@ export class SendCommand extends JsonCommand {
   static paths = [["send"]];
   message = Option.String({ name: "message" });
   title = Option.String("--title", { description: "Optional heading." });
-  priority = Option.String("--priority", { description: "normal, urgent or silent." });
+  priority = Option.String("--priority", { description: "normal, urgent, critical or silent." });
   links = Option.Array("--link", { description: "A labeled link as label=url. Repeatable." });
   idempotencyKey = Option.String("--idempotency-key", {
     description: "Reuse this key when retrying the same message.",

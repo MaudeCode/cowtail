@@ -13,6 +13,7 @@ final class MailboxStore {
 
     private(set) var filter = MailboxFilter()
     private(set) var messages: [MailboxMessage] = []
+    private(set) var highlights: MailboxHighlights = []
     /// The server's unread total as last read. Nil until the first read.
     private var serverUnreadCount: Int?
     private(set) var historyPending = false
@@ -167,6 +168,7 @@ final class MailboxStore {
         senderWriteGeneration += 1
         filter = MailboxFilter()
         messages = []
+        highlights = []
         serverUnreadCount = nil
         historyPending = false
         receivedAt = nil
@@ -229,6 +231,7 @@ final class MailboxStore {
             offeredReadAll = nil
             cursor = nil
             messages = []
+            highlights = []
             receivedAt = nil
             listError = nil
             listGeneration += 1
@@ -252,6 +255,7 @@ final class MailboxStore {
             var loaded: [MailboxMessage] = []
             var next: String?
             var first: MailboxPage?
+            var leadingHighlights: MailboxHighlights = []
             var requests = 0
             // The server searches after it pages, so a page can hold no match yet still continue.
             repeat {
@@ -262,6 +266,9 @@ final class MailboxStore {
                     sessionToken: token
                 )
                 first = first ?? page
+                if leadingHighlights.isEmpty {
+                    leadingHighlights = page.highlights
+                }
                 loaded += page.messages
                 next = page.nextCursor
                 requests += 1
@@ -282,6 +289,7 @@ final class MailboxStore {
                 }
             }
             cursor = next
+            highlights = leadingHighlights
             // A write answered since this read began carried a newer count.
             let unread = taken == readsSettled ? first.unreadCount : serverUnreadCount ?? first.unreadCount
             serverUnreadCount = unread

@@ -123,8 +123,15 @@ export const notificationPreferencesSchema = z.object({
   dailyRoundupEnabled: z.boolean(),
   quietHours: quietHoursSchema.nullable(),
   urgencyOverrides: urgencyOverridesSchema,
+  // Only matching "now" rules are eligible. Absent on older servers and clients.
+  criticalOverrides: z.array(itemSourceSchema).max(100).optional(),
   requireAuthForApprovals: z.boolean(),
 });
+
+export const criticalAlertPayload = {
+  "interruption-level": "critical",
+  sound: { critical: 1, name: "default", volume: 1 },
+} as const;
 
 // Message-only and batch pushes report dismissal without offering item actions.
 export const mailboxNotificationCategory = "MAILBOX";

@@ -119,7 +119,7 @@ final class HostedScreen {
         }
     }
 
-    func confirmAlert(title: String, message: String, action: String, file: StaticString = #filePath, line: UInt = #line) throws {
+    func confirmAlert(title: String, message: String?, action: String, file: StaticString = #filePath, line: UInt = #line) throws {
         func alert() -> UIAlertController? {
             var controller = window.rootViewController
             while let presented = controller?.presentedViewController {

@@ -4,12 +4,12 @@ import SwiftUI
 /// belongs to an item links to the item and carries its actions.
 struct MessageDetailView: View {
     let id: String
-    var showSenders: (() -> Void)?
+    var showsNavigation = false
+    @EnvironmentObject private var router: UniversalLinkRouter
 
     @Environment(MailboxStore.self) private var mailbox
     @Environment(CowtailStore.self) private var store
     @Environment(\.cowtailPalette) private var palette
-    @Environment(\.cowtailMotion) private var motion
     @State private var opened: String?
 
     var body: some View {
@@ -65,41 +65,31 @@ struct MessageDetailView: View {
 
     private func page(_ message: MailboxMessage, detail: MailboxMessageDetail?) -> some View {
         let item = message.itemID.flatMap { store.details[$0] }
-        // An item's links follow its card. Without the item, the message's own links show.
-        let itemIsMissing = message.itemID.map { store.detailErrors[$0] != nil } ?? true
-        let links = itemIsMissing ? detail?.links ?? [] : []
+        let links = detail?.links ?? []
+        let brief = item?.item.brief ?? message.brief
         return CowtailScreen(title: "", identifier: "screen.message", titleDisplayMode: .inline) {
-            EmptyView()
-        } actions: {
-            if let showSenders {
-                CowtailIconButton(title: "Show senders", systemImage: "person.2", style: .borderless, action: showSenders)
-            }
-            ReadToggle(message: message)
-                .accessibilityIdentifier("button.message.read")
-            MuteSenderButton(sender: message.sender)
-            if let workload = message.workload {
-                MuteWorkloadButton(sender: message.sender, workload: workload)
-            }
-        } content: {
             SenderTitle(
                 iconURL: message.sender.iconURL,
                 symbol: message.sender.symbol,
                 name: message.sender.name,
                 detail: message.receivedAt.formatted(date: .abbreviated, time: .shortened),
-                title: message.hasTitle ? message.title : nil,
+                title: brief?.kind == .deployment ? brief?.target ?? message.title : message.hasTitle ? message.title : nil,
                 titleIdentifier: "text.message.title"
             ) {
-                if let status = message.itemStatus {
-                    ItemStatusMark(status: status)
+                if showsNavigation {
+                    navigation
                 }
                 if let sender = mailbox.sender(message.sender.slug), sender.mode != .all {
                     CowtailStatusBadge(title: sender.status(), systemImage: "bell.slash")
                         .accessibilityIdentifier("chip.message.sender-mode")
                 }
             }
+            if let brief, brief.kind == .deployment {
+                DeploymentResult(brief: brief)
+            }
             // A message that is one line of text reads as its own headline.
-            Text(detail?.body ?? message.bodyPreview)
-                .cowtailFont(message.hasTitle ? 17 : 22, weight: message.hasTitle ? .regular : .semibold)
+            Text(ItemFormat.inline(detail?.body ?? message.bodyPreview))
+                .cowtailFont(message.hasTitle ? 16 : 22, weight: message.hasTitle ? .regular : .semibold)
                 .lineSpacing(3)
                 .foregroundStyle(palette.ink)
                 .textSelection(.enabled)
@@ -107,7 +97,7 @@ struct MessageDetailView: View {
                 .padding(.top, message.hasTitle ? 10 : 20)
                 .accessibilityIdentifier("text.message.body")
 
-            if let delivery = detail?.delivery {
+            if let delivery = detail?.delivery, delivery.outcome != .sent {
                 Label(delivery.line(sender: message.sender.name), systemImage: delivery.symbol)
                     .cowtailFont(13, weight: .medium)
                     .foregroundStyle(delivery.outcome == .failed ? palette.accent : palette.mutedInk)
@@ -123,7 +113,11 @@ struct MessageDetailView: View {
             }
             if let item {
                 // The item's page, here: where it stands, what was done, and its timeline.
-                ItemDetailContent(detail: item, showsBody: false)
+                ItemDetailContent(
+                    detail: item,
+                    showsBody: item.item.kind == .approval && item.item.body != (detail?.body ?? message.bodyPreview),
+                    inMessage: true
+                )
             } else if !links.isEmpty {
                 FlowLayout(spacing: 8) {
                     ForEach(links, id: \.self) { link in
@@ -133,23 +127,77 @@ struct MessageDetailView: View {
                 .padding(.top, 14)
             }
             if let earlier = detail?.earlier, !earlier.isEmpty {
-                CowtailSectionHeader(title: "Earlier from \(message.sender.name)")
-                ForEach(earlier) { previous in
-                    MessageRow(message: previous, isEarlier: true)
+                DisclosureGroup("Earlier from \(message.sender.name)") {
+                    ForEach(earlier) { previous in
+                        MessageRow(message: previous, isEarlier: true)
+                    }
                 }
+                .cowtailFont(15, weight: .medium)
+                .padding(.top, 22)
             }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             VStack(spacing: 0) {
                 SenderUndoBar()
-                if let item {
-                    ItemActionArea(item: item.item)
-                }
+                ItemActionArea(item: item?.item, message: message)
             }
         }
-        // The preview remains visible while the full text and actions arrive.
-        .animation(motion, value: item == nil)
-        .animation(motion, value: detail == nil)
+    }
+    /// Step through the visible sidebar without building a stack of unrelated messages.
+    private var navigation: some View {
+        HStack(spacing: 0) {
+            CowtailIconButton(title: "Back to briefing", systemImage: "rectangle.split.3x1", style: .borderless) {
+                router.openInbox()
+            }
+            .accessibilityIdentifier("button.message.briefing")
+            if let index = mailbox.messages.firstIndex(where: { $0.id == id }) {
+                adjacent(index - 1, title: "Newer message", symbol: "chevron.up")
+                adjacent(index + 1, title: "Older message", symbol: "chevron.down")
+            }
+        }
+    }
+
+    private func adjacent(_ index: Int, title: String, symbol: String) -> some View {
+        let target = mailbox.messages.indices.contains(index) ? mailbox.messages[index].id : nil
+        return CowtailIconButton(title: title, systemImage: symbol, style: .borderless) {
+            if let target {
+                router.openMessage(target)
+            }
+        }
+        .disabled(target == nil)
+    }
+}
+
+/// The release stream is identified by the producer, including the repository and host when supplied.
+struct DeploymentResult: View {
+    let brief: MessageBrief
+    @Environment(\.cowtailPalette) private var palette
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Label(brief.resultLabel, systemImage: brief.symbol)
+                .cowtailFont(16, weight: .semibold)
+                .foregroundStyle(brief.tint(palette))
+                .accessibilityIdentifier("text.deployment.result")
+            FlowLayout(spacing: 10) {
+                if let previous = brief.previousVersion, previous != brief.version {
+                    Text(previous).foregroundStyle(palette.mutedInk)
+                    Image(systemName: "arrow.right").foregroundStyle(palette.mutedInk)
+                }
+                if let version = brief.version {
+                    Text(version).fontWeight(.semibold)
+                }
+            }
+            .cowtailFont(20, design: .monospaced)
+            if let changes = brief.impact {
+                Text("What changed").cowtailFont(15, weight: .semibold)
+                Text(ItemFormat.inline(changes)).cowtailFont(16)
+            }
+            if let next = brief.recommendation {
+                Text(ItemFormat.inline(next)).cowtailFont(15)
+            }
+        }
+        .padding(.top, 18)
     }
 }
 

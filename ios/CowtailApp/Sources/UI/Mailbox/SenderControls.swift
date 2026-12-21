@@ -30,6 +30,7 @@ struct MuteSenderButton: View {
                 Task { await mailbox.toggleMute(slug: sender.slug) }
             }
             .accessibilityIdentifier(identifier)
+            .help(isMuted ? "Unmute \(sender.name)" : "Mute \(sender.name)")
         } else if style == .toolbar {
             Menu {
                 durations(options)
@@ -39,6 +40,7 @@ struct MuteSenderButton: View {
                 Task { await mailbox.toggleMute(slug: sender.slug) }
             }
             .accessibilityIdentifier(identifier)
+            .help("Mute \(sender.name) or hold to choose a duration")
         } else {
             Menu("Mute \(sender.name)", systemImage: "bell.slash") {
                 durations(options)
@@ -152,15 +154,15 @@ struct ServiceSortMenu: View {
                 Text("Most notifications").tag(SenderPreference.Sort.notifications)
             }
         } label: {
-            Image(systemName: "line.3.horizontal.decrease")
-                .font(.body.weight(.semibold))
+            Label("Sort", systemImage: "arrow.up.arrow.down")
+                .font(.subheadline.weight(.medium))
                 .foregroundStyle(palette.ink)
                 .frame(minWidth: 44, minHeight: 44)
                 .contentShape(.rect)
         }
-        .accessibilityLabel("Filter")
+        .accessibilityLabel("Sort senders")
         .accessibilityValue(mailbox.senderSort == .name ? "By name" : "Most notifications")
-        .help("Filter")
+        .help("Sort senders")
         .accessibilityIdentifier("button.settings.services-filter")
     }
 }
@@ -182,7 +184,7 @@ struct ServicePreferenceRows: View {
         if let error = mailbox.sendersError {
             note(error)
         } else if mailbox.senders.isEmpty {
-            Text("No service has sent a message yet.")
+            Text("No senders")
                 .cowtailFont(15)
                 .foregroundStyle(palette.mutedInk)
                 .cowtailRow()
@@ -206,18 +208,6 @@ struct ServicePreferenceRows: View {
                     senderLabel(service)
                 }
                 Spacer(minLength: 8)
-                if select == nil, service.mutedUntil != nil {
-                    Text(service.status())
-                        .cowtailFont(13)
-                        .foregroundStyle(palette.mutedInk)
-                        .accessibilityIdentifier("text.service.\(service.id).until")
-                }
-                Text(service.notificationCount, format: .number)
-                    .cowtailFont(select == nil ? 13 : 18, weight: select == nil ? .regular : .semibold, design: .rounded)
-                    .monospacedDigit()
-                    .foregroundStyle(palette.mutedInk)
-                    .accessibilityLabel(Self.countLabel(service))
-                    .accessibilityIdentifier("text.service.\(service.id).count")
                 notificationsControl(service)
                     .accessibilityIdentifier("toggle.service.\(service.id)")
             }
@@ -242,7 +232,7 @@ struct ServicePreferenceRows: View {
                         .accessibilityIdentifier("toggle.service.\(service.id).alert-once")
                 }
                 ForEach(service.mutedWorkloads, id: \.key) { workload in
-                    Toggle(workload.name, isOn: Binding(get: { workload.notificationsEnabled }, set: { _ in
+                    Toggle("Alerts for \(workload.name)", isOn: Binding(get: { workload.notificationsEnabled }, set: { _ in
                         Task { await mailbox.toggleMute(slug: service.id, workload: workload) }
                     }))
                     .cowtailFont(15)
@@ -263,11 +253,17 @@ struct ServicePreferenceRows: View {
             .accessibilityHidden(true)
         VStack(alignment: .leading, spacing: 3) {
             Text(service.sender.name).cowtailFont(16, weight: .semibold)
-            if select != nil {
+            if !service.notificationsEnabled {
                 Text(service.status())
-                    .cowtailFont(13)
-                    .foregroundStyle(palette.mutedInk)
+                    .cowtailFont(13, weight: .medium)
+                    .foregroundStyle(palette.warning)
+                    .accessibilityIdentifier("text.service.\(service.id).until")
             }
+            Text(Self.countLabel(service))
+                .cowtailFont(13)
+                .monospacedDigit()
+                .foregroundStyle(palette.mutedInk)
+                .accessibilityIdentifier("text.service.\(service.id).count")
         }
     }
 
@@ -280,12 +276,18 @@ struct ServicePreferenceRows: View {
                     Task { await mailbox.setSender(.notificationsEnabled, false, slug: service.id, end: .after(duration)) }
                 }
             } label: {
-                Toggle(service.sender.name, isOn: .constant(true))
-                    .labelsHidden()
-                    .allowsHitTesting(false)
+                Label("Mute", systemImage: "bell.slash")
+                    .cowtailFont(14, weight: .medium)
+                    .frame(minHeight: 44)
             }
-            .accessibilityLabel(service.sender.name)
-            .accessibilityValue("On")
+            .accessibilityLabel("Mute \(service.sender.name)")
+            .accessibilityHint("Choose how long to mute this sender")
+        } else if !service.notificationsEnabled {
+            Button("Unmute") { Task { await mailbox.setSender(.notificationsEnabled, true, slug: service.id) } }
+                .cowtailFont(14, weight: .medium)
+                .foregroundStyle(palette.info)
+                .frame(minHeight: 44)
+                .accessibilityLabel("Unmute \(service.sender.name)")
         } else {
             Toggle(service.sender.name, isOn: binding(.notificationsEnabled, service.notificationsEnabled, service))
                 .labelsHidden()
@@ -294,8 +296,8 @@ struct ServicePreferenceRows: View {
 
     private static func countLabel(_ service: SenderPreference) -> String {
         let notifications = service.notificationCount == 1 ? "1 notification" : "\(service.notificationCount) notifications"
-        let resends = service.resendCount == 1 ? "1 re-send" : "\(service.resendCount) re-sends"
-        return "\(notifications), \(resends)"
+        guard service.resendCount > 0 else { return notifications }
+        return "\(notifications) · \(service.resendCount) repeat\(service.resendCount == 1 ? "" : "s")"
     }
 
     private func binding(_ field: SenderPreference.Field, _ value: Bool, _ service: SenderPreference) -> Binding<Bool> {

@@ -276,3 +276,73 @@ describe("the handled-message backfill", () => {
     expect((await inbox(t)).badge).toBe(1);
   });
 });
+
+test("alert mail shows the readable rule name and omits unrelated sender history", async () => {
+  const t = await newBackendWithSources("cron");
+  await t.run(async (ctx) => {
+    await insertAlert(ctx, alertFields({ timestamp: NOW - 1 }), { actor: "test", now: NOW - 1 });
+    await insertAlert(
+      ctx,
+      alertFields({ timestamp: NOW, alertname: "NodeMemoryPressure", node: "node-2" }),
+      { actor: "test", now: NOW },
+    );
+  });
+  const message = (await inbox(t)).messages[0];
+  expect(message).toMatchObject({
+    receivedDate: "2026-12-03",
+    title: "High memory usage on node-2",
+  });
+  const detail = await request(t, `/api/me/messages/${message.id}`, { bearer: await owner(t) });
+  expect(mailboxMessageResponseSchema.parse(detail.json).message.earlier).toEqual([]);
+});
+
+test("a repeated firing updates one read receipt and recovery moves it out of active work", async () => {
+  const t = await newBackendWithSources("cron");
+  const alert = await t.run((ctx) =>
+    insertAlert(
+      ctx,
+      alertFields({ timestamp: NOW, alertname: "NodeMemoryPressure", node: "node-2" }),
+      { actor: "test", now: NOW },
+    ),
+  );
+  const id = (await inbox(t)).messages[0].id;
+  await markRead(t, id, true);
+  await t.run((ctx) =>
+    patchAlert(
+      ctx,
+      alert,
+      { occurrenceCount: 3, summary: "94% used" },
+      { actor: "test", now: NOW + 1 },
+    ),
+  );
+  expect(await inbox(t)).toMatchObject({
+    badge: 0,
+    messages: [
+      { id, unread: false, brief: { summary: "94% used", repeats: 3, lane: "following" } },
+    ],
+  });
+  await t.run((ctx) =>
+    patchAlert(
+      ctx,
+      alert,
+      {
+        status: "resolved",
+        resolvedAt: NOW + 2,
+        outcome: "self-resolved",
+        summary: "Usage fell to 68%",
+      },
+      { actor: "test", now: NOW + 2 },
+    ),
+  );
+  expect(await inbox(t)).toMatchObject({
+    badge: 0,
+    messages: [
+      {
+        id,
+        unread: false,
+        brief: { result: "recovered", summary: "Recovered · Usage fell to 68%" },
+      },
+    ],
+    highlights: [{ lane: "settled", ids: [id] }],
+  });
+});

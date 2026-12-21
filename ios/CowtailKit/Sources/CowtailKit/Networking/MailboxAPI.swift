@@ -58,7 +58,8 @@ extension CowtailAPI: MailboxAPIClient {
                 unreadCount: page.badge,
                 historyPending: page.historyPending,
                 nextCursor: page.nextCursor,
-                readAll: page.readAll.map { MailboxReadAll(before: Self.date($0.before), senderSlug: $0.source) }
+                readAll: page.readAll.map { MailboxReadAll(before: Self.date($0.before), senderSlug: $0.source) },
+                highlights: page.highlights ?? []
             )
         case .undocumented(let statusCode, let payload):
             throw await Self.failure("Message list request", statusCode, payload)
@@ -224,7 +225,9 @@ extension CowtailAPI: MailboxAPIClient {
             unread: row.unread,
             itemID: row.itemId,
             workload: row.workload.map(makeWorkload),
-            itemStatus: row.itemStatus.flatMap { ItemStatus(rawValue: $0.rawValue) }
+            itemStatus: row.itemStatus.flatMap { ItemStatus(rawValue: $0.rawValue) },
+            receivedDate: row.receivedDate,
+            brief: row.brief
         )
     }
 
@@ -248,7 +251,9 @@ extension CowtailAPI: MailboxAPIClient {
                 unread: detail.unread,
                 itemID: detail.itemId,
                 workload: detail.workload.map(makeWorkload),
-                itemStatus: detail.itemStatus.flatMap { ItemStatus(rawValue: $0.rawValue) }
+                itemStatus: detail.itemStatus.flatMap { ItemStatus(rawValue: $0.rawValue) },
+                receivedDate: detail.receivedDate,
+                brief: detail.brief
             ),
             body: detail.body,
             links: detail.links.compactMap { link in

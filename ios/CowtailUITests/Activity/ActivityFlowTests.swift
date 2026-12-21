@@ -25,15 +25,13 @@ final class ActivityFlowTests: XCTestCase {
         let app = AppLaunching.configuredApp(scenario: "inbox_populated", startTab: "activity")
         app.launch()
 
-        let row = app.element("row.item.alert-crashloop")
+        let rowID = "row.item.alert-crashloop"
+        let row = app.element(rowID)
         XCTAssertTrue(row.waitForExistence(timeout: 10))
         app.fullSwipe(row)
 
         // Acknowledged, it no longer needs the owner.
-        let withHermes = app.element("section.Hermes is on it")
-        let movedBelow = NSPredicate { _, _ in row.exists && withHermes.exists && row.frame.minY > withHermes.frame.minY }
-        expectation(for: movedBelow, evaluatedWith: nil)
-        waitForExpectations(timeout: 10)
+        assertOrder(in: app, "section.Hermes is on it", rowID)
     }
 
     func testAFullTrailingSwipeOnAnApprovalTakesNoAction() {
@@ -54,7 +52,8 @@ final class ActivityFlowTests: XCTestCase {
         let app = AppLaunching.configuredApp(scenario: "inbox_populated", startTab: "activity")
         app.launch()
 
-        let row = app.element("row.item.approval-ingress")
+        let rowID = "row.item.approval-ingress"
+        let row = app.element(rowID)
         XCTAssertTrue(row.waitForExistence(timeout: 10))
         app.revealSwipeActions(on: row, toward: .leading)
         let approve = app.buttons["button.item.approve.approval-ingress"]
@@ -62,17 +61,15 @@ final class ActivityFlowTests: XCTestCase {
         XCTAssertEqual(approve.label, "Approve")
         approve.tap()
 
-        let withHermes = app.element("section.Hermes is on it")
-        let movedBelow = NSPredicate { _, _ in row.exists && withHermes.exists && row.frame.minY > withHermes.frame.minY }
-        expectation(for: movedBelow, evaluatedWith: nil)
-        waitForExpectations(timeout: 10)
+        assertOrder(in: app, "section.Hermes is on it", rowID)
     }
 
     func testAPickedSnoozeMovesTheItemIntoUpcoming() {
         let app = AppLaunching.configuredApp(scenario: "inbox_populated", startTab: "activity")
         app.launch()
 
-        let row = app.element("row.item.alert-crashloop")
+        let rowID = "row.item.alert-crashloop"
+        let row = app.element(rowID)
         XCTAssertTrue(row.waitForExistence(timeout: 10))
         app.revealSwipeActions(on: row, toward: .trailing)
         let snooze = app.buttons["button.item.snooze.alert-crashloop"]
@@ -83,12 +80,8 @@ final class ActivityFlowTests: XCTestCase {
         fourHours.tap()
 
         // Upcoming starts below the first screen of the list.
-        let upcoming = app.scrolledTo("section.Upcoming")
-        let inUpcoming = NSPredicate { _, _ in
-            row.exists && upcoming.exists && row.frame.minY > upcoming.frame.minY
-        }
-        expectation(for: inUpcoming, evaluatedWith: nil)
-        waitForExpectations(timeout: 10)
+        _ = app.scrolledTo("section.Upcoming")
+        assertOrder(in: app, "section.Upcoming", rowID)
     }
 
     func testALeadingSwipeUnsnoozesTheItemBackToTheInbox() {
@@ -96,7 +89,8 @@ final class ActivityFlowTests: XCTestCase {
         app.launch()
 
         XCTAssertTrue(app.element("section.Needs you").waitForExistence(timeout: 10))
-        let row = app.scrolledTo("row.item.alert-osdfull")
+        let rowID = "row.item.alert-osdfull"
+        let row = app.scrolledTo(rowID)
         XCTAssertTrue(row.exists)
         app.revealSwipeActions(on: row, toward: .leading)
         let unsnooze = app.buttons["button.item.unsnooze.alert-osdfull"]
@@ -105,10 +99,7 @@ final class ActivityFlowTests: XCTestCase {
         unsnooze.tap()
 
         // The seeded server returns an item that needs the owner to Needs you.
-        let withHermes = app.element("section.Hermes is on it")
-        let inNeedsYou = NSPredicate { _, _ in row.exists && withHermes.exists && row.frame.minY < withHermes.frame.minY }
-        expectation(for: inNeedsYou, evaluatedWith: nil)
-        waitForExpectations(timeout: 10)
+        assertOrder(in: app, rowID, "section.Hermes is on it")
     }
 
     func testColdOfflineLaunchShowsCachedInboxAndRetry() {
@@ -124,5 +115,30 @@ final class ActivityFlowTests: XCTestCase {
         screenshot.name = "Inbox restored offline"
         screenshot.lifetime = .keepAlways
         add(screenshot)
+    }
+
+    /// Read both frames from the same rendered layout, even during an animated section change.
+    private func assertOrder(in app: XCUIApplication, _ first: String, _ second: String) {
+        let ordered = NSPredicate { _, _ in
+            guard let snapshot = try? app.snapshot() else { return false }
+            var pending = [snapshot]
+            var top: CGFloat?
+            var bottom: CGFloat?
+            while let element = pending.popLast() {
+                if element.identifier == first {
+                    top = element.frame.minY
+                }
+                if element.identifier == second {
+                    bottom = element.frame.minY
+                }
+                if let top, let bottom {
+                    return top < bottom
+                }
+                pending.append(contentsOf: element.children)
+            }
+            return false
+        }
+        expectation(for: ordered, evaluatedWith: nil)
+        waitForExpectations(timeout: 10)
     }
 }

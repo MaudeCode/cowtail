@@ -17,7 +17,7 @@ import { internalAction, internalMutation } from "./_generated/server";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
 import { directPush, type ApnsDelivery, type ApsExtras } from "./apns";
 import { appendItemEvent, ownerBadgeCount, type ItemDeliveryReason } from "./items";
-import { itemIsLive } from "./itemModel";
+import { itemIsLive, itemTitle, itemStandingOf, messageBrief } from "./itemModel";
 import { coveringWindow } from "./maintenance";
 import {
   effectivePreferences,
@@ -69,6 +69,7 @@ type PushItem = Pick<
   | "_id"
   | "kind"
   | "urgency"
+  | "critical"
   | "title"
   | "body"
   | "dedupeKey"
@@ -76,7 +77,12 @@ type PushItem = Pick<
   | "message"
   | "mailboxId"
   | "actions"
-> & { sourceInfo: SourceInfo; approvalNeedsAuth?: boolean };
+> & {
+  sourceInfo: SourceInfo;
+  approvalNeedsAuth?: boolean;
+  incidentId?: Id<"incidents">;
+  incidentTitle?: string;
+};
 
 // The owner's setting decides the approval category, so every device protects it alike.
 async function pushItem(ctx: QueryCtx, item: Doc<"items">): Promise<PushItem> {
@@ -84,7 +90,22 @@ async function pushItem(ctx: QueryCtx, item: Doc<"items">): Promise<PushItem> {
   const approvalNeedsAuth = owner
     ? effectivePreferences(await preferencesRow(ctx, owner)).requireAuthForApprovals
     : false;
-  return { ...item, sourceInfo: await sourceInfo(ctx, item.source), approvalNeedsAuth };
+  const brief = messageBrief(item, await itemStandingOf(ctx, item));
+  const incident = item.incidentId && (await ctx.db.get(item.incidentId));
+  const summary =
+    brief.kind === "deployment"
+      ? [brief.summary, item.body].filter(Boolean).join(" · ")
+      : brief.kind === "alert" && item.latestUpdate
+        ? brief.summary
+        : item.body;
+  return {
+    ...item,
+    title: itemTitle(item),
+    body: summary,
+    incidentTitle: incident?.title,
+    sourceInfo: await sourceInfo(ctx, item.source),
+    approvalNeedsAuth,
+  };
 }
 
 // APNs refuses a payload over 4 KB. These budgets, in JSON-encoded UTF-8 bytes, keep the
@@ -111,6 +132,12 @@ function fit(text: string, maxBytes: number) {
   return `${kept}…`;
 }
 
+function notificationThread(item: PushItem) {
+  if (item.incidentId) return fit(`incident:${item.incidentId}`, THREAD_BYTES);
+  if (item.message) return `source:${item.sourceInfo.slug}`;
+  return fit(item.dedupeKey ?? String(item._id), THREAD_BYTES);
+}
+
 export function itemPush(item: PushItem, badge: number): Push {
   const data: ItemPushData = { itemId: String(item._id), source: item.sourceInfo };
   if (item.mailboxId) data.mailboxMessageId = String(item.mailboxId);
@@ -121,10 +148,9 @@ export function itemPush(item: PushItem, badge: number): Push {
     data,
     aps: {
       mutableContent: 1,
-      interruptionLevel: interruptionLevels[item.urgency],
-      threadId: item.message
-        ? `source:${item.sourceInfo.slug}`
-        : fit(item.dedupeKey ?? String(item._id), THREAD_BYTES),
+      interruptionLevel:
+        item.critical && item.urgency === "now" ? "critical" : interruptionLevels[item.urgency],
+      threadId: notificationThread(item),
       badge,
       category: item.message ? mailboxNotificationCategory : itemCategory(item),
     },
@@ -139,7 +165,11 @@ export function batchPush(
   batchId?: string,
 ): Push {
   if (items.length === 1) return itemPush(items[0], badge);
-  return summaryPush(
+  const incident =
+    items[0].incidentId && items.every((item) => item.incidentId === items[0].incidentId)
+      ? items[0].incidentTitle
+      : undefined;
+  const push = summaryPush(
     items.slice(0, 2),
     items.length,
     badge,
@@ -147,6 +177,12 @@ export function batchPush(
     batchId,
     items.map((item) => String(item._id)),
   );
+  if (incident) {
+    push.aps.threadId = notificationThread(items[0]);
+    push.title = fit(`${items.length} alerts · ${incident}`, TITLE_BYTES);
+    push.body = fit([...new Set(items.map((item) => item.title))].slice(0, 3).join(" · "), 720);
+  }
+  return push;
 }
 
 function summaryPush(
@@ -470,6 +506,8 @@ export const planDelivery = internalMutation({
     const userId = cowtailOwnerUserId();
     if (!userId) return await skip("no_owner");
     if (item.state !== "open") return await skip("not_open");
+    if (!itemIsLive(item) || (item.expiresAt !== undefined && item.expiresAt <= now))
+      return await skip("handled");
     if ((reason === "resend" || reason === "created") && (await messageRead(ctx, item)))
       return await skip("read");
     // Producer remindAt and owner snoozes both wake as reminders. Only a snooze has a
@@ -565,6 +603,18 @@ export const planBatch = internalMutation({
     const removed = new Set<Id<"items">>();
     for (const item of await Promise.all(batch.itemIds.map((id) => ctx.db.get(id)))) {
       if (!item) continue;
+      if (
+        item.state === "open" &&
+        (!itemIsLive(item) || (item.expiresAt !== undefined && item.expiresAt <= now))
+      ) {
+        removed.add(item._id);
+        await recordDecision(ctx, item._id, now, {
+          ...decided,
+          decision: "skipped",
+          why: "handled",
+        });
+        continue;
+      }
       if (item.state === "open" && item.urgency === "today" && (await messageRead(ctx, item))) {
         removed.add(item._id);
         await recordDecision(ctx, item._id, now, { ...decided, decision: "skipped", why: "read" });

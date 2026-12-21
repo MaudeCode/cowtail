@@ -10,7 +10,7 @@ const PRIOR_OCCURRENCE_LIMIT = 3;
 
 /**
  * Up to 3 earlier firings of an alert, newest first: the same Alertmanager fingerprint first,
- * then, while fewer than 3 match, the same alertname in the same namespace. An alert from the
+ * then, while fewer than 3 match, the same rule and namespace on the same node when known. An alert from the
  * same Alertmanager event is part of this firing, not an earlier one. Investigation claims and
  * item detail both read it.
  */
@@ -41,16 +41,28 @@ export async function findPriorOccurrences(
         .order("desc"),
     );
   }
+  const node = alert.node;
   await collect(
-    ctx.db
-      .query("alerts")
-      .withIndex("by_alertname_namespace_timestamp", (q) =>
-        q
-          .eq("alertname", alert.alertname)
-          .eq("namespace", alert.namespace)
-          .lt("timestamp", alert.timestamp),
-      )
-      .order("desc"),
+    node
+      ? ctx.db
+          .query("alerts")
+          .withIndex("by_rule_namespace_node_time", (q) =>
+            q
+              .eq("alertname", alert.alertname)
+              .eq("namespace", alert.namespace)
+              .eq("node", node)
+              .lt("timestamp", alert.timestamp),
+          )
+          .order("desc")
+      : ctx.db
+          .query("alerts")
+          .withIndex("by_alertname_namespace_timestamp", (q) =>
+            q
+              .eq("alertname", alert.alertname)
+              .eq("namespace", alert.namespace)
+              .lt("timestamp", alert.timestamp),
+          )
+          .order("desc"),
   );
 
   const priors = [...found.values()].sort((a, b) => b.timestamp - a.timestamp);

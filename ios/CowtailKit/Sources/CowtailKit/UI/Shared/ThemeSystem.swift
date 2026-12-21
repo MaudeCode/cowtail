@@ -96,17 +96,17 @@ enum ThemeCatalog {
                     info: Color(red: 0.15, green: 0.42, blue: 0.82)
                 ),
                 darkPalette: ThemePalette(
-                    canvas: Color(red: 0.047, green: 0.064, blue: 0.094),
-                    surface: Color(red: 0.092, green: 0.117, blue: 0.155),
-                    surfaceRaised: Color(red: 0.15, green: 0.19, blue: 0.24),
+                    canvas: Color(red: 0.045, green: 0.052, blue: 0.065),
+                    surface: Color(red: 0.087, green: 0.099, blue: 0.117),
+                    surfaceRaised: Color(red: 0.16, green: 0.18, blue: 0.21),
                     border: Color.white.opacity(0.09),
                     ink: Color(red: 0.95, green: 0.95, blue: 0.96),
-                    mutedInk: Color(red: 0.65, green: 0.70, blue: 0.77),
+                    mutedInk: Color(red: 0.66, green: 0.69, blue: 0.74),
                     accent: Color(red: 0.90, green: 0.28, blue: 0.30),
                     accentSoft: Color(red: 0.90, green: 0.28, blue: 0.30).opacity(0.14),
                     success: Color(red: 0.27, green: 0.75, blue: 0.45),
                     warning: Color(red: 0.96, green: 0.68, blue: 0.20),
-                    info: Color(red: 0.36, green: 0.60, blue: 0.96)
+                    info: Color(red: 0.38, green: 0.69, blue: 1.00)
                 )
             )
         case .graphite:

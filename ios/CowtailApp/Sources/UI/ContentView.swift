@@ -53,20 +53,11 @@ struct ContentView: View {
             TabNavigation(
                 path: $universalLinkRouter.inboxPath,
                 placeholder: {
-                    CowtailScreen(title: "Senders", subtitle: "Notifications in the last 7 days", identifier: "screen.senders") {
-                        EmptyView()
-                    } actions: {
-                        ServiceSortMenu()
-                    } content: {
-                        ServicePreferenceRows(select: { sender in
-                            universalLinkRouter.messageFilter = MailboxFilter(senderSlug: sender)
-                        })
-                    }
-                    .refreshable { await mailbox.loadSenders() }
+                    MailboxBriefing()
                 },
                 destination: destination
             ) {
-                MessagesView(filter: $universalLinkRouter.messageFilter)
+                MessagesView(filter: $universalLinkRouter.messageFilter, hasReadingPane: sizeClass == .regular)
                     .onChange(of: universalLinkRouter.messageFilter) { _, _ in
                         universalLinkRouter.inboxPath.removeAll()
                     }
@@ -79,21 +70,17 @@ struct ContentView: View {
             TabNavigation(
                 path: $universalLinkRouter.activityPath,
                 placeholder: {
-                    CowtailCanvas(isPage: true) {
-                        ContentUnavailableView("Nothing selected", systemImage: "rectangle.split.2x1")
-                    }
+                    ClusterView(followsActivity: true)
                 },
                 destination: destination
             ) {
                 ActivityView()
             }
             .tag(AppTab.activity)
-            .tabItem { Label("Activity", systemImage: "bolt") }
+            .tabItem { Label("Activity", systemImage: "checklist") }
             .accessibilityIdentifier("tab.activity")
 
-            NavigationStack {
-                SettingsView()
-            }
+            SettingsView()
             .tag(AppTab.settings)
             .tabItem { Label("Settings", systemImage: "gearshape") }
             .accessibilityIdentifier("tab.settings")
@@ -136,7 +123,7 @@ struct ContentView: View {
     private func destination(_ route: AppRoute) -> some View {
         switch route {
         case .message(let id):
-            MessageDetailView(id: id, showSenders: sizeClass == .regular ? { universalLinkRouter.openInbox() } : nil)
+            MessageDetailView(id: id, showsNavigation: sizeClass == .regular && universalLinkRouter.inboxPath.first == route)
         case .batch(let id):
             MessageBatchView(id: id)
         case .item, .alert:
@@ -284,8 +271,8 @@ struct CowtailRouteLink<Label: View>: View {
             }
             .buttonStyle(.plain)
             .listRowBackground(
-                RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    .fill(palette.info.opacity(isSelected ? 0.14 : 0))
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .fill(palette.ink.opacity(isSelected ? 0.085 : 0))
                     .padding(.horizontal, 6)
                     .padding(.vertical, 2)
                     .animation(motion, value: isSelected)

@@ -39,18 +39,25 @@ final class AccessibilityAuditTests: XCTestCase {
         XCTAssertTrue(row.waitForExistence(timeout: 10))
         row.tap()
 
-        for action in ["ack", "snooze", "retry", "mark-noise", "escalate"] {
-            let button = app.buttons["button.item.\(action).alert-crashloop"]
+        for action in ["button.item.ack.alert-crashloop", "button.item.snooze.alert-crashloop", "button.reader.actions"] {
+            let button = app.buttons[action]
             XCTAssertTrue(button.waitForExistence(timeout: 10), action)
             XCTAssertGreaterThanOrEqual(button.frame.width, 44, action)
             XCTAssertGreaterThanOrEqual(button.frame.height, 44, action)
+        }
+        app.buttons["button.reader.actions"].tap()
+        for action in ["retry", "mark-noise", "escalate"] {
+            let button = app.buttons["button.item.\(action).alert-crashloop"]
+            XCTAssertTrue(button.waitForExistence(timeout: 10), action)
+            XCTAssertGreaterThanOrEqual(button.frame.height, 44, action)
+            XCTAssertGreaterThanOrEqual(button.frame.width, 44, action)
         }
     }
 
     func testSettingsPassesTheHitRegionAudit() throws {
         let app = AppLaunching.configuredApp(scenario: "notifications_ready", startTab: "settings")
         app.launch()
-        XCTAssertTrue(app.element("section.Account").waitForExistence(timeout: 10))
+        XCTAssertTrue(app.element("settings.page.account").waitForExistence(timeout: 10))
 
         try app.auditAccessibility(for: .hitRegion)
     }

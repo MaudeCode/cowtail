@@ -907,6 +907,8 @@ extension Components {
             internal var environment: Components.Schemas.PushRegisterRequest.EnvironmentPayload?
             /// - Remark: Generated from `#/components/schemas/PushRegisterRequest/deviceName`.
             internal var deviceName: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/PushRegisterRequest/criticalAlerts`.
+            internal var criticalAlerts: Swift.Bool?
             /// Creates a new `PushRegisterRequest`.
             ///
             /// - Parameters:
@@ -915,18 +917,21 @@ extension Components {
             ///   - platform:
             ///   - environment:
             ///   - deviceName:
+            ///   - criticalAlerts:
             internal init(
                 identityToken: Swift.String? = nil,
                 deviceToken: Swift.String,
                 platform: Swift.String? = nil,
                 environment: Components.Schemas.PushRegisterRequest.EnvironmentPayload? = nil,
-                deviceName: Swift.String? = nil
+                deviceName: Swift.String? = nil,
+                criticalAlerts: Swift.Bool? = nil
             ) {
                 self.identityToken = identityToken
                 self.deviceToken = deviceToken
                 self.platform = platform
                 self.environment = environment
                 self.deviceName = deviceName
+                self.criticalAlerts = criticalAlerts
             }
             internal enum CodingKeys: String, CodingKey {
                 case identityToken
@@ -934,6 +939,7 @@ extension Components {
                 case platform
                 case environment
                 case deviceName
+                case criticalAlerts
             }
         }
         /// - Remark: Generated from `#/components/schemas/PushUnregisterResponse`.
@@ -1047,6 +1053,8 @@ extension Components {
                 }
                 /// - Remark: Generated from `#/components/schemas/NotificationPreferencesResponse/preferences/urgencyOverrides`.
                 internal var urgencyOverrides: Components.Schemas.NotificationPreferencesResponse.PreferencesPayload.UrgencyOverridesPayload
+                /// - Remark: Generated from `#/components/schemas/NotificationPreferencesResponse/preferences/criticalOverrides`.
+                internal var criticalOverrides: [Swift.String]?
                 /// - Remark: Generated from `#/components/schemas/NotificationPreferencesResponse/preferences/requireAuthForApprovals`.
                 internal var requireAuthForApprovals: Swift.Bool
                 /// Creates a new `PreferencesPayload`.
@@ -1055,22 +1063,26 @@ extension Components {
                 ///   - dailyRoundupEnabled:
                 ///   - quietHours:
                 ///   - urgencyOverrides:
+                ///   - criticalOverrides:
                 ///   - requireAuthForApprovals:
                 internal init(
                     dailyRoundupEnabled: Swift.Bool,
                     quietHours: Components.Schemas.NotificationPreferencesResponse.PreferencesPayload.QuietHoursPayload? = nil,
                     urgencyOverrides: Components.Schemas.NotificationPreferencesResponse.PreferencesPayload.UrgencyOverridesPayload,
+                    criticalOverrides: [Swift.String]? = nil,
                     requireAuthForApprovals: Swift.Bool
                 ) {
                     self.dailyRoundupEnabled = dailyRoundupEnabled
                     self.quietHours = quietHours
                     self.urgencyOverrides = urgencyOverrides
+                    self.criticalOverrides = criticalOverrides
                     self.requireAuthForApprovals = requireAuthForApprovals
                 }
                 internal enum CodingKeys: String, CodingKey {
                     case dailyRoundupEnabled
                     case quietHours
                     case urgencyOverrides
+                    case criticalOverrides
                     case requireAuthForApprovals
                 }
             }
@@ -1465,6 +1477,8 @@ extension Components {
             }
             /// - Remark: Generated from `#/components/schemas/NotificationPreferencesUpdateRequest/urgencyOverrides`.
             internal var urgencyOverrides: Components.Schemas.NotificationPreferencesUpdateRequest.UrgencyOverridesPayload?
+            /// - Remark: Generated from `#/components/schemas/NotificationPreferencesUpdateRequest/criticalOverrides`.
+            internal var criticalOverrides: [Swift.String]?
             /// - Remark: Generated from `#/components/schemas/NotificationPreferencesUpdateRequest/requireAuthForApprovals`.
             internal var requireAuthForApprovals: Swift.Bool?
             /// Creates a new `NotificationPreferencesUpdateRequest`.
@@ -1473,22 +1487,26 @@ extension Components {
             ///   - dailyRoundupEnabled:
             ///   - quietHours:
             ///   - urgencyOverrides:
+            ///   - criticalOverrides:
             ///   - requireAuthForApprovals:
             internal init(
                 dailyRoundupEnabled: Swift.Bool? = nil,
                 quietHours: Components.Schemas.NotificationPreferencesUpdateRequest.QuietHoursPayload? = nil,
                 urgencyOverrides: Components.Schemas.NotificationPreferencesUpdateRequest.UrgencyOverridesPayload? = nil,
+                criticalOverrides: [Swift.String]? = nil,
                 requireAuthForApprovals: Swift.Bool? = nil
             ) {
                 self.dailyRoundupEnabled = dailyRoundupEnabled
                 self.quietHours = quietHours
                 self.urgencyOverrides = urgencyOverrides
+                self.criticalOverrides = criticalOverrides
                 self.requireAuthForApprovals = requireAuthForApprovals
             }
             internal enum CodingKeys: String, CodingKey {
                 case dailyRoundupEnabled
                 case quietHours
                 case urgencyOverrides
+                case criticalOverrides
                 case requireAuthForApprovals
             }
         }
@@ -1569,6 +1587,10 @@ extension Components {
         }
         /// - Remark: Generated from `#/components/schemas/ItemRecord`.
         internal struct ItemRecord: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/ItemRecord/brief`.
+            internal var brief: Components.Schemas.MessageBrief?
+            /// - Remark: Generated from `#/components/schemas/ItemRecord/critical`.
+            internal var critical: Swift.Bool?
             /// - Remark: Generated from `#/components/schemas/ItemRecord/id`.
             internal var id: Swift.String
             /// - Remark: Generated from `#/components/schemas/ItemRecord/source`.
@@ -1714,6 +1736,43 @@ extension Components {
             internal var replyTo: Components.Schemas.ItemRecord.ReplyToPayload?
             /// - Remark: Generated from `#/components/schemas/ItemRecord/alertId`.
             internal var alertId: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/ItemRecord/alertSignal`.
+            internal struct AlertSignalPayload: Codable, Hashable, Sendable {
+                /// - Remark: Generated from `#/components/schemas/ItemRecord/alertSignal/name`.
+                internal var name: Swift.String
+                /// - Remark: Generated from `#/components/schemas/ItemRecord/alertSignal/firing`.
+                internal var firing: Swift.Bool
+                /// - Remark: Generated from `#/components/schemas/ItemRecord/alertSignal/since`.
+                internal var since: Swift.Int
+                /// - Remark: Generated from `#/components/schemas/ItemRecord/alertSignal/memoryNode`.
+                internal var memoryNode: Swift.String?
+                /// Creates a new `AlertSignalPayload`.
+                ///
+                /// - Parameters:
+                ///   - name:
+                ///   - firing:
+                ///   - since:
+                ///   - memoryNode:
+                internal init(
+                    name: Swift.String,
+                    firing: Swift.Bool,
+                    since: Swift.Int,
+                    memoryNode: Swift.String? = nil
+                ) {
+                    self.name = name
+                    self.firing = firing
+                    self.since = since
+                    self.memoryNode = memoryNode
+                }
+                internal enum CodingKeys: String, CodingKey {
+                    case name
+                    case firing
+                    case since
+                    case memoryNode
+                }
+            }
+            /// - Remark: Generated from `#/components/schemas/ItemRecord/alertSignal`.
+            internal var alertSignal: Components.Schemas.ItemRecord.AlertSignalPayload?
             /// - Remark: Generated from `#/components/schemas/ItemRecord/investigationJobId`.
             internal var investigationJobId: Swift.String?
             /// - Remark: Generated from `#/components/schemas/ItemRecord/expiresAt`.
@@ -1853,6 +1912,8 @@ extension Components {
             /// Creates a new `ItemRecord`.
             ///
             /// - Parameters:
+            ///   - brief:
+            ///   - critical:
             ///   - id:
             ///   - source:
             ///   - sourceInfo:
@@ -1869,6 +1930,7 @@ extension Components {
             ///   - actions:
             ///   - replyTo:
             ///   - alertId:
+            ///   - alertSignal:
             ///   - investigationJobId:
             ///   - expiresAt:
             ///   - snoozedUntil:
@@ -1893,6 +1955,8 @@ extension Components {
             ///   - maintenanceWindowId:
             ///   - incident:
             internal init(
+                brief: Components.Schemas.MessageBrief? = nil,
+                critical: Swift.Bool? = nil,
                 id: Swift.String,
                 source: Swift.String,
                 sourceInfo: Components.Schemas.ItemRecord.SourceInfoPayload,
@@ -1909,6 +1973,7 @@ extension Components {
                 actions: [Components.Schemas.ItemAction],
                 replyTo: Components.Schemas.ItemRecord.ReplyToPayload? = nil,
                 alertId: Swift.String? = nil,
+                alertSignal: Components.Schemas.ItemRecord.AlertSignalPayload? = nil,
                 investigationJobId: Swift.String? = nil,
                 expiresAt: Swift.Int? = nil,
                 snoozedUntil: Swift.Int? = nil,
@@ -1933,6 +1998,8 @@ extension Components {
                 maintenanceWindowId: Swift.String? = nil,
                 incident: Components.Schemas.IncidentSummary? = nil
             ) {
+                self.brief = brief
+                self.critical = critical
                 self.id = id
                 self.source = source
                 self.sourceInfo = sourceInfo
@@ -1949,6 +2016,7 @@ extension Components {
                 self.actions = actions
                 self.replyTo = replyTo
                 self.alertId = alertId
+                self.alertSignal = alertSignal
                 self.investigationJobId = investigationJobId
                 self.expiresAt = expiresAt
                 self.snoozedUntil = snoozedUntil
@@ -1974,6 +2042,8 @@ extension Components {
                 self.incident = incident
             }
             internal enum CodingKeys: String, CodingKey {
+                case brief
+                case critical
                 case id
                 case source
                 case sourceInfo
@@ -1990,6 +2060,7 @@ extension Components {
                 case actions
                 case replyTo
                 case alertId
+                case alertSignal
                 case investigationJobId
                 case expiresAt
                 case snoozedUntil
@@ -2014,6 +2085,110 @@ extension Components {
                 case maintenanceWindowId
                 case incident
             }
+        }
+        /// - Remark: Generated from `#/components/schemas/MessageBrief`.
+        internal struct MessageBrief: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/MessageBrief/kind`.
+            internal enum KindPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case deployment = "deployment"
+                case decision = "decision"
+                case alert = "alert"
+                case message = "message"
+                case task = "task"
+            }
+            /// - Remark: Generated from `#/components/schemas/MessageBrief/kind`.
+            internal var kind: Components.Schemas.MessageBrief.KindPayload
+            /// - Remark: Generated from `#/components/schemas/MessageBrief/lane`.
+            internal var lane: Components.Schemas.MessageLane
+            /// - Remark: Generated from `#/components/schemas/MessageBrief/summary`.
+            internal var summary: Swift.String
+            /// - Remark: Generated from `#/components/schemas/MessageBrief/recommendation`.
+            internal var recommendation: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/MessageBrief/impact`.
+            internal var impact: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/MessageBrief/target`.
+            internal var target: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/MessageBrief/version`.
+            internal var version: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/MessageBrief/previousVersion`.
+            internal var previousVersion: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/MessageBrief/result`.
+            internal enum ResultPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case succeeded = "succeeded"
+                case failed = "failed"
+                case recovered = "recovered"
+            }
+            /// - Remark: Generated from `#/components/schemas/MessageBrief/result`.
+            internal var result: Components.Schemas.MessageBrief.ResultPayload?
+            /// - Remark: Generated from `#/components/schemas/MessageBrief/repeats`.
+            internal var repeats: Swift.Int?
+            /// - Remark: Generated from `#/components/schemas/MessageBrief/expiresAt`.
+            internal var expiresAt: Swift.Int?
+            /// - Remark: Generated from `#/components/schemas/MessageBrief/related`.
+            internal var related: Swift.Int?
+            /// Creates a new `MessageBrief`.
+            ///
+            /// - Parameters:
+            ///   - kind:
+            ///   - lane:
+            ///   - summary:
+            ///   - recommendation:
+            ///   - impact:
+            ///   - target:
+            ///   - version:
+            ///   - previousVersion:
+            ///   - result:
+            ///   - repeats:
+            ///   - expiresAt:
+            ///   - related:
+            internal init(
+                kind: Components.Schemas.MessageBrief.KindPayload,
+                lane: Components.Schemas.MessageLane,
+                summary: Swift.String,
+                recommendation: Swift.String? = nil,
+                impact: Swift.String? = nil,
+                target: Swift.String? = nil,
+                version: Swift.String? = nil,
+                previousVersion: Swift.String? = nil,
+                result: Components.Schemas.MessageBrief.ResultPayload? = nil,
+                repeats: Swift.Int? = nil,
+                expiresAt: Swift.Int? = nil,
+                related: Swift.Int? = nil
+            ) {
+                self.kind = kind
+                self.lane = lane
+                self.summary = summary
+                self.recommendation = recommendation
+                self.impact = impact
+                self.target = target
+                self.version = version
+                self.previousVersion = previousVersion
+                self.result = result
+                self.repeats = repeats
+                self.expiresAt = expiresAt
+                self.related = related
+            }
+            internal enum CodingKeys: String, CodingKey {
+                case kind
+                case lane
+                case summary
+                case recommendation
+                case impact
+                case target
+                case version
+                case previousVersion
+                case result
+                case repeats
+                case expiresAt
+                case related
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/MessageLane`.
+        internal enum MessageLane: String, Codable, Hashable, Sendable, CaseIterable {
+            case attention = "attention"
+            case following = "following"
+            case settled = "settled"
+            case recent = "recent"
         }
         /// - Remark: Generated from `#/components/schemas/ItemAction`.
         internal enum ItemAction: Codable, Hashable, Sendable {
@@ -2672,6 +2847,33 @@ extension Components {
         }
         /// - Remark: Generated from `#/components/schemas/MailboxPage`.
         internal struct MailboxPage: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/MailboxPage/HighlightsPayload`.
+            internal struct HighlightsPayloadPayload: Codable, Hashable, Sendable {
+                /// - Remark: Generated from `#/components/schemas/MailboxPage/HighlightsPayload/lane`.
+                internal var lane: Components.Schemas.MessageLane
+                /// - Remark: Generated from `#/components/schemas/MailboxPage/HighlightsPayload/ids`.
+                internal var ids: [Swift.String]
+                /// Creates a new `HighlightsPayloadPayload`.
+                ///
+                /// - Parameters:
+                ///   - lane:
+                ///   - ids:
+                internal init(
+                    lane: Components.Schemas.MessageLane,
+                    ids: [Swift.String]
+                ) {
+                    self.lane = lane
+                    self.ids = ids
+                }
+                internal enum CodingKeys: String, CodingKey {
+                    case lane
+                    case ids
+                }
+            }
+            /// - Remark: Generated from `#/components/schemas/MailboxPage/highlights`.
+            internal typealias HighlightsPayload = [Components.Schemas.MailboxPage.HighlightsPayloadPayload]
+            /// - Remark: Generated from `#/components/schemas/MailboxPage/highlights`.
+            internal var highlights: Components.Schemas.MailboxPage.HighlightsPayload?
             /// - Remark: Generated from `#/components/schemas/MailboxPage/ok`.
             internal var ok: Swift.Bool
             /// - Remark: Generated from `#/components/schemas/MailboxPage/messages`.
@@ -2687,6 +2889,7 @@ extension Components {
             /// Creates a new `MailboxPage`.
             ///
             /// - Parameters:
+            ///   - highlights:
             ///   - ok:
             ///   - messages:
             ///   - badge:
@@ -2694,6 +2897,7 @@ extension Components {
             ///   - nextCursor:
             ///   - readAll:
             internal init(
+                highlights: Components.Schemas.MailboxPage.HighlightsPayload? = nil,
                 ok: Swift.Bool,
                 messages: [Components.Schemas.MailboxRow],
                 badge: Swift.Int,
@@ -2701,6 +2905,7 @@ extension Components {
                 nextCursor: Swift.String? = nil,
                 readAll: Components.Schemas.MailboxReadAllRequest? = nil
             ) {
+                self.highlights = highlights
                 self.ok = ok
                 self.messages = messages
                 self.badge = badge
@@ -2709,6 +2914,7 @@ extension Components {
                 self.readAll = readAll
             }
             internal enum CodingKeys: String, CodingKey {
+                case highlights
                 case ok
                 case messages
                 case badge
@@ -2760,6 +2966,10 @@ extension Components {
             internal var bodyPreview: Swift.String
             /// - Remark: Generated from `#/components/schemas/MailboxRow/receivedAt`.
             internal var receivedAt: Swift.Int
+            /// - Remark: Generated from `#/components/schemas/MailboxRow/receivedDate`.
+            internal var receivedDate: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/MailboxRow/brief`.
+            internal var brief: Components.Schemas.MessageBrief?
             /// - Remark: Generated from `#/components/schemas/MailboxRow/unread`.
             internal var unread: Swift.Bool
             /// - Remark: Generated from `#/components/schemas/MailboxRow/itemId`.
@@ -2783,6 +2993,8 @@ extension Components {
             ///   - hasTitle:
             ///   - bodyPreview:
             ///   - receivedAt:
+            ///   - receivedDate:
+            ///   - brief:
             ///   - unread:
             ///   - itemId:
             ///   - workload:
@@ -2794,6 +3006,8 @@ extension Components {
                 hasTitle: Swift.Bool,
                 bodyPreview: Swift.String,
                 receivedAt: Swift.Int,
+                receivedDate: Swift.String? = nil,
+                brief: Components.Schemas.MessageBrief? = nil,
                 unread: Swift.Bool,
                 itemId: Swift.String? = nil,
                 workload: Components.Schemas.Workload? = nil,
@@ -2805,6 +3019,8 @@ extension Components {
                 self.hasTitle = hasTitle
                 self.bodyPreview = bodyPreview
                 self.receivedAt = receivedAt
+                self.receivedDate = receivedDate
+                self.brief = brief
                 self.unread = unread
                 self.itemId = itemId
                 self.workload = workload
@@ -2817,6 +3033,8 @@ extension Components {
                 case hasTitle
                 case bodyPreview
                 case receivedAt
+                case receivedDate
+                case brief
                 case unread
                 case itemId
                 case workload
@@ -2933,6 +3151,10 @@ extension Components {
             internal var bodyPreview: Swift.String
             /// - Remark: Generated from `#/components/schemas/MailboxDetail/receivedAt`.
             internal var receivedAt: Swift.Int
+            /// - Remark: Generated from `#/components/schemas/MailboxDetail/receivedDate`.
+            internal var receivedDate: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/MailboxDetail/brief`.
+            internal var brief: Components.Schemas.MessageBrief?
             /// - Remark: Generated from `#/components/schemas/MailboxDetail/unread`.
             internal var unread: Swift.Bool
             /// - Remark: Generated from `#/components/schemas/MailboxDetail/itemId`.
@@ -3009,6 +3231,8 @@ extension Components {
             ///   - hasTitle:
             ///   - bodyPreview:
             ///   - receivedAt:
+            ///   - receivedDate:
+            ///   - brief:
             ///   - unread:
             ///   - itemId:
             ///   - workload:
@@ -3025,6 +3249,8 @@ extension Components {
                 hasTitle: Swift.Bool,
                 bodyPreview: Swift.String,
                 receivedAt: Swift.Int,
+                receivedDate: Swift.String? = nil,
+                brief: Components.Schemas.MessageBrief? = nil,
                 unread: Swift.Bool,
                 itemId: Swift.String? = nil,
                 workload: Components.Schemas.Workload? = nil,
@@ -3041,6 +3267,8 @@ extension Components {
                 self.hasTitle = hasTitle
                 self.bodyPreview = bodyPreview
                 self.receivedAt = receivedAt
+                self.receivedDate = receivedDate
+                self.brief = brief
                 self.unread = unread
                 self.itemId = itemId
                 self.workload = workload
@@ -3058,6 +3286,8 @@ extension Components {
                 case hasTitle
                 case bodyPreview
                 case receivedAt
+                case receivedDate
+                case brief
                 case unread
                 case itemId
                 case workload
@@ -4069,6 +4299,68 @@ extension Components {
             }
             /// - Remark: Generated from `#/components/schemas/ItemGraphResponse/range`.
             internal var range: Components.Schemas.ItemGraphResponse.RangePayload
+            /// - Remark: Generated from `#/components/schemas/ItemGraphResponse/memory`.
+            internal struct MemoryPayload: Codable, Hashable, Sendable {
+                /// - Remark: Generated from `#/components/schemas/ItemGraphResponse/memory/usedPercent`.
+                internal var usedPercent: Swift.Double
+                /// - Remark: Generated from `#/components/schemas/ItemGraphResponse/memory/sampledAt`.
+                internal var sampledAt: Swift.Int
+                /// - Remark: Generated from `#/components/schemas/ItemGraphResponse/memory/availableBytes`.
+                internal var availableBytes: Swift.Double?
+                /// - Remark: Generated from `#/components/schemas/ItemGraphResponse/memory/ConsumersPayload`.
+                internal struct ConsumersPayloadPayload: Codable, Hashable, Sendable {
+                    /// - Remark: Generated from `#/components/schemas/ItemGraphResponse/memory/ConsumersPayload/pod`.
+                    internal var pod: Swift.String
+                    /// - Remark: Generated from `#/components/schemas/ItemGraphResponse/memory/ConsumersPayload/bytes`.
+                    internal var bytes: Swift.Double
+                    /// Creates a new `ConsumersPayloadPayload`.
+                    ///
+                    /// - Parameters:
+                    ///   - pod:
+                    ///   - bytes:
+                    internal init(
+                        pod: Swift.String,
+                        bytes: Swift.Double
+                    ) {
+                        self.pod = pod
+                        self.bytes = bytes
+                    }
+                    internal enum CodingKeys: String, CodingKey {
+                        case pod
+                        case bytes
+                    }
+                }
+                /// - Remark: Generated from `#/components/schemas/ItemGraphResponse/memory/consumers`.
+                internal typealias ConsumersPayload = [Components.Schemas.ItemGraphResponse.MemoryPayload.ConsumersPayloadPayload]
+                /// - Remark: Generated from `#/components/schemas/ItemGraphResponse/memory/consumers`.
+                internal var consumers: Components.Schemas.ItemGraphResponse.MemoryPayload.ConsumersPayload
+                /// Creates a new `MemoryPayload`.
+                ///
+                /// - Parameters:
+                ///   - usedPercent:
+                ///   - sampledAt:
+                ///   - availableBytes:
+                ///   - consumers:
+                internal init(
+                    usedPercent: Swift.Double,
+                    sampledAt: Swift.Int,
+                    availableBytes: Swift.Double? = nil,
+                    consumers: Components.Schemas.ItemGraphResponse.MemoryPayload.ConsumersPayload
+                ) {
+                    self.usedPercent = usedPercent
+                    self.sampledAt = sampledAt
+                    self.availableBytes = availableBytes
+                    self.consumers = consumers
+                }
+                internal enum CodingKeys: String, CodingKey {
+                    case usedPercent
+                    case sampledAt
+                    case availableBytes
+                    case consumers
+                }
+            }
+            /// - Remark: Generated from `#/components/schemas/ItemGraphResponse/memory`.
+            internal var memory: Components.Schemas.ItemGraphResponse.MemoryPayload?
             /// - Remark: Generated from `#/components/schemas/ItemGraphResponse/query`.
             internal var query: Swift.String?
             /// - Remark: Generated from `#/components/schemas/ItemGraphResponse/from`.
@@ -4211,6 +4503,7 @@ extension Components {
             ///   - available:
             ///   - reason:
             ///   - range:
+            ///   - memory:
             ///   - query:
             ///   - from:
             ///   - to:
@@ -4222,6 +4515,7 @@ extension Components {
                 available: Swift.Bool,
                 reason: Swift.String? = nil,
                 range: Components.Schemas.ItemGraphResponse.RangePayload,
+                memory: Components.Schemas.ItemGraphResponse.MemoryPayload? = nil,
                 query: Swift.String? = nil,
                 from: Swift.Int? = nil,
                 to: Swift.Int? = nil,
@@ -4233,6 +4527,7 @@ extension Components {
                 self.available = available
                 self.reason = reason
                 self.range = range
+                self.memory = memory
                 self.query = query
                 self.from = from
                 self.to = to
@@ -4245,6 +4540,7 @@ extension Components {
                 case available
                 case reason
                 case range
+                case memory
                 case query
                 case from
                 case to
