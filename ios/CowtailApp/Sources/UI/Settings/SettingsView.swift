@@ -79,11 +79,10 @@ struct SettingsView: View {
                 Task { await syncCriticalPermission() }
             }
         }
-        .task {
-            await refreshDelivery()
-            await store.loadDevices()
-            await mailbox.loadSenders()
-        }
+        // A slow system permission check must not block Senders or Account.
+        .task { await mailbox.loadSenders() }
+        .task { await store.loadDevices() }
+        .task { await refreshDelivery() }
     }
 
     private var isWide: Bool { sizeClass == .regular }
