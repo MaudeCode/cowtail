@@ -36,6 +36,24 @@
       ],
       "message": "test-audit host: use device-independent behavior in Cowtail tests (docs/testing.md)"
     },
+    "gesture-frame-snapshot": {
+      "paths": ["ios/CowtailUITests/"],
+      "patterns": ["\\b\\w+\\.frame\\.minY\\s*[<>]\\s*\\w+\\.frame\\.minY"],
+      "message": "test-audit snapshot: compare row and section positions from one accessibility snapshot in each gesture check (docs/testing.md)"
+    },
+    "hosted-tab-bar-layout": {
+      "paths": ["ios/CowtailTests/"],
+      "patterns": ["XCTAssert\\w+\\([^\\n]*tabBar\\.accessibilityFrame\\.minY"],
+      "message": "test-audit ready: wait for the tab bar's first layout before comparing the action frames against it (docs/testing.md)"
+    },
+    "hosted-history-main-actor": {
+      "paths": ["ios/CowtailTests/"],
+      "multiline": true,
+      "patterns": [
+        "^    func test[^\\n]*\\basync\\b(?:(?!^    \\})[\\s\\S])*?await \\w+\\.loadHistory\\((?:(?!^    \\})[\\s\\S])*?try (?:host|HostedScreen)\\("
+      ],
+      "message": "test-audit ready: preload History from a synchronous hosted test using an XCTest expectation before mounting the window (docs/testing.md)"
+    },
     "hosted-predicate-wait": {
       "paths": ["ios/CowtailTests/"],
       "patterns": ["\\bXCTNSPredicateExpectation\\("],

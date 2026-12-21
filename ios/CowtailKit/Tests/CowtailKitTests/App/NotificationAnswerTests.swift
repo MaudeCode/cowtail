@@ -101,6 +101,75 @@ final class NotificationAnswerTests: XCTestCase {
         XCTAssertEqual(posted, [])
     }
 
+    func testDismissingAQuestionReadsOnlyItsMessageWithoutOpeningOrAnswering() async throws {
+        let route = "PUT /api/me/messages/msg-1/read"
+        let transport = RecordingTransport(routes: [route: .init(failure: URLError(.notConnectedToInternet))])
+        let center = FakeNotificationCenter()
+        let notifications = NotificationManager(api: CowtailAPI(transport: transport), notificationCenter: center)
+        let response = try Self.response(
+            to: Self.notification(categoryIdentifier: ItemNotifications.Category.question),
+            action: UNNotificationDismissActionIdentifier
+        )
+        _ = await Self.respond(notifications, to: response)
+        let body = try XCTUnwrap(transport.requests(route).first?.body)
+        XCTAssertEqual(try JSONSerialization.jsonObject(with: body) as? [String: Bool], ["read": true])
+        XCTAssertTrue(transport.requests(Self.actionRoute).isEmpty)
+        XCTAssertNil(notifications.lastNotificationResponse)
+        let posted = await center.posted
+        XCTAssertTrue(posted.isEmpty)
+    }
+
+    func testDismissingABatchAppliesTheRemainingBadge() async throws {
+        let route = "PUT /api/me/messages/batches/b-1/read"
+        let transport = RecordingTransport(routes: [route: .init(json: #"{"ok":true,"badge":3,"changed":2}"#)])
+        let center = FakeNotificationCenter()
+        let notifications = NotificationManager(api: CowtailAPI(transport: transport), notificationCenter: center)
+        let response = try Self.response(
+            to: Self.notification(categoryIdentifier: "MAILBOX", userInfo: ["type": "item_batch", "batchId": "b-1"]),
+            action: UNNotificationDismissActionIdentifier
+        )
+        _ = await Self.respond(notifications, to: response)
+        let badge = await center.badge
+        XCTAssertEqual(badge, 3)
+        XCTAssertNil(notifications.lastNotificationResponse)
+    }
+
+    func testMarkBatchReadUsesTheAnnouncedBatchWithoutOpening() async throws {
+        let route = "PUT /api/me/messages/batches/b-1/read"
+        let transport = RecordingTransport(routes: [route: .init(json: #"{"ok":true,"badge":2,"changed":3}"#)])
+        let center = FakeNotificationCenter()
+        let notifications = NotificationManager(api: CowtailAPI(transport: transport), notificationCenter: center)
+        let response = try Self.response(
+            to: Self.notification(categoryIdentifier: "MAILBOX_BATCH", userInfo: ["type": "item_batch", "batchId": "b-1"]),
+            action: "MAILBOX_READ"
+        )
+        _ = await Self.respond(notifications, to: response)
+        let badge = await center.badge
+        XCTAssertEqual(badge, 2)
+        XCTAssertNil(notifications.lastNotificationResponse)
+        XCTAssertEqual(transport.requests.count, 1)
+    }
+
+    func testSenderMuteAndReadAreOneRequestForTheDeliveredMessage() async throws {
+        let route = "PUT /api/me/messages/msg-1/read"
+        let transport = RecordingTransport(routes: [route: .init(json: """
+        {"ok":true,"badge":1,"message":{
+          "id":"msg-1","source":{"slug":"doorbell","displayName":"Doorbell"},
+          "title":"Visitor","hasTitle":true,"bodyPreview":"Here","receivedAt":1795521600000,
+          "unread":false,"body":"Here","links":[],"delivery":{"outcome":"sent"}
+        }}
+        """)])
+        let center = FakeNotificationCenter()
+        let notifications = NotificationManager(api: CowtailAPI(transport: transport), notificationCenter: center)
+        let response = try Self.response(to: Self.notification(categoryIdentifier: "MAILBOX"), action: "MAILBOX_MUTE_1H")
+        _ = await Self.respond(notifications, to: response)
+        XCTAssertEqual(transport.requests.count, 1)
+        let body = try XCTUnwrap(transport.requests(route).first?.body)
+        XCTAssertEqual(try JSONSerialization.jsonObject(with: body) as? [String: Bool], ["read": true, "muteSenderForHour": true])
+        let badge = await center.badge
+        XCTAssertEqual(badge, 1)
+    }
+
     /// Delivers a response through the delegate's Objective-C entry point, as iOS does; true when
     /// the completion handler ran on the main thread.
     private static func respond(_ notifications: NotificationManager, to response: UNNotificationResponse) async -> Bool {
@@ -143,12 +212,15 @@ final class NotificationAnswerTests: XCTestCase {
 
     /// item-1's push as iOS delivers it. UserNotifications offers no public initializer, so these
     /// use the class methods it builds delivered notifications with.
-    private static func notification(categoryIdentifier: String) throws -> UNNotification {
+    private static func notification(
+        categoryIdentifier: String,
+        userInfo: [String: String] = ["itemId": "item-1", "mailboxMessageId": "msg-1"]
+    ) throws -> UNNotification {
         let content = UNMutableNotificationContent()
         content.title = "Restart deployer"
         content.categoryIdentifier = categoryIdentifier
         content.threadIdentifier = "deployer:restart"
-        content.userInfo = ["itemId": "item-1"]
+        content.userInfo = userInfo
         let request = UNNotificationRequest(identifier: "item-1", content: content, trigger: nil)
         return try XCTUnwrap((UNNotification.self as AnyObject)
             .perform(NSSelectorFromString("notificationWithRequest:date:"), with: request, with: Date(timeIntervalSince1970: 0))

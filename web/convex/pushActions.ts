@@ -1,5 +1,6 @@
 "use node";
 
+import { criticalAlertPayload } from "@maudecode/cowtail-protocol";
 import { connect, type IncomingHttpHeaders } from "node:http2";
 import { createPrivateKey, sign } from "node:crypto";
 
@@ -107,7 +108,10 @@ export function buildApnsPayload(args: SendApnsNotificationArgs): string {
         title: args.title,
         body: args.body,
       },
-      sound: "default",
+      sound:
+        extras.interruptionLevel === criticalAlertPayload["interruption-level"]
+          ? criticalAlertPayload.sound
+          : "default",
       "mutable-content": extras.mutableContent,
       "interruption-level": extras.interruptionLevel,
       "thread-id": extras.threadId,
@@ -118,8 +122,25 @@ export function buildApnsPayload(args: SendApnsNotificationArgs): string {
 }
 
 /** The headers that say how APNs delivers the push; an alert at once unless told otherwise. */
-export function apnsDeliveryHeaders({ pushType = "alert", priority = 10 }: ApnsDelivery) {
-  return { "apns-push-type": pushType, "apns-priority": String(priority) };
+export function apnsDeliveryHeaders({
+  pushType = "alert",
+  priority = 10,
+  data,
+  aps,
+}: ApnsDelivery & { data?: PushData; aps?: ApsExtras }) {
+  // Only server-categorized mailbox alerts carry a trusted message identity. Threads
+  // and sender keys can span many distinct alerts and must never replace one another.
+  const id = data?.mailboxMessageId;
+  const collapse =
+    pushType === "alert" &&
+    aps?.category &&
+    typeof id === "string" &&
+    /^[a-zA-Z0-9_-]{1,64}$/.test(id);
+  return {
+    "apns-push-type": pushType,
+    "apns-priority": String(priority),
+    ...(collapse ? { "apns-collapse-id": id } : {}),
+  };
 }
 
 async function sendApnsNotification(args: SendApnsNotificationArgs): Promise<ApnsSuccess> {

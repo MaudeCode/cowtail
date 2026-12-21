@@ -14,72 +14,253 @@ struct SettingsView: View {
 
     @State private var isAddingOverride = false
 
+    @State private var selection: Page?
+    @State private var confirmSignOut = false
+    @State private var confirmUnregister = false
+    @State private var confirmCriticalTest = false
+    @Environment(\.scenePhase) private var phase
+
+    private enum Page: String, CaseIterable, Identifiable {
+        case delivery, services, schedule, priority, appearance, account, advanced
+        var id: String { rawValue }
+
+        var title: String {
+            switch self {
+            case .delivery: "Delivery"
+            case .services: "Senders"
+            case .schedule: "Schedule"
+            case .priority: "Priority"
+            case .appearance: "Appearance"
+            case .account: "Account & devices"
+            case .advanced: "Advanced"
+            }
+        }
+
+        var symbol: String {
+            switch self {
+            case .delivery: "bell"
+            case .services: "person.2"
+            case .schedule: "moon"
+            case .priority: "slider.horizontal.3"
+            case .appearance: "circle.lefthalf.filled"
+            case .account: "person.crop.circle"
+            case .advanced: "wrench.and.screwdriver"
+            }
+        }
+    }
+
     var body: some View {
-        CowtailScreen(
-            title: "Settings",
-            identifier: "screen.settings",
-            isPage: false,
-            contentMaxWidth: isWide ? 1080 : CowtailDesignGuide.readingWidth
-        ) {
+        Group {
             if isWide {
-                // Unfolded, who and what on the left, how and when on the right.
-                HStack(alignment: .top, spacing: 40) {
-                    column {
-                        account
-                        services
-                        devices
-                    }
-                    column {
-                        notifications
-                        urgencyOverrides
-                        appearance
-                        developer
-                        links
-                    }
+                HStack(spacing: 0) {
+                    NavigationStack { directory }
+                        .frame(minWidth: 306, idealWidth: 350, maxWidth: 388)
+                    Divider()
+                    NavigationStack { page(selection ?? .delivery).id(selection ?? .delivery) }
+                        .frame(maxWidth: .infinity)
                 }
             } else {
-                account
-                services
-                notifications
-                urgencyOverrides
-                appearance
-                devices
-                developer
-                links
+                NavigationStack {
+                    directory.navigationDestination(item: $selection) { page($0) }
+                }
             }
-            Text(Self.version)
-                .cowtailFont(12)
-                .monospacedDigit()
-                .foregroundStyle(palette.mutedInk)
-                .padding(.top, 28)
-                .accessibilityIdentifier("text.settings.version")
         }
         .safeAreaInset(edge: .bottom, spacing: 0) { SenderUndoBar() }
         .sheet(isPresented: $isAddingOverride) {
-            UrgencyOverrideSheet { key, urgency in
+            UrgencyOverrideSheet(senders: mailbox.senders.map(\.sender)) { key, urgency in
                 var overrides = notificationManager.preferences.urgencyOverrides
                 overrides[key] = urgency
                 Task { await notificationManager.updateUrgencyOverrides(overrides) }
             }
-            .presentationDetents([.medium])
+            .presentationDetents([.large])
         }
-        .task {
-            await appleAccountManager.refreshCredentialState()
-            await notificationManager.refreshAuthorizationStatus()
-            notificationManager.resumeNotificationSetupIfNeeded()
-            await notificationManager.syncDeviceRegistration()
-            _ = await appSessionManager.refreshSessionIfPossible()
-            await notificationManager.loadDailyRoundupPreference()
-            await store.loadDevices()
-            await mailbox.loadSenders()
+        .onChange(of: phase) { _, phase in
+            if phase == .active {
+                Task { await syncCriticalPermission() }
+            }
         }
+        // A slow system permission check must not block Senders or Account.
+        .task { await mailbox.loadSenders() }
+        .task { await store.loadDevices() }
+        .task { await refreshDelivery() }
     }
 
     private var isWide: Bool { sizeClass == .regular }
 
-    private func column(@ViewBuilder _ sections: () -> some View) -> some View {
-        VStack(alignment: .leading, spacing: 0, content: sections)
-            .frame(maxWidth: .infinity, alignment: .topLeading)
+    private var directory: some View {
+        CowtailScreen(title: "Settings", identifier: "screen.settings", isPage: false) {
+            ForEach(Page.allCases) { destination in
+                if destination == .delivery || destination == .appearance {
+                    CowtailSectionHeader(title: destination == .delivery ? "Notifications" : "App")
+                }
+                let selected = isWide && (selection ?? .delivery) == destination
+                Button { selection = destination } label: {
+                    HStack(spacing: 14) {
+                        Image(systemName: destination.symbol)
+                            .font(.body.weight(.medium))
+                            .frame(width: 26)
+                            .foregroundStyle(selected ? palette.info : palette.mutedInk)
+                            .accessibilityHidden(true)
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(destination.title).cowtailFont(16, weight: .semibold)
+                            if let status = status(destination) {
+                                Text(status).cowtailFont(13).foregroundStyle(palette.mutedInk)
+                            }
+                        }
+                        Spacer(minLength: 0)
+                        if destination == .delivery {
+                            Circle().fill(pushState.tint).frame(width: 9, height: 9)
+                        } else if !isWide {
+                            Image(systemName: "chevron.right").font(.footnote).foregroundStyle(palette.mutedInk)
+                        }
+                    }
+                    .padding(.vertical, 13)
+                    .padding(.horizontal, 10)
+                    .background(selected ? palette.info.opacity(0.12) : .clear, in: .rect(cornerRadius: 12))
+                    .contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(selected ? .isSelected : [])
+                .accessibilityIdentifier("settings.page.\(destination.id)")
+            }
+            if case .uiTesting = AppLaunchConfiguration.current().mode {
+                Text("Sample data")
+                    .cowtailFont(13, weight: .medium).foregroundStyle(palette.mutedInk).padding(.top, 14)
+            }
+            Text(Self.version)
+                .cowtailFont(12).monospacedDigit()
+                .foregroundStyle(palette.mutedInk)
+                .padding(.top, 22)
+                .accessibilityIdentifier("text.settings.version")
+        }
+    }
+
+    private func status(_ page: Page) -> String? {
+        switch page {
+        case .delivery: pushState.title
+        case .services, .priority, .advanced: nil
+        case .schedule: notificationManager.preferences.quietHours.map { "\($0.start)–\($0.end)" } ?? "Off"
+        case .appearance: "\(themeSettings.appearancePreference.title) · \(themeSettings.themeStyle.title)"
+        case .account: signInProvider
+        }
+    }
+
+    private func page(_ destination: Page) -> some View {
+        CowtailScreen(title: destination.title, identifier: "screen.settings.\(destination.id)",
+                      titleDisplayMode: isWide ? .large : .inline) {
+            switch destination {
+            case .delivery:
+                CowtailSectionHeader(title: "This device")
+                pushStatus
+                if requiresAppleConfirmationForPushSetup {
+                    AppleSignInButton().cowtailRow()
+                }
+                CowtailKeyValueRow(key: "iOS permission", value: notificationManager.authorizationLabel)
+                CowtailKeyValueRow(key: "Apple Push", value: notificationManager.registrationState.label)
+                CowtailKeyValueRow(key: "Cowtail", value: notificationManager.serverRegistrationState.label)
+                if notificationManager.authorizationStatus == .authorized || notificationManager.authorizationStatus == .provisional {
+                    settingsAction("Local test", symbol: "bell.badge") { notificationManager.scheduleLocalTestNotification() }
+                }
+                if let last = notificationManager.lastNotificationResponse {
+                    note(last, tint: palette.mutedInk)
+                }
+                settingsAction("Refresh", symbol: "arrow.clockwise") {
+                    Task { await refreshDelivery() }
+                }
+                criticalControls
+                CowtailSectionHeader(title: "Approvals")
+                approvalProtection
+            case .services: services
+            case .schedule: notifications
+            case .priority: urgencyOverrides
+            case .appearance: appearance
+            case .account:
+                account
+                devices
+            case .advanced:
+                CowtailSectionHeader(title: "Push diagnostics")
+                developerControls
+                links
+            }
+            if let error = notificationManager.dailyRoundupPreferenceError {
+                note(error, tint: palette.accent)
+            }
+        }
+        .alert("Sign out of Cowtail?", isPresented: $confirmSignOut) {
+            Button("Sign out", role: .destructive) {
+                router.openInbox()
+                appSessionManager.signOut()
+                appleAccountManager.clearIdentity()
+            }
+            Button("Cancel", role: .cancel) {}
+        }
+        .alert("Unregister this device?", isPresented: $confirmUnregister) {
+            Button("Unregister", role: .destructive) { Task { await notificationManager.unregisterCurrentDevice() } }
+            Button("Cancel", role: .cancel) {}
+        }
+    }
+
+    private func settingsAction(_ title: String, symbol: String, role: ButtonRole? = nil, perform: @escaping () -> Void) -> some View {
+        Button(role: role, action: perform) {
+            Label(title, systemImage: symbol)
+                .cowtailFont(16, weight: .medium)
+                .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
+                .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(role == .destructive ? palette.accent : palette.info)
+        .cowtailRow(padding: 3)
+    }
+
+    private func syncCriticalPermission() async {
+        let previous = notificationManager.criticalSetting
+        await notificationManager.refreshCriticalSetting()
+        if previous != notificationManager.criticalSetting {
+            await notificationManager.syncDeviceRegistration()
+        }
+    }
+
+    @ViewBuilder
+    private var criticalControls: some View {
+        CowtailSectionHeader(title: "Critical Alerts")
+        HStack {
+            Text("Permission")
+            Spacer()
+            if notificationManager.criticalSetting == .enabled {
+                Text("Allowed").foregroundStyle(palette.success)
+            } else {
+                Button { Task { await notificationManager.requestCriticalAlerts() } } label: {
+                    Text("Allow").cowtailHitTarget()
+                }
+                .foregroundStyle(palette.info)
+            }
+        }
+        .cowtailRow()
+        if notificationManager.criticalSetting == .enabled {
+            settingsAction("Test critical alert", symbol: "bell.badge.fill") { confirmCriticalTest = true }
+                .confirmationDialog("Play at full volume?", isPresented: $confirmCriticalTest, titleVisibility: .visible) {
+                    Button("Play test alert") { notificationManager.scheduleLocalTestNotification(critical: true) }
+                    Button("Cancel", role: .cancel) {}
+                }
+        }
+        if let url = URL(string: UIApplication.openNotificationSettingsURLString) {
+            Link(destination: url) { Text("iOS notifications").cowtailHitTarget() }.foregroundStyle(palette.info)
+        }
+        if let error = notificationManager.criticalError {
+            note(error, tint: palette.accent)
+        }
+    }
+
+    private func refreshDelivery() async {
+        await appleAccountManager.refreshCredentialState()
+        _ = await appSessionManager.refreshSessionIfPossible()
+        await notificationManager.refreshAuthorizationStatus()
+        if case .uiTesting = AppLaunchConfiguration.current().mode {
+            await notificationManager.refreshCriticalSetting()
+        }
+        notificationManager.resumeNotificationSetupIfNeeded()
+        await notificationManager.syncDeviceRegistration()
+        await notificationManager.loadDailyRoundupPreference()
     }
 
     private static let version: String = {
@@ -111,21 +292,10 @@ struct SettingsView: View {
                     .accessibilityIdentifier("text.settings.signed-in")
             }
             Spacer(minLength: 8)
-            CowtailIconButton(
-                title: "Sign out",
-                systemImage: "rectangle.portrait.and.arrow.right",
-                role: .destructive,
-                style: .borderless
-            ) {
-                router.openInbox()
-                appSessionManager.signOut()
-                appleAccountManager.clearIdentity()
-            }
-            .accessibilityIdentifier("button.settings.sign-out")
-            // The glyph, not its 44 pt box, lines up with the switches below.
-            .padding(.trailing, -10)
         }
         .cowtailRow(padding: 8)
+        settingsAction("Sign out", symbol: "rectangle.portrait.and.arrow.right", role: .destructive) { confirmSignOut = true }
+            .accessibilityIdentifier("button.settings.sign-out")
         if let error = appleAccountManager.lastError, appleAccountManager.signInState == .failed {
             note(error, tint: palette.accent)
         }
@@ -133,14 +303,8 @@ struct SettingsView: View {
 
     @ViewBuilder
     private var services: some View {
-        CowtailSectionHeader(
-            title: "Services",
-            help: "The number beside a service counts the notifications it sent in the last 7 days. "
-                + "Alert once stops a service from repeating an urgent alert."
-        ) {
+        CowtailSectionHeader(title: "Last 7 days") {
             ServiceSortMenu()
-                // The glyph, not its 44 pt box, lines up with the switches below.
-                .padding(.trailing, -10)
         }
         ServicePreferenceRows()
     }
@@ -149,16 +313,10 @@ struct SettingsView: View {
 
     @ViewBuilder
     private var notifications: some View {
-        CowtailSectionHeader(title: "Notifications")
-        pushStatus
-        if requiresAppleConfirmationForPushSetup {
-            AppleSignInButton()
-                .cowtailRow()
-        }
+        CowtailSectionHeader(title: "Delivery schedule")
         let preferences = notificationManager.preferences
         toggleRow(
             "Quiet hours",
-            help: "Holds back Today notifications between these times. Urgent ones still arrive.",
             isOn: preferences.quietHours != nil,
             identifier: "toggle.settings.quiet-hours"
         ) { on in
@@ -173,18 +331,32 @@ struct SettingsView: View {
                 Text("Between").cowtailFont(16)
                 Spacer(minLength: 8)
                 clock("From", time: hours.start, identifier: "picker.settings.quiet-from") { start in
-                    QuietHours(start: start, end: hours.end, timeZone: TimeZone.current.identifier)
+                    QuietHours(start: start, end: hours.end, timeZone: hours.timeZone)
                 }
                 Text("and")
                     .cowtailFont(15)
                     .foregroundStyle(palette.mutedInk)
                 clock("To", time: hours.end, identifier: "picker.settings.quiet-to") { end in
-                    QuietHours(start: hours.start, end: end, timeZone: TimeZone.current.identifier)
+                    QuietHours(start: hours.start, end: end, timeZone: hours.timeZone)
                 }
             }
             .cowtailRow(padding: 6)
         }
+        if let hours = preferences.quietHours {
+            Text(hours.timeZone).cowtailFont(13).foregroundStyle(palette.mutedInk).padding(.vertical, 6)
+        }
         toggleRow(
+            CowtailCopy.dailyRoundupTitle,
+            isOn: preferences.dailyRoundupEnabled,
+            identifier: "toggle.notifications.daily-roundup"
+        ) { on in
+            Task { await notificationManager.updateDailyRoundupEnabled(on) }
+        }
+    }
+
+    private var approvalProtection: some View {
+        let preferences = notificationManager.preferences
+        return toggleRow(
             "Require Face ID for approvals",
             isOn: preferences.requireAuthForApprovals,
             identifier: "toggle.settings.require-face-id"
@@ -196,16 +368,6 @@ struct SettingsView: View {
                 }
                 await notificationManager.updateRequireAuthForApprovals(on)
             }
-        }
-        toggleRow(
-            CowtailCopy.dailyRoundupTitle,
-            isOn: preferences.dailyRoundupEnabled,
-            identifier: "toggle.notifications.daily-roundup"
-        ) { on in
-            Task { await notificationManager.updateDailyRoundupEnabled(on) }
-        }
-        if let error = notificationManager.dailyRoundupPreferenceError {
-            note(error, tint: palette.accent)
         }
     }
 
@@ -219,23 +381,21 @@ struct SettingsView: View {
             CowtailStatusBadge(title: pushState.title, tint: pushState.tint, showsDot: true)
                 .accessibilityIdentifier("text.notifications.summary-title")
             if notificationManager.authorizationStatus == .denied {
-                CowtailIconButton(title: "Open System Settings", systemImage: "gearshape", style: .borderless) {
+                Button {
                     guard let url = URL(string: UIApplication.openSettingsURLString) else { return }
                     UIApplication.shared.open(url)
+                } label: {
+                    Text("Open Settings").cowtailHitTarget()
                 }
-                .padding(.trailing, -10)
+                .foregroundStyle(palette.info)
                 .accessibilityIdentifier("button.notifications.open-settings")
             } else if showsSetupAction {
                 // A first-time permission prompt is not a retry.
                 let isFirstAsk = notificationManager.authorizationStatus == .notDetermined
-                CowtailIconButton(
-                    title: isFirstAsk ? "Allow notifications" : hasSetupError ? "Retry push setup" : "Finish push setup",
-                    systemImage: isFirstAsk ? "bell.badge" : "arrow.clockwise",
-                    style: .borderless
-                ) {
-                    notificationManager.completeSetup()
+                Button { notificationManager.completeSetup() } label: {
+                    Text(isFirstAsk ? "Allow" : hasSetupError ? "Retry" : "Finish setup").cowtailHitTarget()
                 }
-                .padding(.trailing, -10)
+                .foregroundStyle(palette.info)
                 .accessibilityIdentifier("button.notifications.primary-action")
             }
         }
@@ -273,30 +433,19 @@ struct SettingsView: View {
     @ViewBuilder
     private var urgencyOverrides: some View {
         let overrides = notificationManager.preferences.urgencyOverrides
-        CowtailSectionHeader(
-            title: "Urgency overrides",
-            help: "Gives a service, or one kind of its messages, its own urgency: factory, or hermes:failure."
-        ) {
-            CowtailIconButton(title: "Add override", systemImage: "plus", style: .borderless) {
-                isAddingOverride = true
-            }
+        settingsAction("Add rule", symbol: "plus.circle") { isAddingOverride = true }
+            .disabled(preferencesLocked)
             .accessibilityIdentifier("button.settings.add-override")
-            // The glyph, not its 44 pt box, lines up with the switches below.
-            .padding(.trailing, -10)
-        }
-        if overrides.isEmpty {
-            Text("None")
-                .cowtailFont(15)
-                .foregroundStyle(palette.mutedInk)
-                .cowtailRow()
+        if !overrides.isEmpty {
+            CowtailSectionHeader(title: "Your rules")
         }
         ForEach(notificationManager.preferences.urgencyOverrideOrder, id: \.self) { key in
             HStack(spacing: 8) {
-                Text(key).cowtailFont(15, design: .monospaced)
+                Text(ruleName(key)).cowtailFont(15)
                 Spacer(minLength: 8)
                 Menu {
                     ForEach(ItemUrgency.allCases) { urgency in
-                        Button(urgency.label) {
+                        Button(urgency.deliveryTitle) {
                             var updated = overrides
                             updated[key] = urgency
                             Task { await notificationManager.updateUrgencyOverrides(updated) }
@@ -310,7 +459,7 @@ struct SettingsView: View {
                 } label: {
                     if let urgency = overrides[key] {
                         HStack(spacing: 5) {
-                            Text(urgency.label)
+                            Text(urgency.deliveryTitle)
                                 .cowtailFont(15, weight: .medium)
                                 .foregroundStyle(urgency.tint(palette))
                             Image(systemName: "chevron.up.chevron.down")
@@ -321,10 +470,18 @@ struct SettingsView: View {
                         .contentShape(.rect)
                     }
                 }
-                .accessibilityLabel("Urgency for \(key)")
+                .disabled(preferencesLocked)
+                .accessibilityLabel("Priority for \(ruleName(key))")
             }
             .cowtailRow(padding: 2)
         }
+    }
+
+    private func ruleName(_ key: String) -> String {
+        let parts = key.split(separator: ":", maxSplits: 1).map(String.init)
+        guard let slug = parts.first else { return key }
+        let source = mailbox.sender(slug)?.sender.name ?? slug
+        return parts.count == 2 ? "\(source) · \(parts[1].capitalized)" : source
     }
 
     // MARK: Appearance
@@ -371,29 +528,6 @@ struct SettingsView: View {
     // MARK: Developer and links
 
     @ViewBuilder
-    private var developer: some View {
-        CowtailSectionHeader(title: "Developer")
-        NavigationLink {
-            CowtailScreen(title: "Developer", identifier: "screen.settings.developer", titleDisplayMode: .inline) {
-                developerControls
-            }
-        } label: {
-            HStack {
-                Text("Push diagnostics").cowtailFont(16)
-                Spacer()
-                Image(systemName: "chevron.right")
-                    .font(.footnote.weight(.semibold))
-                    .foregroundStyle(palette.mutedInk)
-            }
-            .frame(minHeight: 44)
-            .contentShape(.rect)
-        }
-        .buttonStyle(.plain)
-        .cowtailRow(padding: 2)
-        .accessibilityIdentifier("row.settings.developer")
-    }
-
-    @ViewBuilder
     private var developerControls: some View {
         Toggle("Developer mode", isOn: $developerModeEnabled)
             .cowtailRow()
@@ -417,25 +551,7 @@ struct SettingsView: View {
             if let last = notificationManager.lastNotificationResponse {
                 diagnostic("Last notification", last)
             }
-            HStack(spacing: 8) {
-                CowtailIconButton(title: "Refresh status", systemImage: "arrow.clockwise") {
-                    Task {
-                        await appleAccountManager.refreshCredentialState()
-                        _ = await appSessionManager.refreshSessionIfPossible()
-                        await notificationManager.refreshAuthorizationStatus()
-                        notificationManager.resumeNotificationSetupIfNeeded()
-                        await notificationManager.syncDeviceRegistration()
-                        await notificationManager.loadDailyRoundupPreference()
-                    }
-                }
-                CowtailIconButton(title: "Send local test notification", systemImage: "bell.badge") {
-                    notificationManager.scheduleLocalTestNotification()
-                }
-                CowtailIconButton(title: "Unregister device from Cowtail", systemImage: "bell.slash") {
-                    Task { await notificationManager.unregisterCurrentDevice() }
-                }
-            }
-            .padding(.top, 16)
+            settingsAction("Unregister this device", symbol: "bell.slash", role: .destructive) { confirmUnregister = true }
         }
     }
 
@@ -456,23 +572,19 @@ struct SettingsView: View {
     /// A switch with its name, and what it does behind a question mark when that needs saying.
     private func toggleRow(
         _ title: String,
-        help: String? = nil,
         isOn: Bool,
         identifier: String,
         set: @escaping @Sendable (Bool) -> Void
     ) -> some View {
         HStack(spacing: 0) {
             Text(title).cowtailFont(16)
-            if let help {
-                CowtailHelp(topic: title.lowercased(), text: help)
-            }
             Spacer(minLength: 8)
             Toggle(title, isOn: Binding(get: { isOn }, set: set))
                 .labelsHidden()
                 .disabled(preferencesLocked)
                 .accessibilityIdentifier(identifier)
         }
-        .cowtailRow(padding: help == nil ? 11 : 4)
+        .cowtailRow()
     }
 
     private func clock(
@@ -580,38 +692,65 @@ struct SettingsView: View {
     }
 }
 
-/// Adds a `source` or `source:kind` key with its urgency.
-struct UrgencyOverrideSheet: View {
-    let add: (String, ItemUrgency) -> Void
+private extension ItemUrgency {
+    var deliveryTitle: String {
+        switch self {
+        case .critical: "Critical"
+        case .now: "Urgent"
+        case .today: "Normal"
+        case .whenever: "Silent"
+        }
+    }
+}
 
+/// Build a source or source:kind rule without asking for a wire identifier.
+struct UrgencyOverrideSheet: View {
+    let senders: [MessageSender]
+    let add: (String, ItemUrgency) -> Void
     @Environment(\.dismiss) private var dismiss
-    @State private var key = ""
-    @State private var urgency = ItemUrgency.whenever
+    @State private var source = ""
+    @State private var kind: ItemKind?
+    @State private var urgency = ItemUrgency.today
 
     var body: some View {
         NavigationStack {
             Form {
-                TextField("source or source:kind", text: $key)
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
-                    .cowtailFont(14, design: .monospaced)
-                    .accessibilityIdentifier("field.settings.override-key")
-                Picker("Urgency", selection: $urgency) {
-                    ForEach(ItemUrgency.allCases) { Text($0.label).tag($0) }
+                Picker("Sender", selection: $source) {
+                    Text("Choose a sender").tag("")
+                    ForEach(senders, id: \.slug) { Text($0.name).tag($0.slug) }
                 }
+                .accessibilityIdentifier("picker.settings.sender")
+                Picker("Messages", selection: $kind) {
+                    Text("All types").tag(ItemKind?.none)
+                    ForEach(ItemKind.allCases) { Text($0.rawValue.capitalized).tag(Optional($0)) }
+                }
+                Section {
+                    ForEach(ItemUrgency.allCases) { option in
+                        Button {
+                            urgency = option
+                        } label: {
+                            HStack {
+                                Text(option.deliveryTitle)
+                                Spacer()
+                                if urgency == option {
+                                    Image(systemName: "checkmark")
+                                }
+                            }
+                        }
+                        .accessibilityAddTraits(urgency == option ? .isSelected : [])
+                    }
+                } header: { Text("Priority") }
             }
-            .navigationTitle("Urgency override")
+            .navigationTitle("New rule")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { dismiss() }
-                }
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Add") {
-                        add(key.trimmingCharacters(in: .whitespaces).lowercased(), urgency)
+                    Button("Save") {
+                        add(kind.map { "\(source):\($0.rawValue)" } ?? source, urgency)
                         dismiss()
                     }
-                    .disabled(key.trimmingCharacters(in: .whitespaces).isEmpty)
+                    .disabled(source.isEmpty)
                     .accessibilityIdentifier("button.settings.override-save")
                 }
             }

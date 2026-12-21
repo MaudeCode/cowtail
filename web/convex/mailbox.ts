@@ -1,4 +1,8 @@
-import type { MailboxDelivery } from "@maudecode/cowtail-protocol";
+import {
+  messageLanes,
+  type ItemSyncPushData,
+  type MailboxDelivery,
+} from "@maudecode/cowtail-protocol";
 import { makeFunctionReference, type WithoutSystemFields } from "convex/server";
 import { v, type ObjectType } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
@@ -9,12 +13,23 @@ import {
   type MutationCtx,
   type QueryCtx,
 } from "./_generated/server";
-import { itemStandingOf, itemStatus } from "./itemModel";
+import { dateOnlyForInstant, resolveRoundupTimeZone } from "./roundup";
+import { messageBriefValidator, messageLaneValidator } from "./itemValidators";
+import { itemStandingOf, itemStatus, itemTitle, messageBrief } from "./itemModel";
 import { sourceInfo, sourceInfoValidator } from "./sources";
 import { cowtailOwnerUserId } from "./owner";
 import { sendPushToUser } from "./pushDelivery";
-import { workloadState, workloadValidator } from "./notificationPreferences";
+import { muteMessageSender, workloadState, workloadValidator } from "./notificationPreferences";
 import { itemWorkload } from "./workloads";
+import { incidentMembers } from "./incidents";
+
+// Owner item batches are unaddressed until sent. Direct digests always have a recipient.
+export function pendingItemBatches(ctx: QueryCtx) {
+  return ctx.db
+    .query("itemPushBatches")
+    .withIndex("by_recipient_sent", (q) => q.eq("recipient", undefined).eq("sentAt", undefined))
+    .collect();
+}
 
 export const accountFor = (ctx: QueryCtx, userId: string) =>
   ctx.db
@@ -27,7 +42,13 @@ const continueHistory = makeFunctionReference<"mutation", { userId: string }>(
   "mailbox:importHistoryPage",
 );
 
-async function changeUnread(ctx: MutationCtx, userId: string, delta: number) {
+async function changeUnread(
+  ctx: MutationCtx,
+  userId: string,
+  delta: number,
+  readIds: Id<"mailboxMessages">[] = [],
+  batchId?: Id<"itemPushBatches">,
+) {
   const account = await accountFor(ctx, userId);
   const unread = (account?.unread ?? 0) + delta;
   if (unread < 0) throw Error("Invalid mailbox unread count");
@@ -36,7 +57,18 @@ async function changeUnread(ctx: MutationCtx, userId: string, delta: number) {
     return unread;
   }
   const schedule = account.active && !account.badgePending;
-  await ctx.db.patch(account._id, { unread, ...(schedule ? { badgePending: true } : {}) });
+  // Coalesce clears with the existing badge push. Keep the most recent identifiers
+  // inside APNs' payload budget even when a read-all spans thousands of rows.
+  await ctx.db.patch(account._id, {
+    unread,
+    ...(schedule ? { badgePending: true } : {}),
+    ...(account.active && readIds.length
+      ? { pendingReadIds: [...new Set([...(account.pendingReadIds ?? []), ...readIds])].slice(-64) }
+      : {}),
+    ...(account.active && batchId
+      ? { pendingBatchIds: [...new Set([...(account.pendingBatchIds ?? []), batchId])].slice(-12) }
+      : {}),
+  });
   if (schedule) await ctx.scheduler.runAfter(1000, syncBadge, { userId });
   return unread;
 }
@@ -197,6 +229,8 @@ const rowFields = {
   hasTitle: v.boolean(),
   bodyPreview: v.string(),
   receivedAt: v.number(),
+  receivedDate: v.string(),
+  brief: v.optional(messageBriefValidator),
   unread: v.boolean(),
   itemId: v.optional(v.id("items")),
   workload: v.optional(workloadValidator),
@@ -207,6 +241,7 @@ const rowFields = {
 const mailboxRows = v.array(v.object(rowFields));
 const mailboxDetail = v.object({
   ...rowFields,
+  earlier: v.optional(mailboxRows),
   body: v.string(),
   links: v.array(v.object({ label: v.string(), url: v.string() })),
   dataJson: v.optional(v.string()),
@@ -233,25 +268,44 @@ const mailboxPageArgs = {
   userId: v.string(),
   source: v.optional(v.string()),
   unread: v.optional(v.boolean()),
+  status: rowFields.itemStatus,
   q: v.optional(v.string()),
   cursor: v.optional(v.string()),
   limit: v.number(),
 };
-async function row(ctx: QueryCtx, message: Doc<"mailboxMessages">) {
-  const item = message.itemId && (await ctx.db.get(message.itemId));
+async function row(
+  ctx: QueryCtx,
+  message: Doc<"mailboxMessages">,
+  zone = resolveRoundupTimeZone(),
+  item?: Doc<"items"> | null,
+  incidentCounts = new Map<Id<"incidents">, Promise<number>>(),
+) {
+  if (!item && message.itemId) item = await ctx.db.get(message.itemId);
+  const receivedAt = message.receivedAt ?? Math.floor(message._creationTime);
+  const status = item ? await itemStandingOf(ctx, item) : undefined;
+  const incident = item?.incidentId;
+  if (incident && !incidentCounts.has(incident)) {
+    incidentCounts.set(
+      incident,
+      incidentMembers(ctx, incident).then((members) => members.length),
+    );
+  }
+  const related = incident && (await incidentCounts.get(incident));
   const named = item ? await itemWorkload(ctx, item) : undefined;
   const workload = named && (await workloadState(ctx, message.userId, named));
   return {
     id: String(message._id),
     source: await sourceInfo(ctx, message.source),
-    title: message.title,
+    title: item?.alertId ? itemTitle(item) : message.title,
     hasTitle: message.hasTitle ?? true,
     bodyPreview: Array.from(message.body).slice(0, 220).join(""),
-    receivedAt: message.receivedAt ?? Math.floor(message._creationTime),
+    receivedAt,
+    receivedDate: dateOnlyForInstant(new Date(receivedAt), zone),
     unread: message.read === false,
     itemId: message.itemId,
     ...(workload ? { workload } : {}),
-    itemStatus: item ? itemStatus((await itemStandingOf(ctx, item)).standing) : undefined,
+    itemStatus: status ? itemStatus(status.standing) : undefined,
+    brief: item && status ? messageBrief(item, status, related) : undefined,
   };
 }
 
@@ -276,12 +330,13 @@ export const list = internalQuery({
   args: mailboxPageArgs,
   returns: v.object({
     messages: mailboxRows,
+    highlights: v.array(v.object({ lane: messageLaneValidator, ids: v.array(v.string()) })),
     badge: v.number(),
     historyPending: v.boolean(),
     nextCursor: v.optional(v.string()),
     readAll: v.optional(v.object({ before: v.number(), source: v.optional(v.string()) })),
   }),
-  handler: async (ctx, { userId, source, unread, q, cursor, limit }) => {
+  handler: async (ctx, { userId, source, unread, status, q, cursor, limit }) => {
     const messages = ctx.db.query("mailboxMessages");
     const query =
       source !== undefined
@@ -299,15 +354,64 @@ export const list = internalQuery({
           : messages.withIndex("by_recipient_received", (i) => i.eq("userId", userId));
     const page = await query.order("desc").paginate({ numItems: limit, cursor: cursor ?? null });
     const needle = q?.trim().toLowerCase();
-    const kept = page.page.filter((m) => matchesText(m, needle));
+    const zone = resolveRoundupTimeZone();
+    const incidentCounts = new Map<Id<"incidents">, Promise<number>>();
+    const rows = await Promise.all(
+      page.page.map(async (message) => {
+        const item = message.itemId && (await ctx.db.get(message.itemId));
+        if (
+          needle &&
+          !matchesText(message, needle) &&
+          !(
+            item &&
+            [itemTitle(item), item.latestUpdate?.text].some((s) =>
+              s?.toLowerCase().includes(needle),
+            )
+          )
+        )
+          return;
+        const entry = await row(ctx, message, zone, item, incidentCounts);
+        if (status && entry.itemStatus !== status) return;
+        const related = item?.incidentId || item?.deploymentKey;
+        return {
+          entry,
+          group:
+            related ||
+            (entry.brief?.lane === "recent" || !entry.brief
+              ? `sender:${entry.source.slug}`
+              : entry.id),
+        };
+      }),
+    );
+    const matches = rows.filter((m) => m !== undefined);
+    const kept = matches.map((m) => m.entry);
+    // Preserve every receipt in the chronological list. The briefing shows one representative
+    // per incident/release stream, with pending decisions first even after the owner reads them.
+    const seen = new Set<string>();
+    const highlights = messageLanes.flatMap((lane) => {
+      const candidates = matches.filter(({ entry }) => (entry.brief?.lane ?? "recent") === lane);
+      if (lane === "attention")
+        candidates.sort(
+          (a, b) => (a.entry.brief?.expiresAt ?? Infinity) - (b.entry.brief?.expiresAt ?? Infinity),
+        );
+      const ids: string[] = [];
+      for (const { entry, group } of candidates) {
+        if (seen.has(group)) continue;
+        seen.add(group);
+        if (ids.length < 4) ids.push(entry.id);
+      }
+      return ids.length ? [{ lane, ids }] : [];
+    });
     const account = await accountFor(ctx, userId);
     // Mark all as read reaches up to the newest message a first page lists, when any unread
     // message from the filtered sender is that old or older.
-    const newest = cursor ? undefined : kept[0];
-    const before = newest && (newest.receivedAt ?? Math.floor(newest._creationTime));
+    // A time and sender cutoff would read messages outside a search or standing filter.
+    const newest = cursor || status || needle ? undefined : kept[0];
+    const before = newest?.receivedAt;
     const offered = before !== undefined && (await unreadUpTo(ctx, userId, source, before).first());
     return {
-      messages: await Promise.all(kept.map((m) => row(ctx, m))),
+      messages: kept,
+      highlights,
       badge: account?.unread ?? 0,
       historyPending: !account?.historyComplete,
       nextCursor: page.isDone ? undefined : page.continueCursor,
@@ -336,14 +440,19 @@ const skipReasons: Record<string, MailboxDelivery["reason"]> = {
   not_today: "whenever",
   maintenance: "maintenance",
   not_open: "handled",
+  handled: "handled",
 };
 
 // What became of the message's notification. A direct send records its own outcome; an item
 // message reads its item's delivery decisions, where any push a device took counts as sent.
 async function delivery(ctx: QueryCtx, message: Doc<"mailboxMessages">): Promise<MailboxDelivery> {
   if (!message.itemId) {
+    if (message.suppressedReason === "read") return { outcome: "suppressed" };
     if (message.suppressedReason)
       return { outcome: "suppressed", reason: message.suppressedReason };
+    if (message.quietSent !== undefined)
+      return { outcome: message.quietSent > 0 ? "sent" : "failed" };
+    if (message.quietBatchId && !message.finishedAt) return { outcome: "pending" };
     if (!message.deliveryResultJson) return { outcome: "pending" };
     const receipt = JSON.parse(message.deliveryResultJson) as { sent?: number };
     return { outcome: (receipt.sent ?? 0) > 0 ? "sent" : "failed" };
@@ -364,9 +473,9 @@ async function delivery(ctx: QueryCtx, message: Doc<"mailboxMessages">): Promise
   return reason ? { outcome: "suppressed", reason } : { outcome: "suppressed" };
 }
 
-async function detail(ctx: QueryCtx, message: Doc<"mailboxMessages">) {
+async function detail(ctx: QueryCtx, message: Doc<"mailboxMessages">, item?: Doc<"items"> | null) {
   return {
-    ...(await row(ctx, message)),
+    ...(await row(ctx, message, undefined, item)),
     body: message.body,
     links: message.links ?? [],
     dataJson: message.dataJson,
@@ -379,16 +488,45 @@ export const get = internalMutation({
   args: { userId: v.string(), id: v.string() },
   handler: async (ctx, { userId, id }) => {
     const m = await findMessage(ctx, userId, id);
-    return m ? await detail(ctx, m) : null;
+    if (!m) return null;
+    // Only the open page reads previous messages. List reads and badge writes stay small.
+    const before = m.receivedAt ?? Math.floor(m._creationTime);
+    // Alert detail already carries prior firings. A sender can cover unrelated incidents.
+    const item = m.itemId && (await ctx.db.get(m.itemId));
+    const previous =
+      item &&
+      (item.alertId || item.deploymentKey || item.kind === "approval" || item.kind === "question")
+        ? []
+        : await ctx.db
+            .query("mailboxMessages")
+            .withIndex("by_recipient_source_received", (q) =>
+              q
+                .eq("userId", userId)
+                .eq("source", m.source)
+                .gte("receivedAt", 0)
+                .lt("receivedAt", before),
+            )
+            .order("desc")
+            .take(3);
+    return {
+      ...(await detail(ctx, m, item)),
+      earlier: await Promise.all(previous.map((msg) => row(ctx, msg))),
+    };
   },
 });
 
 export const setRead = internalMutation({
   returns: v.union(v.null(), v.object({ badge: v.number(), message: mailboxDetail })),
-  args: { userId: v.string(), id: v.string(), read: v.boolean() },
-  handler: async (ctx, { userId, id, read }) => {
+  args: {
+    userId: v.string(),
+    id: v.string(),
+    read: v.boolean(),
+    muteSenderForHour: v.optional(v.boolean()),
+  },
+  handler: async (ctx, { userId, id, read, muteSenderForHour }) => {
     const m = await findMessage(ctx, userId, id);
     if (!m) return null;
+    if (read && muteSenderForHour) await muteMessageSender(ctx, userId, m.source);
     const account = await accountFor(ctx, userId);
     if (!account?.active) await importPage(ctx, userId);
     // Even a write that changes nothing is the owner's latest choice, which Mark all as read keeps.
@@ -401,7 +539,7 @@ export const setRead = internalMutation({
       ...(item ? { itemHandled: await itemHandled(ctx, item) } : {}),
     });
     const badge = changed
-      ? await changeUnread(ctx, userId, read ? -1 : 1)
+      ? await changeUnread(ctx, userId, read ? -1 : 1, read ? [m._id] : [])
       : ((await accountFor(ctx, userId))?.unread ?? 0);
     return { message: await detail(ctx, { ...m, read }), badge };
   },
@@ -435,7 +573,6 @@ export const readAll = internalMutation({
       cursor: cursor ?? null,
     });
     const marked = page.page.filter((m) => (m.readChangedAt ?? 0) < startedAt);
-    for (const m of marked) await ctx.db.patch(m._id, { read: true });
     if (!page.isDone)
       await ctx.scheduler.runAfter(0, continueReadAll, {
         userId,
@@ -444,10 +581,54 @@ export const readAll = internalMutation({
         cursor: page.continueCursor,
         ...(source !== undefined ? { source } : {}),
       });
-    const badge = marked.length
-      ? await changeUnread(ctx, userId, -marked.length)
+    return markUnreadRowsRead(ctx, userId, marked);
+  },
+});
+
+async function markUnreadRowsRead(
+  ctx: MutationCtx,
+  userId: string,
+  marked: Doc<"mailboxMessages">[],
+  batchId?: Id<"itemPushBatches">,
+) {
+  for (const m of marked) await ctx.db.patch(m._id, { read: true });
+  const badge =
+    marked.length || batchId
+      ? await changeUnread(
+          ctx,
+          userId,
+          -marked.length,
+          marked.map((m) => m._id),
+          batchId,
+        )
       : ((await accountFor(ctx, userId))?.unread ?? 0);
-    return { badge, changed: marked.length };
+  return { badge, changed: marked.length };
+}
+
+async function announcedMessages(ctx: QueryCtx, userId: string, id: string) {
+  const key = ctx.db.normalizeId("itemPushBatches", id);
+  const batch = key && (await ctx.db.get(key));
+  return batch && batch.recipient === userId ? batch.sentMailboxIds : undefined;
+}
+
+export const readBatch = internalMutation({
+  args: { userId: v.string(), id: v.string() },
+  returns: v.union(v.null(), v.object({ badge: v.number(), changed: v.number() })),
+  handler: async (ctx, { userId, id }) => {
+    const ids = await announcedMessages(ctx, userId, id);
+    if (!ids) return null;
+    if (!(await accountFor(ctx, userId))?.active) await importPage(ctx, userId);
+    const marked = [];
+    for (const mid of ids) {
+      const message = await ctx.db.get(mid);
+      if (message?.userId === userId && message.read === false) marked.push(message);
+    }
+    return markUnreadRowsRead(
+      ctx,
+      userId,
+      marked,
+      ctx.db.normalizeId("itemPushBatches", id) ?? undefined,
+    );
   },
 });
 
@@ -466,11 +647,10 @@ export const batch = internalQuery({
     unread: v.optional(v.boolean()),
   },
   handler: async (ctx, { userId, id, offset, limit, source, q, unread }) => {
-    const key = ctx.db.normalizeId("itemPushBatches", id);
-    const b = key && (await ctx.db.get(key));
-    if (!b || b.recipient !== userId || !b.sentMailboxIds) return null;
+    const ids = await announcedMessages(ctx, userId, id);
+    if (!ids) return null;
     const needle = q?.trim().toLowerCase();
-    const slice = b.sentMailboxIds.slice(offset, offset + limit);
+    const slice = ids.slice(offset, offset + limit);
     const messages = [];
     for (const mid of slice) {
       const m = await ctx.db.get(mid);
@@ -484,36 +664,63 @@ export const batch = internalQuery({
     }
     return {
       messages,
-      nextOffset: offset + limit < b.sentMailboxIds.length ? offset + limit : undefined,
+      nextOffset: offset + limit < ids.length ? offset + limit : undefined,
     };
   },
 });
 
 export const takeBadge = internalMutation({
   args: { userId: v.string() },
-  returns: v.union(v.null(), v.number()),
+  returns: v.union(
+    v.null(),
+    v.object({
+      badge: v.number(),
+      readMessageIds: v.array(v.string()),
+      readBatchIds: v.array(v.string()),
+    }),
+  ),
   handler: async (ctx, { userId }) => {
     const a = await accountFor(ctx, userId);
     if (!a?.badgePending) return null;
-    await ctx.db.patch(a._id, { badgePending: false });
-    return a.unread;
+    await ctx.db.patch(a._id, {
+      badgePending: false,
+      pendingReadIds: undefined,
+      pendingBatchIds: undefined,
+    });
+    // A read then unread before the sync goes out must not clear that message.
+    const messages = await Promise.all((a.pendingReadIds ?? []).map((id) => ctx.db.get(id)));
+    const readMessageIds = messages.flatMap((m) =>
+      m?.userId === userId && m.read ? [String(m._id)] : [],
+    );
+    return { badge: a.unread, readMessageIds, readBatchIds: a.pendingBatchIds ?? [] };
   },
 });
-const takeBadgeRef = makeFunctionReference<"mutation", { userId: string }, number | null>(
-  "mailbox:takeBadge",
-);
+const takeBadgeRef = makeFunctionReference<
+  "mutation",
+  { userId: string },
+  { badge: number; readMessageIds: string[]; readBatchIds: string[] } | null
+>("mailbox:takeBadge");
 export const sendBadge = internalAction({
   args: { userId: v.string() },
   returns: v.null(),
   handler: async (ctx, { userId }) => {
-    const badge = await ctx.runMutation(takeBadgeRef, { userId });
-    if (badge !== null)
+    const pending = await ctx.runMutation(takeBadgeRef, { userId });
+    if (pending !== null) {
+      const { badge, readMessageIds, readBatchIds } = pending;
+      const data: ItemSyncPushData = {
+        type: "item_sync",
+        badge,
+        itemIds: [],
+        ...(readMessageIds.length ? { readMessageIds } : {}),
+        ...(readBatchIds.length ? { readBatchIds } : {}),
+      };
       await sendPushToUser(ctx, {
         userId,
-        data: { type: "item_sync", badge, itemIds: [] },
+        data,
         pushType: "background",
         priority: 5,
       });
+    }
     return null;
   },
 });

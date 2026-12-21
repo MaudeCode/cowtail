@@ -18,7 +18,7 @@ extension CowtailAPI {
             sourceName: record.sourceInfo.displayName,
             sourceIconURL: record.sourceInfo.iconUrl.flatMap(URL.init(string:)),
             kind: ItemKind(rawValue: record.kind.rawValue) ?? .fyi,
-            urgency: ItemUrgency(rawValue: record.urgency.rawValue) ?? .whenever,
+            urgency: record.critical == true ? .critical : ItemUrgency(rawValue: record.urgency.rawValue) ?? .whenever,
             state: ItemState(rawValue: record.state.rawValue) ?? .open,
             needsOwner: record.needsOwner,
             title: record.title,
@@ -32,6 +32,9 @@ extension CowtailAPI {
             actions: record.actions.compactMap(makeAction),
             availableActions: (record.availableActions ?? []).compactMap(makeAvailableAction),
             alertID: record.alertId,
+            alertSignal: record.alertSignal.map {
+                .init(name: $0.name, firing: $0.firing, since: date($0.since), memoryNode: $0.memoryNode)
+            },
             alertActions: (record.alertActions ?? []).compactMap { AlertHumanAction(rawValue: $0.rawValue) },
             rootCause: record.investigationResult?.rootCause,
             actionTaken: record.investigationResult?.action,
@@ -51,7 +54,8 @@ extension CowtailAPI {
             resolvedAfter: record.resolvedAfterMs.map { TimeInterval($0) / 1000 },
             createdDate: record.createdDate,
             maintenanceWindowID: record.maintenanceWindowId,
-            incident: record.incident.map(makeIncidentSummary)
+            incident: record.incident.map(makeIncidentSummary),
+            brief: record.brief
         )
     }
 
@@ -240,6 +244,12 @@ extension CowtailAPI {
                 .init(
                     labels: series.labels.additionalProperties,
                     points: series.points.map { .init(at: date($0.at), value: $0.value) }
+                )
+            },
+            memory: response.memory.map {
+                .init(
+                    usedPercent: $0.usedPercent, sampledAt: date($0.sampledAt), availableBytes: $0.availableBytes,
+                    consumers: $0.consumers.map { .init(pod: $0.pod, bytes: $0.bytes) }
                 )
             }
         )

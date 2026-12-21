@@ -98,6 +98,11 @@ internal protocol APIProtocol: Sendable {
     /// - Remark: HTTP `PUT /me/messages/read`.
     /// - Remark: Generated from `#/paths//me/messages/read/put(markAllMailboxRead)`.
     func markAllMailboxRead(_ input: Operations.MarkAllMailboxRead.Input) async throws -> Operations.MarkAllMailboxRead.Output
+    /// Mark only the messages announced in one notification read
+    ///
+    /// - Remark: HTTP `PUT /me/messages/batches/{id}/read`.
+    /// - Remark: Generated from `#/paths//me/messages/batches/{id}/read/put(markMailboxBatchRead)`.
+    func markMailboxBatchRead(_ input: Operations.MarkMailboxBatchRead.Input) async throws -> Operations.MarkMailboxBatchRead.Output
     /// Read the messages named by a batch notification
     ///
     /// - Remark: HTTP `GET /me/messages/batches/{id}`.
@@ -443,6 +448,19 @@ extension APIProtocol {
         try await markAllMailboxRead(Operations.MarkAllMailboxRead.Input(
             headers: headers,
             body: body
+        ))
+    }
+    /// Mark only the messages announced in one notification read
+    ///
+    /// - Remark: HTTP `PUT /me/messages/batches/{id}/read`.
+    /// - Remark: Generated from `#/paths//me/messages/batches/{id}/read/put(markMailboxBatchRead)`.
+    internal func markMailboxBatchRead(
+        path: Operations.MarkMailboxBatchRead.Input.Path,
+        headers: Operations.MarkMailboxBatchRead.Input.Headers = .init()
+    ) async throws -> Operations.MarkMailboxBatchRead.Output {
+        try await markMailboxBatchRead(Operations.MarkMailboxBatchRead.Input(
+            path: path,
+            headers: headers
         ))
     }
     /// Read the messages named by a batch notification

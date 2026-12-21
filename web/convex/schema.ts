@@ -54,6 +54,7 @@ export default defineSchema({
     .index("by_fingerprint_status", ["alertmanagerFingerprint", "status"])
     .index("by_fingerprint_timestamp", ["alertmanagerFingerprint", "timestamp"])
     .index("by_alertname_namespace_timestamp", ["alertname", "namespace", "timestamp"])
+    .index("by_rule_namespace_node_time", ["alertname", "namespace", "node", "timestamp"])
     .index("by_sourceEventId", ["sourceEventId"])
     .index("by_status_timestamp", ["status", "timestamp"]),
 
@@ -63,6 +64,8 @@ export default defineSchema({
     .index("by_state_updatedAt", ["state", "updatedAt"])
     .index("by_dedupeKey", ["dedupeKey"])
     .index("by_source_createdAt", ["source", "createdAt"])
+    .index("by_deployment_created", ["deploymentKey", "kind", "createdAt"])
+    .index("by_deployment_state", ["deploymentKey", "kind", "state"])
     .index("by_alertId", ["alertId"])
     .index("by_createdAt", ["createdAt"])
     .index("by_state_expiresAt", ["state", "expiresAt"])
@@ -165,11 +168,14 @@ export default defineSchema({
   // `today` items wait here for one summary push when the window ends.
   itemPushBatches: defineTable({
     recipient: v.optional(v.string()),
+    directIds: v.optional(v.array(v.id("mailboxMessages"))),
     sentMailboxIds: v.optional(v.array(v.id("mailboxMessages"))),
     windowEndsAt: v.number(),
     itemIds: v.array(v.id("items")),
     sentAt: v.optional(v.number()),
-  }).index("by_sentAt", ["sentAt"]),
+  })
+    .index("by_sentAt", ["sentAt"])
+    .index("by_recipient_sent", ["recipient", "sentAt"]),
 
   // Items that stopped being live within a few seconds, sent as one background push. Kept
   // apart from itemPushBatches, which joinTodayBatch and leaveTodayBatch read as `today` items
@@ -357,6 +363,8 @@ export default defineSchema({
     historyComplete: v.optional(v.boolean()),
     importJob: v.optional(v.id("_scheduled_functions")),
     badgePending: v.optional(v.boolean()),
+    pendingReadIds: v.optional(v.array(v.id("mailboxMessages"))),
+    pendingBatchIds: v.optional(v.array(v.id("itemPushBatches"))),
   }).index("by_user", ["userId"]),
   mailboxMessages: defineTable({
     receivedAt: v.optional(v.number()),
@@ -376,7 +384,11 @@ export default defineSchema({
     dataJson: v.optional(v.string()),
     idempotencyKey: v.optional(v.string()),
     effectiveUrgency: v.optional(itemUrgencyValidator),
-    suppressedReason: v.optional(v.union(v.literal("source_muted"), v.literal("whenever"))),
+    suppressedReason: v.optional(
+      v.union(v.literal("source_muted"), v.literal("whenever"), v.literal("read")),
+    ),
+    quietSent: v.optional(v.number()),
+    quietBatchId: v.optional(v.id("itemPushBatches")),
     deliveryResultJson: v.optional(v.string()),
     finishedAt: v.optional(v.number()),
   })
@@ -394,6 +406,7 @@ export default defineSchema({
     environment: v.string(),
     enabled: v.boolean(),
     deviceName: v.optional(v.string()),
+    criticalAlerts: v.optional(v.boolean()),
     // The app session that registered the device; pushes stop when that session ends.
     // Absent when an Apple identity token registered it.
     sessionId: v.optional(v.id("authSessions")),
@@ -414,8 +427,10 @@ export default defineSchema({
     allowUrgentWhileMuted: v.boolean(),
     // When a temporary mute ends; past it the service reads as notifications on.
     mutedUntil: v.optional(v.number()),
-    // Absent until the owner first sets it: the service keeps re-sending urgent items.
+    // Retained for compatibility with deployments that stored the old switch.
     alertOnce: v.optional(v.boolean()),
+    // Legacy rows stored alertOnce=false even for unrelated writes. Only a new opt-in repeats.
+    repeatUrgent: v.optional(v.boolean()),
     // Workload keys (`workloads.ts`) muted inside the service.
     mutedWorkloads: v.optional(v.array(v.string())),
   }).index("by_user_source", ["userId", "source"]),
@@ -428,6 +443,7 @@ export default defineSchema({
     inFlightRoundupClaimedAt: v.optional(v.number()),
     quietHours: v.optional(quietHoursValidator),
     urgencyOverrides: v.optional(v.record(v.string(), itemUrgencyValidator)),
+    criticalOverrides: v.optional(v.array(v.string())),
     requireAuthForApprovals: v.optional(v.boolean()),
     createdAt: v.number(),
     updatedAt: v.number(),

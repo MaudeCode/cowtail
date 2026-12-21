@@ -56,7 +56,10 @@ export async function sendPushToUser(
       title: args.title,
       body: args.body,
       data: args.data,
-      aps: args.aps,
+      aps:
+        args.aps?.interruptionLevel === "critical" && !device.criticalAlerts
+          ? { ...args.aps, interruptionLevel: "time-sensitive" }
+          : args.aps,
       pushType: args.pushType,
       priority: args.priority,
     });

@@ -38,7 +38,15 @@ enum SourceNotificationContent {
 
     /// The item's title above its body: what the message shows under the sender's name.
     static func text(of content: UNNotificationContent) -> String {
-        [content.title, content.body].filter { !$0.isEmpty }.joined(separator: "\n")
+        let title = content.title.trimmingCharacters(in: .whitespacesAndNewlines)
+        let body = content.body.trimmingCharacters(in: .whitespacesAndNewlines)
+        if body.isEmpty {
+            return title
+        }
+        if title.isEmpty || title == body || title == source(of: content)?.displayName {
+            return body
+        }
+        return "\(title)\n\(body)"
     }
 
     /// The push's `source`, as the server's `sourceInfo` sends it.

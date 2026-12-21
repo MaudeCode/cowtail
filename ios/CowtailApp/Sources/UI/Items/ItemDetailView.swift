@@ -53,45 +53,36 @@ struct ItemDestinationView: View {
     }
 }
 
-/// An item's actions, floating above the tab bar on its page and on the page of its message: the
-/// text actions (a question's answers, a script), then the icon actions and the owner's alert
-/// calls, wrapping to the next line rather than clipping. Nothing shows for an item with none.
+/// Pin the workflow and message controls together, clear of the system tab bar and side rail.
 struct ItemActionArea: View {
-    let item: Item
+    let item: Item?
+    var message: MailboxMessage?
 
     @Environment(CowtailStore.self) private var store
     @Environment(\.cowtailPalette) private var palette
 
     var body: some View {
-        if !item.availableActions.isEmpty || !item.alertActions.isEmpty || store.actionErrors[item.id] != nil {
+        let error = item.flatMap { store.actionErrors[$0.id] }
+        let hasActions = item.map { !$0.availableActions.isEmpty || !$0.alertActions.isEmpty } ?? false
+        if message != nil || hasActions || error != nil {
             VStack(alignment: .leading, spacing: 8) {
-                if let error = store.actionErrors[item.id] {
+                if let error {
                     Text(error)
                         .cowtailFont(13)
                         .foregroundStyle(palette.accent)
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 8)
-                        .glassEffect(.regular, in: .rect(cornerRadius: 14))
                 }
-                ItemActionButtons(item: item)
+                ItemActionButtons(item: item, message: message)
             }
             .padding(.horizontal, CowtailDesignGuide.pageHorizontalPadding)
-            .padding(.vertical, 10)
-            .frame(maxWidth: CowtailDesignGuide.readingWidth, alignment: .leading)
+            .padding(.vertical, 8)
+            .frame(maxWidth: CowtailDesignGuide.readingWidth)
             .frame(maxWidth: .infinity)
-            // The page fades out under the buttons; no bar sits behind them.
             .background {
-                LinearGradient(
-                    stops: [
-                        .init(color: palette.surface.opacity(0), location: 0),
-                        .init(color: palette.surface.opacity(0.94), location: 0.3),
-                        .init(color: palette.surface, location: 1),
-                    ],
-                    startPoint: .top,
-                    endPoint: .bottom
-                )
-                    // The fade starts above the buttons, so the page is gone by the time it reaches them.
-                    .padding(.top, -32)
+                LinearGradient(stops: [
+                    .init(color: palette.surface.opacity(0), location: 0),
+                    .init(color: palette.surface, location: 0.3),
+                ], startPoint: .top, endPoint: .bottom)
+                    .padding(.top, -26)
                     .ignoresSafeArea(edges: .bottom)
                     .allowsHitTesting(false)
             }
@@ -117,7 +108,7 @@ struct SenderTitle<Accessory: View>: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 12) {
-                ItemSourceIcon(iconURL: iconURL, symbol: symbol, name: name, side: 40)
+                ItemSourceIcon(iconURL: iconURL, symbol: symbol, name: name, side: 34)
                 VStack(alignment: .leading, spacing: 1) {
                     // The icon already reads as the sender's name.
                     Text(name)
@@ -135,10 +126,11 @@ struct SenderTitle<Accessory: View>: View {
                 accessory()
             }
             if let title {
-                Text(title)
-                    .cowtailFont(26, weight: .bold)
+                Text(ItemFormat.inline(title, interactive: false))
+                    .cowtailFont(24, weight: .bold)
+                    .lineSpacing(2)
                     .foregroundStyle(palette.ink)
-                    .padding(.top, 20)
+                    .padding(.top, 15)
                     .accessibilityAddTraits(.isHeader)
                     .accessibilityIdentifier(titleIdentifier)
             }
@@ -149,7 +141,7 @@ struct SenderTitle<Accessory: View>: View {
                     .padding(.top, 4)
             }
         }
-        .padding(.top, 12)
+        .padding(.top, 22)
     }
 }
 
@@ -160,8 +152,7 @@ struct ItemDetailView: View {
 
     private var item: Item { detail.item }
 
-    /// Answer first: the title, where the item stands, the details and fix, then the timeline,
-    /// graph and past occurrences. The actions float above the tab bar and never scroll away.
+    /// The message reader uses this same content and action area.
     var body: some View {
         CowtailScreen(title: "", identifier: "screen.item-detail", titleDisplayMode: .inline) {
             if let error = store.detailErrors[item.id], let receivedAt = store.detailReceivedAt[item.id] {
@@ -187,8 +178,9 @@ struct ItemDetailView: View {
 /// occurrences.
 struct ItemDetailContent: View {
     let detail: ItemDetail
-    /// The message page has already shown the body.
+    /// A message can already contain the item's full text.
     var showsBody = true
+    var inMessage = false
 
     @Environment(\.cowtailPalette) private var palette
 
@@ -196,14 +188,24 @@ struct ItemDetailContent: View {
 
     var body: some View {
         if showsBody, !item.body.isEmpty {
-            Text(markdown(item.body))
-                .cowtailFont(17)
+            Text(ItemFormat.inline(item.body))
+                .cowtailFont(16)
                 .lineSpacing(3)
                 .foregroundStyle(palette.ink)
                 .textSelection(.enabled)
                 .padding(.top, 10)
         }
-        standing
+        if item.brief?.kind == .deployment, let brief = item.brief {
+            if !inMessage {
+                DeploymentResult(brief: brief)
+            }
+        } else if item.brief?.kind != .message {
+            standing
+        }
+        if item.alertID != nil {
+            ItemGraphSection(itemID: item.id, memoryNode: item.alertSignal?.memoryNode)
+                .id(item.id)
+        }
         if !links.isEmpty {
             FlowLayout(spacing: 8) {
                 ForEach(links, id: \.self) { link in
@@ -212,8 +214,28 @@ struct ItemDetailContent: View {
             }
             .padding(.top, 14)
         }
-        if !item.context.isEmpty {
+        if !inMessage {
+            history
+        } else if item.brief?.kind != .deployment && item.brief?.kind != .message {
+            if !detail.priorOccurrences.isEmpty {
+                priorOccurrences
+            }
+            if item.alertID != nil || detail.events.count > 1 || !item.context.isEmpty {
+                DisclosureGroup("Details and timeline") { history }
+                    .cowtailFont(15, weight: .medium)
+                    .padding(.top, 16)
+                    .accessibilityIdentifier("disclosure.message.history")
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var history: some View {
+        if !item.context.isEmpty || item.alertSignal != nil {
             CowtailSectionHeader(title: "Details")
+            if let signal = item.alertSignal {
+                CowtailKeyValueRow(key: "Rule", value: signal.name)
+            }
             FlowLayout(spacing: 6) {
                 ForEach(item.contextOrder, id: \.self) { key in
                     CowtailStatusBadge(title: item.context[key] ?? "", tint: palette.ink, caption: key)
@@ -222,34 +244,72 @@ struct ItemDetailContent: View {
             }
         }
         fixes
-        ItemTimeline(events: detail.events)
-        ItemGraphSection(itemID: item.id)
-        priorOccurrences
+        if detail.events.count != 1 || detail.events.first?.type != .created {
+            ItemTimeline(events: detail.events)
+        }
+        if !inMessage {
+            priorOccurrences
+        }
     }
 
     /// Where the item stands, with what was found and done about it.
     private var standing: some View {
         let standing = item.shownStanding
-        return CowtailCard {
+        return VStack(alignment: .leading, spacing: 6) {
+            if let signal = item.alertSignal {
+                TimelineView(.periodic(from: .now, by: 30)) { tick in
+                    Label {
+                        Text(signal.firing
+                            ? "Firing for \(ItemFormat.duration(tick.date.timeIntervalSince(signal.since), units: 1))"
+                            : "Recovered \(ItemFormat.when(signal.since))")
+                    } icon: {
+                        Image(systemName: signal.firing ? "waveform.path.ecg" : "checkmark.circle")
+                    }
+                    .cowtailFont(13, weight: .semibold)
+                    .foregroundStyle(signal.firing ? palette.warning : palette.success)
+                }
+                Divider().padding(.vertical, 7)
+            }
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Image(systemName: standing.symbol)
                     .foregroundStyle(standing.tint(palette))
                     .accessibilityHidden(true)
-                Text(standing.title)
+                Text(item.brief?.kind == .decision && !item.needsOwner && item.state == .open ? item.brief?.summary ?? standing.title : standing.title)
                     .cowtailFont(16, weight: .semibold)
                     .foregroundStyle(palette.ink)
                     .accessibilityIdentifier("text.item.standing")
+                if item.urgency == .now || item.urgency == .critical, item.state == .open {
+                    CowtailStatusBadge(title: item.urgency.label, tint: item.urgency.tint(palette))
+                }
                 Spacer(minLength: 8)
-                if let resolvedAfter = item.resolvedAfter {
+                if let update = item.latestUpdate, item.outcome == nil {
+                    Text(ItemFormat.when(update.at))
+                        .cowtailFont(13)
+                        .monospacedDigit()
+                        .foregroundStyle(palette.mutedInk)
+                        .accessibilityLabel("Updated \(ItemFormat.when(update.at))")
+                } else if let expiresAt = item.expiresAt, item.state == .open, item.needsOwner {
+                    Text("Expires \(ItemFormat.when(expiresAt))")
+                        .cowtailFont(13)
+                        .foregroundStyle(palette.mutedInk)
+                } else if let resolvedAfter = item.resolvedAfter {
                     Text("after \(ItemFormat.duration(resolvedAfter))")
                         .cowtailFont(13)
                         .foregroundStyle(palette.mutedInk)
                 }
             }
             if let update = item.latestUpdate, item.outcome == nil {
-                Text(update.text)
+                Text(ItemFormat.inline(update.text))
                     .cowtailFont(15)
                     .foregroundStyle(palette.mutedInk)
+            }
+            if let brief = item.brief, brief.kind == .decision {
+                if let target = brief.target {
+                    result("Target", target)
+                }
+                if let impact = brief.impact {
+                    result("What will change", impact)
+                }
             }
             if let rootCause = item.rootCause {
                 result("Root cause", rootCause)
@@ -260,21 +320,23 @@ struct ItemDetailContent: View {
             if let ownerNote = item.ownerNote {
                 result("Your note", ownerNote)
             }
+            if let recommendation = item.brief?.recommendation, item.needsOwner {
+                result("Recommended next step", recommendation)
+            }
+            if inMessage, let event = detail.events.last(where: { !$0.evidence.isEmpty }) {
+                ItemTimeline(events: [event], showsHeader: false, evidenceOnly: true)
+            }
             FlowLayout(spacing: 6) {
-                CowtailStatusBadge(title: item.kind.rawValue.capitalized)
-                if item.urgency != .whenever {
-                    CowtailStatusBadge(title: item.urgency.label, tint: item.urgency.tint(palette))
-                }
                 // The heading already says how a finished item ended.
                 if item.state != .open, item.outcome == nil, ItemStanding(rawValue: item.state.rawValue) != standing {
                     CowtailStatusBadge(title: item.state.rawValue.capitalized, tint: item.state.tint(palette))
                 }
-                if item.occurrenceCount > 1 {
+                if item.occurrenceCount > 1, !inMessage {
                     CowtailStatusBadge(title: "\(item.occurrenceCount) times")
                 }
                 if let incident = item.incident {
                     CowtailRouteLink(value: AppRoute.incident(incident.id)) {
-                        CowtailStatusBadge(title: incident.title, systemImage: "square.3.layers.3d")
+                        CowtailStatusBadge(title: "\(incident.title) · \(incident.memberCountText)", systemImage: "square.3.layers.3d")
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel("Open incident \(incident.title)")
@@ -282,12 +344,12 @@ struct ItemDetailContent: View {
                 }
             }
         }
-        .padding(.top, 18)
+        .padding(.top, 12)
     }
 
     /// The item's links, and for an alert its page on Cowtail Web, as the alert screen had.
     private var links: [ItemLink] {
-        let web = item.alertID.flatMap(AppConfig.alertDetailURL(for:)).map { ItemLink(label: "Cowtail Web", url: $0) }
+        let web = item.alertID.flatMap(AppConfig.alertDetailURL(for:)).map { ItemLink(label: "View alert on the web", url: $0) }
         return item.links + [web].compactMap { $0 }
     }
 
@@ -348,19 +410,15 @@ struct ItemDetailContent: View {
 
     private func result(_ title: String, _ text: String) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            CowtailCaption(text: title)
-            Text(text)
+            Text(title)
+                .cowtailFont(13, weight: .semibold)
+                .foregroundStyle(palette.mutedInk)
+                .padding(.top, 8)
+            Text(ItemFormat.inline(text))
                 .cowtailFont(15)
                 .lineSpacing(2)
                 .foregroundStyle(palette.ink)
         }
-    }
-
-    private func markdown(_ text: String) -> AttributedString {
-        (try? AttributedString(
-            markdown: text,
-            options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace)
-        )) ?? AttributedString(text)
     }
 }
 
@@ -415,6 +473,7 @@ struct ItemTimeline: View {
     let events: [ItemEvent]
     /// A `List` section gives the timeline its header instead.
     var showsHeader = true
+    var evidenceOnly = false
 
     @Environment(\.cowtailPalette) private var palette
 
@@ -424,6 +483,9 @@ struct ItemTimeline: View {
                 CowtailSectionHeader(title: "Timeline")
             }
             ForEach(events) { event in
+                if evidenceOnly {
+                    evidence(event)
+                } else {
                 VStack(alignment: .leading, spacing: 0) {
                     HStack(alignment: .top, spacing: 10) {
                         Circle()
@@ -435,7 +497,7 @@ struct ItemTimeline: View {
                                 .cowtailFont(13, weight: .semibold)
                                 .foregroundStyle(palette.ink)
                             if !event.text.isEmpty {
-                                Text(event.text)
+                                Text(ItemFormat.inline(event.text))
                                     .cowtailFont(15)
                                     .foregroundStyle(palette.mutedInk)
                             }
@@ -454,6 +516,7 @@ struct ItemTimeline: View {
                     }
                 }
                 .padding(.vertical, 8)
+                }
             }
         }
     }

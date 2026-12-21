@@ -104,9 +104,10 @@ actor SeededCowtailAPI: CowtailAPIClient, AuthAPIClient, RoundupDataClient {
         }
     }
 
-    private static func day(_ date: Date) -> String {
+    static func day(_ date: Date) -> String {
         let formatter = DateFormatter()
         formatter.calendar = Calendar(identifier: .gregorian)
+        formatter.timeZone = TimeZone(identifier: AppConfig.roundupTimeZoneIdentifier) ?? .current
         formatter.dateFormat = "yyyy-MM-dd"
         return formatter.string(from: date)
     }
@@ -157,10 +158,31 @@ actor SeededCowtailAPI: CowtailAPIClient, AuthAPIClient, RoundupDataClient {
         case .reply(let text): ["type": "reply", "text": text]
         }
         seed.items[index] = item
+        if let messageIndex = seed.messages.firstIndex(where: { $0.message.itemID == itemID }) {
+            var message = seed.messages[messageIndex].message
+            message.itemStatus = item.needsOwner ? .needsYou : item.state == .acked ? .handled : .inProgress
+            message.brief?.lane = item.needsOwner ? .attention : item.state == .acked ? .settled : .following
+            if !item.needsOwner {
+                message.brief?.recommendation = nil
+                message.brief?.expiresAt = nil
+                message.brief?.summary = request.isAnswer ? "Answer sent" : item.state == .acked ? "Acknowledged" : "Snoozed"
+            }
+            seed.items[index].brief = message.brief
+            if request.isAnswer {
+                seed.items[index].standing = .open
+            }
+            if item.state == .acked {
+                seed.items[index].standing = .acked
+            }
+            if item.state == .snoozed {
+                seed.items[index].standing = .snoozed
+            }
+            seed.messages[messageIndex].message = message
+        }
         events[itemID, default: []].append(
             ItemEvent(id: "\(itemID)-action-\(events[itemID]?.count ?? 0)", at: .now, type: .actionTaken, actor: "owner", payload: payload)
         )
-        return item
+        return seed.items[index]
     }
 
     func performAlertAction(
@@ -407,20 +429,31 @@ extension SeededCowtailAPI: MailboxAPIClient {
             let text = [message.title, detail.body, message.sender.name].joined(separator: " ")
             return (filter.senderSlug == nil || message.sender.slug == filter.senderSlug)
                 && (!filter.unreadOnly || message.unread)
+                && (filter.scope != .needsYou || message.itemStatus == .needsYou)
                 && (filter.trimmedSearch.map { text.localizedCaseInsensitiveContains($0) } ?? true)
         }
         let start = min(cursor.flatMap(Int.init) ?? 0, matching.count)
         let end = min(start + limit, matching.count)
         let readAll = matching.first.flatMap { newest in
             let request = MailboxReadAll(before: newest.message.receivedAt, senderSlug: filter.senderSlug)
-            return cursor == nil && seed.messages.contains { $0.message.unread && request.covers($0.message) }
+            return cursor == nil && filter.scope != .needsYou && filter.trimmedSearch == nil && seed.messages.contains { $0.message.unread && request.covers($0.message) }
                 ? request : nil
         }
+        let page = matching[start ..< end].map(\.message)
+        let highlights: MailboxHighlights = MessageLane.allCases.compactMap { lane in
+            var senders = Set<String>()
+            let ids = page.filter { message in
+                guard (message.brief?.lane ?? .recent) == lane else { return false }
+                return lane != .recent || senders.insert(message.sender.slug).inserted
+            }.prefix(4).map(\.id)
+            return ids.isEmpty ? nil : .init(lane: lane, ids: ids)
+        }
         return MailboxPage(
-            messages: matching[start ..< end].map(\.message),
+            messages: page,
             unreadCount: unreadCount,
             nextCursor: end < matching.count ? String(end) : nil,
-            readAll: readAll
+            readAll: readAll,
+            highlights: highlights
         )
     }
 
@@ -432,7 +465,16 @@ extension SeededCowtailAPI: MailboxAPIClient {
 
     func fetchMessage(id: String, sessionToken _: String) async throws -> MailboxMessageDetail? {
         try requireItems()
-        return seed.messages.first { $0.message.id == id }
+        guard var detail = seed.messages.first(where: { $0.message.id == id }) else { return nil }
+        let selected = detail.message
+        if let kind = selected.brief?.kind, [.decision, .deployment, .alert].contains(kind) {
+            detail.earlier = []
+            return detail
+        }
+        detail.earlier = seed.messages.lazy.map(\.message).filter {
+            $0.sender.slug == selected.sender.slug && $0.receivedAt < selected.receivedAt
+        }.prefix(3).map { $0 }
+        return detail
     }
 
     func setMessageRead(id: String, read: Bool, sessionToken _: String) async throws -> MailboxReadReply {
@@ -453,9 +495,7 @@ extension SeededCowtailAPI: MailboxAPIClient {
     func fetchSenderPreferences(sort: SenderPreference.Sort, sessionToken _: String) async throws -> [SenderPreference] {
         // Sorted as the server sorts: services with equal counts keep their order.
         guard sort == .notifications else { return seed.senders }
-        return seed.senders.enumerated()
-            .sorted { ($1.element.notificationCount, $0.offset) < ($0.element.notificationCount, $1.offset) }
-            .map(\.element)
+        return seed.senders.sorted { $0.notificationCount > $1.notificationCount }
     }
 
     func setSenderPreference(

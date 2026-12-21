@@ -7,6 +7,7 @@ struct RootView: View {
     @EnvironmentObject private var appleAccountManager: AppleAccountManager
     @EnvironmentObject private var appSessionManager: AppSessionManager
     @EnvironmentObject private var notificationManager: NotificationManager
+    @EnvironmentObject private var router: UniversalLinkRouter
     @Environment(CowtailStore.self) private var store
     @Environment(MailboxStore.self) private var mailbox
     @State private var asksForNotifications = false
@@ -19,12 +20,6 @@ struct RootView: View {
                 NotificationStepView { asksForNotifications = false }
             } else {
                 ContentView()
-                    .background {
-                        TextInputServicesWarmupView()
-                            .frame(width: 0, height: 0)
-                            .accessibilityHidden(true)
-                            .allowsHitTesting(false)
-                    }
             }
         }
         .onChange(of: scenePhase) { _, phase in
@@ -36,6 +31,7 @@ struct RootView: View {
             if !isSignedIn {
                 store.discardInbox()
                 mailbox.discard()
+                router.messageFilter = MailboxFilter()
             }
             // Only a sign-in asks, and only while the system has not asked yet.
             asksForNotifications = isSignedIn && notificationManager.authorizationStatus == .notDetermined
@@ -44,22 +40,27 @@ struct RootView: View {
 }
 
 struct ContentView: View {
+    @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.cowtailPalette) private var palette
     @Environment(\.scenePhase) private var scenePhase
     @EnvironmentObject private var universalLinkRouter: UniversalLinkRouter
     @Environment(CowtailStore.self) private var store
     @Environment(MailboxStore.self) private var mailbox
-    @State private var messageFilter = MailboxFilter()
     @State private var historyFilter = HistoryFilter()
 
     var body: some View {
         TabView(selection: $universalLinkRouter.selectedTab) {
             TabNavigation(
                 path: $universalLinkRouter.inboxPath,
-                placeholder: "No message selected",
+                placeholder: {
+                    MailboxBriefing()
+                },
                 destination: destination
             ) {
-                MessagesView(filter: $messageFilter)
+                MessagesView(filter: $universalLinkRouter.messageFilter, hasReadingPane: sizeClass == .regular)
+                    .onChange(of: universalLinkRouter.messageFilter) { _, _ in
+                        universalLinkRouter.inboxPath.removeAll()
+                    }
             }
             .tag(AppTab.inbox)
             .tabItem { Label("Inbox", systemImage: "tray") }
@@ -68,19 +69,18 @@ struct ContentView: View {
 
             TabNavigation(
                 path: $universalLinkRouter.activityPath,
-                placeholder: "Nothing selected",
+                placeholder: {
+                    ClusterView(followsActivity: true)
+                },
                 destination: destination
             ) {
                 ActivityView()
             }
             .tag(AppTab.activity)
-            .tabItem { Label("Activity", systemImage: "bolt") }
-            .badge(store.inbox?.counts.needsYou ?? 0)
+            .tabItem { Label("Activity", systemImage: "checklist") }
             .accessibilityIdentifier("tab.activity")
 
-            NavigationStack {
-                SettingsView()
-            }
+            SettingsView()
             .tag(AppTab.settings)
             .tabItem { Label("Settings", systemImage: "gearshape") }
             .accessibilityIdentifier("tab.settings")
@@ -100,6 +100,14 @@ struct ContentView: View {
                 refresh()
             }
         }
+        .onChange(of: store.actionFeedback) { _, feedback in
+            if feedback?.succeeded == true {
+                Task { await mailbox.load(universalLinkRouter.messageFilter) }
+            }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .cowtailSenderMuted)) { _ in
+            Task { await mailbox.loadSenders() }
+        }
         .onReceive(NotificationCenter.default.publisher(for: .cowtailPushReceived)) { _ in
             refresh()
         }
@@ -108,14 +116,14 @@ struct ContentView: View {
     /// Both lists reload when the app returns and when a push lands, whichever tab is showing.
     private func refresh() {
         Task { await store.refresh() }
-        Task { await mailbox.load(messageFilter) }
+        Task { await mailbox.load(universalLinkRouter.messageFilter) }
     }
 
     @ViewBuilder
     private func destination(_ route: AppRoute) -> some View {
         switch route {
         case .message(let id):
-            MessageDetailView(id: id)
+            MessageDetailView(id: id, showsNavigation: sizeClass == .regular && universalLinkRouter.inboxPath.first == route)
         case .batch(let id):
             MessageBatchView(id: id)
         case .item, .alert:
@@ -137,20 +145,23 @@ struct ContentView: View {
 /// Keep one split view alive so the system can collapse it without rebuilding the
 /// list, its filters, or any state owned by the presented detail. The list never hides: with
 /// nothing open, a hidden list left the whole screen saying only that nothing was selected.
-private struct TabNavigation<Root: View, Destination: View>: View {
+private struct TabNavigation<Root: View, Destination: View, Placeholder: View>: View {
     @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.cowtailMotion) private var motion
     @State private var visibility = NavigationSplitViewVisibility.all
     @State private var compactColumn = NavigationSplitViewColumn.sidebar
+    // An already visible detail has no pushed navigation entry when the Duo folds.
+    @State private var foldedSelection: AppRoute?
     @Binding var path: [AppRoute]
     /// What the second column says on a wide layout while nothing is open.
-    let placeholder: String
+    @ViewBuilder let placeholder: () -> Placeholder
     @ViewBuilder let destination: (AppRoute) -> Destination
     @ViewBuilder let root: () -> Root
 
     var body: some View {
         NavigationSplitView(columnVisibility: $visibility, preferredCompactColumn: $compactColumn) {
             sidebar
-                .navigationSplitViewColumnWidth(min: 280, ideal: 340, max: 400)
+                .navigationSplitViewColumnWidth(min: 300, ideal: 356, max: 420)
                 .toolbar(removing: .sidebarToggle)
         } detail: {
             NavigationStack(path: detailPath) {
@@ -158,10 +169,18 @@ private struct TabNavigation<Root: View, Destination: View>: View {
                     if let selection = path.first {
                         destination(selection)
                             .id(selection)
+                            .toolbar {
+                                if sizeClass == .compact, foldedSelection == selection {
+                                    ToolbarItem(placement: .topBarLeading) {
+                                        CowtailIconButton(title: "Back to list", systemImage: "chevron.backward", style: .borderless) {
+                                            path.removeAll()
+                                        }
+                                        .accessibilityIdentifier("button.column.back")
+                                    }
+                                }
+                            }
                     } else {
-                        CowtailCanvas(isPage: true) {
-                            ContentUnavailableView(placeholder, systemImage: "rectangle.split.2x1")
-                        }
+                        placeholder()
                     }
                 }
                 .navigationDestination(for: AppRoute.self, destination: destination)
@@ -169,7 +188,13 @@ private struct TabNavigation<Root: View, Destination: View>: View {
         }
         .navigationSplitViewStyle(.balanced)
         .onChange(of: path.first, initial: true) { _, selection in
-            compactColumn = selection == nil ? .sidebar : .detail
+            if foldedSelection != selection {
+                foldedSelection = nil
+            }
+            let column: NavigationSplitViewColumn = selection == nil ? .sidebar : .detail
+            if compactColumn != column {
+                withAnimation(motion) { compactColumn = column }
+            }
         }
         .onChange(of: visibility) { _, shown in
             if shown != .all {
@@ -181,7 +206,8 @@ private struct TabNavigation<Root: View, Destination: View>: View {
                 path.removeAll()
             }
         }
-        .onChange(of: sizeClass) { _, size in
+        .onChange(of: sizeClass) { previous, size in
+            foldedSelection = previous == .regular && size == .compact ? path.first : nil
             if size == .regular {
                 visibility = .all
             } else if !path.isEmpty {
@@ -229,6 +255,7 @@ extension EnvironmentValues {
 
 /// Keeps the row's existing label and actions while selecting a column on wide layouts.
 struct CowtailRouteLink<Label: View>: View {
+    @Environment(\.cowtailMotion) private var motion
     @Environment(\.splitRouteSelection) private var selection
     @Environment(\.cowtailPalette) private var palette
     let value: AppRoute
@@ -244,9 +271,11 @@ struct CowtailRouteLink<Label: View>: View {
             }
             .buttonStyle(.plain)
             .listRowBackground(
-                RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    .fill(isSelected ? palette.surfaceRaised : .clear)
-                    .padding(.horizontal, 8)
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .fill(palette.ink.opacity(isSelected ? 0.085 : 0))
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 2)
+                    .animation(motion, value: isSelected)
             )
             .accessibilityAddTraits(isSelected ? .isSelected : [])
         } else {

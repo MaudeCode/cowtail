@@ -69,6 +69,8 @@ final class NotificationManager: NSObject, ObservableObject {
         }
     }
 
+    @Published private(set) var criticalSetting: UNNotificationSetting = .notSupported
+    @Published private(set) var criticalError: String?
     @Published private(set) var authorizationStatus: UNAuthorizationStatus = .notDetermined
     @Published private(set) var registrationState: RegistrationState = .idle
     @Published private(set) var serverRegistrationState: ServerRegistrationState = .idle
@@ -205,6 +207,42 @@ final class NotificationManager: NSObject, ObservableObject {
         await notificationCenter.post(notice)
     }
 
+    /// Clearing a notification reads exactly what it announced. It never answers a question,
+    /// acknowledges an item, or routes the app. A direct sender can supply custom fields, so
+    /// its server-assigned mailbox id always takes precedence over any batch metadata.
+    private func readNotification(_ info: [String: String], action: String, thread: String) async {
+        let mute = action == ItemNotifications.muteHour
+        let explicit = action != UNNotificationDismissActionIdentifier
+        do {
+            guard let token = await appSessionManager.refreshSessionIfPossible() else {
+                throw CowtailAPIError.refused(MailboxStore.signInMessage)
+            }
+            if let id = info["mailboxMessageId"] {
+                let reply = try await api.setMessageRead(id: id, read: true, muteSenderForHour: mute, sessionToken: token)
+                await DeliveredNotifications.show(unreadCount: reply.unreadCount, readMessageIDs: [id], in: notificationCenter)
+                if mute {
+                    NotificationCenter.default.post(name: .cowtailSenderMuted, object: nil)
+                }
+            } else if !mute, info["type"] == "item_batch", let id = info["batchId"] {
+                let badge = try await api.markBatchRead(id: id, sessionToken: token)
+                await notificationCenter.setBadgeCount(badge)
+            } else {
+                return
+            }
+            NotificationCenter.default.post(name: .cowtailPushReceived, object: nil)
+        } catch {
+            logger.error("Notification read action failed: \(error.localizedDescription, privacy: .private)")
+            guard explicit else { return }
+            NotificationCenter.default.post(name: .cowtailPushReceived, object: nil)
+            await notificationCenter.post(LocalNotification(
+                title: mute ? "Couldn’t confirm the mute" : "Couldn’t mark as read",
+                body: "Open Cowtail to check the message.",
+                threadIdentifier: thread,
+                userInfo: info.filter { ["mailboxMessageId", "type", "batchId"].contains($0.key) }
+            ))
+        }
+    }
+
     /// The owner opened the item's push, so it is handled. The item is on screen already: a
     /// refusal, such as an item closed meanwhile, is only logged.
     private func acknowledgeOpened(itemID: String) async {
@@ -227,6 +265,26 @@ final class NotificationManager: NSObject, ObservableObject {
         }
 
         authorizationStatus = await readAuthorizationStatus()
+        #if os(iOS)
+            await refreshCriticalSetting()
+        #endif
+    }
+
+    func refreshCriticalSetting() async {
+        criticalSetting = await UNUserNotificationCenter.current().notificationSettings().criticalAlertSetting
+    }
+
+    func requestCriticalAlerts() async {
+        criticalError = nil
+        do {
+            _ = try await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .badge, .sound, .criticalAlert])
+            await refreshCriticalSetting()
+            await refreshAuthorizationStatus()
+            resumeNotificationSetupIfNeeded()
+            await syncDeviceRegistration()
+        } catch {
+            criticalError = error.localizedDescription
+        }
     }
 
     func requestAuthorization() {
@@ -235,7 +293,7 @@ final class NotificationManager: NSObject, ObservableObject {
 
         Task {
             do {
-                let granted = try await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .badge, .sound])
+                let granted = try await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .badge, .sound, .criticalAlert])
                 await refreshAuthorizationStatus()
 
                 if granted {
@@ -267,11 +325,13 @@ final class NotificationManager: NSObject, ObservableObject {
         registerWithAPNs()
     }
 
-    func scheduleLocalTestNotification() {
+    func scheduleLocalTestNotification(critical: Bool = false) {
+        guard !critical || criticalSetting == .enabled else { return }
         let content = UNMutableNotificationContent()
-        content.title = "Cowtail test notification"
-        content.body = "Notification permissions and local delivery are working."
-        content.sound = .default
+        content.title = critical ? "Cowtail critical test" : "Cowtail test"
+        content.body = "Local notification"
+        content.sound = critical ? .defaultCriticalSound(withAudioVolume: 1) : .default
+        content.interruptionLevel = critical ? .critical : .active
 
         let request = UNNotificationRequest(
             identifier: UUID().uuidString,
@@ -282,7 +342,7 @@ final class NotificationManager: NSObject, ObservableObject {
         Task {
             do {
                 try await UNUserNotificationCenter.current().add(request)
-                lastNotificationResponse = "Queued a local test notification for 3 seconds from now."
+                lastNotificationResponse = "Test scheduled · 3s"
             } catch {
                 registrationError = error.localizedDescription
             }
@@ -469,7 +529,8 @@ final class NotificationManager: NSObject, ObservableObject {
                 credential: credential,
                 deviceToken: deviceToken,
                 environment: pushEnvironment,
-                deviceName: Self.deviceName
+                deviceName: Self.deviceName,
+                criticalAlerts: criticalSetting == .enabled
             )
 
             serverRegistrationState = .registered
@@ -608,8 +669,9 @@ final class NotificationManager: NSObject, ObservableObject {
     func updateUrgencyOverrides(_ overrides: [String: ItemUrgency]) async {
         var change = NotificationPreferencesChange()
         change.request.urgencyOverrides = .init(
-            additionalProperties: overrides.compactMapValues { .init(rawValue: $0.rawValue) }
+            additionalProperties: overrides.compactMapValues { .init(rawValue: $0 == .critical ? "now" : $0.rawValue) }
         )
+        change.request.criticalOverrides = overrides.filter { $0.value == .critical }.keys.sorted()
         await updatePreferences(change) { preferences in
             // Shown at once: kept keys hold their place and a new one goes last until the server
             // orders it.
@@ -813,6 +875,10 @@ extension NotificationManager: @MainActor UNUserNotificationCenterDelegate {
     ) async {
         let payload = Self.notificationOpenPayload(from: response)
         let content = response.notification.request.content
+        if [UNNotificationDismissActionIdentifier, ItemNotifications.read, ItemNotifications.muteHour].contains(response.actionIdentifier) {
+            await readNotification(payload.userInfo, action: response.actionIdentifier, thread: content.threadIdentifier)
+            return
+        }
         let request = ItemNotifications.request(
             actionIdentifier: response.actionIdentifier,
             replyText: (response as? UNTextInputNotificationResponse)?.userText,
@@ -847,6 +913,7 @@ extension NotificationManager: @MainActor UNUserNotificationCenterDelegate {
 }
 
 extension Notification.Name {
+    static let cowtailSenderMuted = Notification.Name("cowtailSenderMuted")
     /// A push arrived or was answered: the app reloads its items.
     static let cowtailPushReceived = Notification.Name("cowtailPushReceived")
 }

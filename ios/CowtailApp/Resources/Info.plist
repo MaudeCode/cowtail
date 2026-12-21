@@ -47,6 +47,33 @@
 		<key>UIApplicationSupportsMultipleScenes</key>
 		<true/>
 	</dict>
+	<key>UIApplicationShortcutItems</key>
+	<array>
+		<dict>
+			<key>UIApplicationShortcutItemIconSymbolName</key>
+			<string>envelope.open</string>
+			<key>UIApplicationShortcutItemTitle</key>
+			<string>Mark All as Read</string>
+			<key>UIApplicationShortcutItemType</key>
+			<string>inbox.markAllRead</string>
+		</dict>
+		<dict>
+			<key>UIApplicationShortcutItemIconSymbolName</key>
+			<string>envelope.badge</string>
+			<key>UIApplicationShortcutItemTitle</key>
+			<string>Unread Messages</string>
+			<key>UIApplicationShortcutItemType</key>
+			<string>inbox.unread</string>
+		</dict>
+		<dict>
+			<key>UIApplicationShortcutItemIconSymbolName</key>
+			<string>hand.raised</string>
+			<key>UIApplicationShortcutItemTitle</key>
+			<string>Needs You</string>
+			<key>UIApplicationShortcutItemType</key>
+			<string>inbox.needsYou</string>
+		</dict>
+	</array>
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>remote-notification</string>

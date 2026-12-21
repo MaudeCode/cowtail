@@ -7,6 +7,7 @@ extension ItemUrgency {
     /// How soon, as a chip says it.
     var label: String {
         switch self {
+        case .critical: "Critical"
         case .now: "Urgent"
         case .today: "Today"
         case .whenever: "Whenever"
@@ -15,7 +16,7 @@ extension ItemUrgency {
 
     func tint(_ palette: ThemePalette) -> Color {
         switch self {
-        case .now: palette.accent
+        case .critical, .now: palette.accent
         case .today: palette.warning
         case .whenever: palette.mutedInk
         }
@@ -93,7 +94,7 @@ extension ItemStatus {
     var symbol: String {
         switch self {
         case .needsYou: "exclamationmark.circle.fill"
-        case .inProgress: "clock"
+        case .inProgress: "ellipsis.circle"
         case .handled: "checkmark.circle.fill"
         }
     }
@@ -101,7 +102,7 @@ extension ItemStatus {
     func tint(_ palette: ThemePalette) -> Color {
         switch self {
         case .needsYou: palette.warning
-        case .inProgress: palette.mutedInk
+        case .inProgress: palette.info
         case .handled: palette.success
         }
     }
@@ -115,8 +116,11 @@ extension Item {
 /// The symbol shown while a source has no uploaded icon, or while it loads.
 private func symbolName(forSource slug: String) -> String {
     switch slug {
-    case "alertmanager": "bell.badge"
+    case "alertmanager": "waveform.path.ecg"
     case "hermes": "sparkles"
+    case "doorbell": "house.fill"
+    case "backups": "externaldrive.fill"
+    case "mac-deployer": "shippingbox.fill"
     default: "app.badge"
     }
 }
@@ -157,6 +161,15 @@ extension MuteOption.Duration {
 }
 
 extension MailboxDelivery {
+    var symbol: String {
+        switch outcome {
+        case .sent: "bell.badge"
+        case .pending: "clock"
+        case .failed: "exclamationmark.triangle"
+        case .suppressed: "bell.slash"
+        }
+    }
+
     /// The message page's line on what became of its notification.
     func line(sender: String) -> String {
         switch outcome {
@@ -387,7 +400,7 @@ enum ItemButton: Hashable, Identifiable {
         case .deny: "xmark"
         case .reply: "arrowshape.turn.up.left"
         case .ack: "checkmark.circle"
-        case .snooze: "clock"
+        case .snooze: "zzz"
         case .unsnooze: "arrow.clockwise"
         case .choose: "text.bubble"
         case .open: "link"
@@ -398,22 +411,26 @@ enum ItemButton: Hashable, Identifiable {
         }
     }
 
+    var explanation: String {
+        switch self {
+        case .ack: "Stop reminders for this item. The underlying issue stays open."
+        case .snooze: "Choose when this item should return."
+        case .unsnooze: "Bring this item back now."
+        case .retryInvestigation: "Ask Hermes to investigate this alert again."
+        case .markNoise: "Close this alert as noise. Other alerts from the sender still come through."
+        case .escalate: "Flag this alert for your review in Needs you."
+        case .approve: "Give permission for the requested action."
+        case .deny: "Decline the request."
+        case .choose: "Send this answer to the requester."
+        case .reply: "Write an answer to the requester."
+        case .open(let url): url.host() ?? url.absoluteString
+        case .run: "Review the script before running it."
+        }
+    }
+
     /// Deny turns the request down.
     var role: ButtonRole? {
         self == .deny ? .destructive : nil
-    }
-
-    /// Approve is the answer the item leads with.
-    var isProminent: Bool {
-        self == .approve
-    }
-
-    /// A question's answer and a script's name are words an icon cannot carry.
-    var isText: Bool {
-        switch self {
-        case .choose, .run: true
-        default: false
-        }
     }
 
     /// The owner's call on the linked alert, whose result the server decides.
@@ -506,8 +523,7 @@ extension ItemEvent {
         case .hermesUpdate, .dispatched, .runFinished, .postmortemWritten: palette.info
         case .actionTaken, .runStarted: palette.warning
         case .resolved: palette.success
-        case .created, .repeated, .itemAdded: palette.accent
-        case .notified, .stateChanged, .itemRemoved: palette.mutedInk
+        case .created, .repeated, .itemAdded, .notified, .stateChanged, .itemRemoved: palette.mutedInk
         }
     }
 
@@ -628,6 +644,38 @@ extension RunbookRun {
 }
 
 enum ItemFormat {
+    static func bytes(_ value: Double) -> String {
+        let gib = value / 1_073_741_824
+        if gib < 1 {
+            return "\((gib * 1024).formatted(.number.precision(.fractionLength(0)))) MiB"
+        }
+        return "\(gib.formatted(.number.precision(.fractionLength(1)))) GiB"
+    }
+
+    static func inline(_ text: String, interactive: Bool = true) -> AttributedString {
+        var result = (try? AttributedString(markdown: text, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace)))
+            ?? AttributedString(text)
+        // A preview is one navigation target. A link must never steal a swipe or open from the list.
+        if !interactive {
+            result.link = nil
+        }
+        return result
+    }
+
+    static func dayLabel(_ date: String) -> String {
+        let zone = TimeZone(identifier: AppConfig.roundupTimeZoneIdentifier) ?? .current
+        guard let day = RoundupRoute.noon(of: date, in: zone) else { return date }
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = zone
+        if calendar.isDateInToday(day) {
+            return "Today"
+        }
+        if calendar.isDateInYesterday(day) {
+            return "Yesterday"
+        }
+        return day.formatted(Date.FormatStyle(timeZone: zone).weekday(.abbreviated).day().month(.abbreviated))
+    }
+
     /// 0:07, 12:40, 1:02:05.
     static func elapsed(_ interval: TimeInterval) -> String {
         let seconds = max(0, Int(interval))
@@ -710,9 +758,15 @@ extension MaintenanceWindow {
 }
 
 extension ItemGraph {
-    /// > 537M
+    var metricTitle: String {
+        query == "container_memory_working_set_bytes" ? "Container memory" : "Alert metric"
+    }
+
     var thresholdText: String? {
-        threshold.map { "\($0.op) \(ItemFormat.compact($0.value))" }
+        threshold.map {
+            let value = query == "container_memory_working_set_bytes" ? ItemFormat.bytes($0.value) : ItemFormat.compact($0.value)
+            return "\($0.op) \(value)"
+        }
     }
 
     /// firing 09:12–09:40, or firing since 09:12 while it still fires.
@@ -720,6 +774,52 @@ extension ItemGraph {
         firing.map { firing in
             firing.end.map { "firing \(ItemFormat.time(firing.start))–\(ItemFormat.time($0))" }
                 ?? "firing since \(ItemFormat.time(firing.start))"
+        }
+    }
+}
+
+extension MessageLane {
+    var title: String {
+        switch self {
+        case .attention: "Needs you"
+        case .following: "In progress"
+        case .settled: "Results"
+        case .recent: "Other messages"
+        }
+    }
+}
+
+extension MessageBrief {
+    var resultLabel: String {
+        switch result {
+        case .succeeded: "Installed"
+        case .failed: kind == .deployment ? "Installation failed" : "Investigation failed"
+        case .recovered: "Recovered"
+        case nil: lane.title
+        }
+    }
+
+    var symbol: String {
+        switch result {
+        case .succeeded: "checkmark.circle.fill"
+        case .failed: "exclamationmark.triangle.fill"
+        case .recovered: "arrow.up.heart.fill"
+        case nil:
+            switch kind {
+            case .decision: "hand.raised.fill"
+            case .alert: "waveform.path.ecg"
+            case .deployment: "shippingbox"
+            case .task: "checklist"
+            case .message: "envelope"
+            }
+        }
+    }
+
+    func tint(_ palette: ThemePalette) -> Color {
+        switch result {
+        case .succeeded, .recovered: palette.success
+        case .failed: palette.accent
+        case nil: lane == .attention ? palette.warning : palette.info
         }
     }
 }

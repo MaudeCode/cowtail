@@ -42,6 +42,7 @@ final class UniversalLinkRouter: ObservableObject {
     static let shared = UniversalLinkRouter()
 
     @Published var selectedTab: AppTab = .inbox
+    @Published var messageFilter = MailboxFilter()
     @Published var inboxPath: [AppRoute] = []
     @Published var activityPath: [AppRoute] = []
     @Published var roundupRoute: RoundupRoute
@@ -150,6 +151,22 @@ final class UniversalLinkRouter: ObservableObject {
         return false
     }
 
+    func handleShortcut(_ type: String, mailbox: MailboxStore) async -> Bool {
+        let scope: MailboxFilter.Scope
+        switch type {
+        case "inbox.markAllRead": scope = .all
+        case "inbox.unread": scope = .unread
+        case "inbox.needsYou": scope = .needsYou
+        default: return false
+        }
+        messageFilter = MailboxFilter(scope: scope)
+        openInbox()
+        if type == "inbox.markAllRead" {
+            await mailbox.markInboxRead()
+        }
+        return true
+    }
+
     func openInbox() {
         selectedTab = .inbox
         inboxPath.removeAll()
@@ -208,6 +225,7 @@ final class UniversalLinkRouter: ObservableObject {
     }
 
     private func resetForUITesting() {
+        messageFilter = MailboxFilter()
         selectedTab = .inbox
         inboxPath.removeAll()
         activityPath.removeAll()

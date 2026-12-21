@@ -9,7 +9,13 @@ enum ItemNotifications {
         static let approvalWithAuth = "ITEM_APPROVAL_AUTH"
         static let question = "ITEM_QUESTION"
         static let ack = "ITEM_ACK"
+        static let mailbox = "MAILBOX"
+        static let batch = "MAILBOX_BATCH"
     }
+
+    // Mailbox operations never enter the item-answer endpoint.
+    static let read = "MAILBOX_READ"
+    static let muteHour = "MAILBOX_MUTE_1H"
 
     enum Action: String, CaseIterable {
         case approve = "ITEM_APPROVE"
@@ -46,7 +52,15 @@ enum ItemNotifications {
     /// approval one per push from the owner's setting, so each device protects Approve and Deny
     /// alike; Acknowledge and Snooze answer nothing and never ask for Face ID.
     static func categories() -> Set<UNNotificationCategory> {
-        [
+        let markRead = UNNotificationAction(identifier: read, title: "Mark as Read", options: [], icon: .init(systemImageName: "envelope.open"))
+        return [
+            category(Category.mailbox, answers: [
+                markRead,
+                UNNotificationAction(identifier: muteHour, title: "Mute Sender for 1h", options: [.authenticationRequired], icon: .init(systemImageName: "bell.slash")),
+            ]),
+            category(Category.batch, answers: [
+                UNNotificationAction(identifier: read, title: "Mark Batch as Read", options: [], icon: .init(systemImageName: "envelope.open")),
+            ]),
             category(Category.approval, answers: approvalActions(options: [])),
             category(Category.approvalWithAuth, answers: approvalActions(options: [.authenticationRequired])),
             category(Category.question, answers: [
@@ -54,11 +68,13 @@ enum ItemNotifications {
                     identifier: Action.reply.rawValue,
                     title: "Reply",
                     options: [],
+                    icon: .init(systemImageName: ItemButton.reply.systemImage),
                     textInputButtonTitle: "Send",
                     textInputPlaceholder: "Reply"
                 ),
+                markRead,
             ]),
-            category(Category.ack, answers: []),
+            category(Category.ack, answers: [markRead]),
         ]
     }
 
@@ -71,18 +87,19 @@ enum ItemNotifications {
     private static func category(_ identifier: String, answers: [UNNotificationAction]) -> UNNotificationCategory {
         UNNotificationCategory(
             identifier: identifier,
-            actions: answers + [
-                UNNotificationAction(identifier: Action.acknowledge.rawValue, title: "Acknowledge", options: []),
-                UNNotificationAction(identifier: Action.snooze.rawValue, title: "Snooze 1h", options: []),
+            actions: !isItemCategory(identifier) ? answers : answers + [
+                UNNotificationAction(identifier: Action.acknowledge.rawValue, title: "Acknowledge", options: [], icon: .init(systemImageName: ItemButton.ack.systemImage)),
+                UNNotificationAction(identifier: Action.snooze.rawValue, title: "Snooze 1h", options: [], icon: .init(systemImageName: ItemButton.snooze.systemImage)),
             ],
-            intentIdentifiers: []
+            intentIdentifiers: [],
+            options: [.customDismissAction]
         )
     }
 
     private static func approvalActions(options: UNNotificationActionOptions) -> [UNNotificationAction] {
         [
-            UNNotificationAction(identifier: Action.approve.rawValue, title: "Approve", options: options),
-            UNNotificationAction(identifier: Action.deny.rawValue, title: "Deny", options: options.union(.destructive)),
+            UNNotificationAction(identifier: Action.approve.rawValue, title: "Approve", options: options, icon: .init(systemImageName: ItemButton.approve.systemImage)),
+            UNNotificationAction(identifier: Action.deny.rawValue, title: "Deny", options: options.union(.destructive), icon: .init(systemImageName: ItemButton.deny.systemImage)),
         ]
     }
 

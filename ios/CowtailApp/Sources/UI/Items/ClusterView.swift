@@ -2,10 +2,20 @@ import Charts
 import SwiftUI
 
 struct ClusterView: View {
+    /// The adjacent Activity list already refreshes this same store.
+    var followsActivity = false
     @Environment(CowtailStore.self) private var store
     @Environment(\.cowtailPalette) private var palette
 
     var body: some View {
+        if followsActivity {
+            overview.refreshable { await store.refresh() }
+        } else {
+            overview.polling { await store.refresh() }
+        }
+    }
+
+    private var overview: some View {
         CowtailScreen(title: "Cluster", identifier: "screen.cluster", contentMaxWidth: 720) {
             if let state = store.health?.pipelineState {
                 CowtailStatusBadge(title: state.label, tint: state.tint(palette), showsDot: true)
@@ -36,7 +46,6 @@ struct ClusterView: View {
                 noisiest(stats)
             }
         }
-        .polling { await store.refresh() }
     }
 
     @ViewBuilder
@@ -52,7 +61,7 @@ struct ClusterView: View {
                         .foregroundStyle(node.isReady ? palette.success : palette.accent)
                 }
                 UsageBar(label: "CPU", fraction: Double(node.cpu) / 100, value: "\(node.cpu)%")
-                UsageBar(label: "MEM", fraction: Double(node.memory) / 100, value: "\(node.memory)%")
+                UsageBar(label: "Memory", fraction: Double(node.memory) / 100, value: "\(node.memory)%")
             }
             .cowtailRow()
         }

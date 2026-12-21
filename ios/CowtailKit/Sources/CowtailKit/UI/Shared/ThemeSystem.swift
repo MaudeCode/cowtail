@@ -83,12 +83,12 @@ enum ThemeCatalog {
                 style: .cowtail,
                 title: "Cowtail",
                 lightPalette: ThemePalette(
-                    canvas: Color(red: 0.949, green: 0.949, blue: 0.957),
+                    canvas: Color(red: 0.966, green: 0.971, blue: 0.98),
                     surface: Color.white,
-                    surfaceRaised: Color(red: 0.898, green: 0.898, blue: 0.918),
+                    surfaceRaised: Color(red: 0.89, green: 0.916, blue: 0.95),
                     border: Color.black.opacity(0.09),
-                    ink: Color(red: 0.07, green: 0.07, blue: 0.09),
-                    mutedInk: Color(red: 0.42, green: 0.42, blue: 0.46),
+                    ink: Color(red: 0.075, green: 0.11, blue: 0.17),
+                    mutedInk: Color(red: 0.33, green: 0.38, blue: 0.45),
                     accent: Color(red: 0.80, green: 0.16, blue: 0.20),
                     accentSoft: Color(red: 0.80, green: 0.16, blue: 0.20).opacity(0.10),
                     success: Color(red: 0.13, green: 0.55, blue: 0.29),
@@ -96,17 +96,17 @@ enum ThemeCatalog {
                     info: Color(red: 0.15, green: 0.42, blue: 0.82)
                 ),
                 darkPalette: ThemePalette(
-                    canvas: Color(red: 0.043, green: 0.043, blue: 0.051),
-                    surface: Color(red: 0.082, green: 0.082, blue: 0.094),
-                    surfaceRaised: Color(red: 0.137, green: 0.137, blue: 0.153),
+                    canvas: Color(red: 0.045, green: 0.052, blue: 0.065),
+                    surface: Color(red: 0.087, green: 0.099, blue: 0.117),
+                    surfaceRaised: Color(red: 0.16, green: 0.18, blue: 0.21),
                     border: Color.white.opacity(0.09),
                     ink: Color(red: 0.95, green: 0.95, blue: 0.96),
-                    mutedInk: Color(red: 0.60, green: 0.60, blue: 0.64),
+                    mutedInk: Color(red: 0.66, green: 0.69, blue: 0.74),
                     accent: Color(red: 0.90, green: 0.28, blue: 0.30),
                     accentSoft: Color(red: 0.90, green: 0.28, blue: 0.30).opacity(0.14),
                     success: Color(red: 0.27, green: 0.75, blue: 0.45),
                     warning: Color(red: 0.96, green: 0.68, blue: 0.20),
-                    info: Color(red: 0.36, green: 0.60, blue: 0.96)
+                    info: Color(red: 0.38, green: 0.69, blue: 1.00)
                 )
             )
         case .graphite:

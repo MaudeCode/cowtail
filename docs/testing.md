@@ -15,6 +15,12 @@ Every added or changed test passes the `test-audit` skill's authoring gate and i
 | oversized | One behaviour per test over a shared fixture. A test that walks several scenarios splits into one test per scenario. |
 | heavy | Prove a contract at the cheapest layer that sees it: a Convex function in memory before an HTTP route, a component before a page, a unit test before a UI test. |
 
+In hosted History layout tests, preload the store in a task and wait for its completion with a synchronous XCTest expectation before mounting the window. The synchronous accessibility wait must be able to service window activation on the main queue. An async main-actor test can hold that queue while spinning a nested run loop.
+
+After a gesture moves a row, compare its position and the section heading from one app snapshot per observation. Separate live queries can span different layouts or take the entire wait just to locate the row.
+
+A tab bar may be in the view hierarchy before it has a frame. Wait for its first nonempty screen frame before measuring a control against its edge.
+
 ## Where iOS tests live
 
 - `ios/CowtailKit/Tests/CowtailKitTests`: the app's logic, which the `CowtailKit` package builds and tests on macOS with no simulator. Run `pnpm run test:ios:unit`. The app compiles the package's sources into its own module (`ios/project.yml`), so they need no public API. Put new logic and its tests here: CI runs them on every iOS change, in seconds.

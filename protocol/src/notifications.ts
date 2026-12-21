@@ -42,7 +42,7 @@ export const serviceNotificationPreferenceSchema = sourceInfoSchema
     allowUrgentWhileMuted: z.boolean(),
     // Stop at the first push of an urgent item instead of re-sending it.
     alertOnce: z.boolean(),
-    // Whether the Alert once switch applies: the service re-sent in the window, or it is on.
+    // Whether to show the switch. The owner can opt into urgent repeats before the first one.
     alertOnceOffered: z.boolean(),
     mode: serviceModeSchema,
     // Visible pushes that reached a device in the window, and how many of them were re-sends.
@@ -123,8 +123,19 @@ export const notificationPreferencesSchema = z.object({
   dailyRoundupEnabled: z.boolean(),
   quietHours: quietHoursSchema.nullable(),
   urgencyOverrides: urgencyOverridesSchema,
+  // Only matching "now" rules are eligible. Absent on older servers and clients.
+  criticalOverrides: z.array(itemSourceSchema).max(100).optional(),
   requireAuthForApprovals: z.boolean(),
 });
+
+export const criticalAlertPayload = {
+  "interruption-level": "critical",
+  sound: { critical: 1, name: "default", volume: 1 },
+} as const;
+
+// Message-only and batch pushes report dismissal without offering item actions.
+export const mailboxNotificationCategory = "MAILBOX";
+export const mailboxBatchCategory = "MAILBOX_BATCH";
 
 // The iOS notification category each item push carries; the app registers one per value.
 // An approval goes as ITEM_APPROVAL_AUTH while the owner requires Face ID for approvals, so
@@ -166,7 +177,9 @@ export const itemBatchPushDataSchema = z.object({
 export const itemSyncPushDataSchema = z.object({
   type: z.literal("item_sync"),
   badge: z.number().int().nonnegative(),
-  itemIds: z.array(nonEmptyStringSchema), // Empty for a badge-only sync.
+  itemIds: z.array(nonEmptyStringSchema), // Empty for mailbox-only sync.
+  readMessageIds: z.array(nonEmptyStringSchema).optional(),
+  readBatchIds: z.array(nonEmptyStringSchema).optional(),
 });
 
 export const notificationPreferencesResponseSchema = z.object({

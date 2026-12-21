@@ -1,5 +1,5 @@
 import {
-  itemUrgencies,
+  deliveryPriorities,
   type NotificationPreferences,
   type QuietHours,
 } from "@maudecode/cowtail-protocol";
@@ -68,26 +68,34 @@ function shownOrder(overrides: NotificationPreferences["urgencyOverrides"], orde
 
 function Overrides({
   overrides,
+  critical = [],
   order,
   save,
 }: {
   overrides: NotificationPreferences["urgencyOverrides"];
+  critical?: string[];
   order: string[];
-  save: (overrides: NotificationPreferences["urgencyOverrides"]) => void;
+  save: (overrides: NotificationPreferences["urgencyOverrides"], critical: string[]) => void;
 }) {
   const [adding, setAdding] = useState(false);
   const [key, setKey] = useState("");
-  const [urgency, setUrgency] = useState<(typeof itemUrgencies)[number]>("whenever");
+  const [urgency, setUrgency] = useState<(typeof deliveryPriorities)[number]>("whenever");
   const add = (event: FormEvent) => {
     event.preventDefault();
     if (!key.trim()) return;
-    save({ ...overrides, [key.trim()]: urgency });
+    const name = key.trim();
+    const next = critical.filter((value) => value !== name);
+    if (urgency === "critical") next.push(name);
+    save({ ...overrides, [name]: urgency === "critical" ? "now" : urgency }, next);
     setKey("");
     setAdding(false);
   };
   const remove = (name: string) => {
     const { [name]: _removed, ...rest } = overrides;
-    save(rest);
+    save(
+      rest,
+      critical.filter((value) => value !== name),
+    );
   };
 
   return (
@@ -125,7 +133,9 @@ function Overrides({
             <tr key={name}>
               <td className="font-mono">{name}</td>
               <td>
-                <Badge tone={urgencyTone[value]}>{value}</Badge>
+                <Badge tone={urgencyTone[value]}>
+                  {critical.includes(name) ? "critical" : value}
+                </Badge>
               </td>
               <td>
                 <IconButton
@@ -153,7 +163,7 @@ function Overrides({
             onChange={(event) => setUrgency(event.target.value as typeof urgency)}
             className={field}
           >
-            {itemUrgencies.map((value) => (
+            {deliveryPriorities.map((value) => (
               <option key={value} value={value}>
                 {value}
               </option>
@@ -253,7 +263,10 @@ export default function Settings() {
         <Overrides
           overrides={preferences.urgencyOverrides}
           order={session.urgencyOverrideOrder}
-          save={(urgencyOverrides) => update.mutate({ urgencyOverrides })}
+          critical={preferences.criticalOverrides}
+          save={(urgencyOverrides, criticalOverrides) =>
+            update.mutate({ urgencyOverrides, criticalOverrides })
+          }
         />
       </div>
     </div>

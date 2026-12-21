@@ -45,6 +45,7 @@ extension CowtailAPI: MailboxAPIClient {
         let query = Operations.ListMailboxMessages.Input.Query(
             source: filter.senderSlug,
             unread: filter.unreadOnly ? ._true : nil,
+            status: filter.scope == .needsYou ? .needsYou : nil,
             q: filter.trimmedSearch,
             cursor: cursor,
             limit: limit
@@ -57,7 +58,8 @@ extension CowtailAPI: MailboxAPIClient {
                 unreadCount: page.badge,
                 historyPending: page.historyPending,
                 nextCursor: page.nextCursor,
-                readAll: page.readAll.map { MailboxReadAll(before: Self.date($0.before), senderSlug: $0.source) }
+                readAll: page.readAll.map { MailboxReadAll(before: Self.date($0.before), senderSlug: $0.source) },
+                highlights: page.highlights ?? []
             )
         case .undocumented(let statusCode, let payload):
             throw await Self.failure("Message list request", statusCode, payload)
@@ -94,9 +96,13 @@ extension CowtailAPI: MailboxAPIClient {
     }
 
     func setMessageRead(id: String, read: Bool, sessionToken: String) async throws -> MailboxReadReply {
+        try await setMessageRead(id: id, read: read, muteSenderForHour: false, sessionToken: sessionToken)
+    }
+
+    func setMessageRead(id: String, read: Bool, muteSenderForHour: Bool, sessionToken: String) async throws -> MailboxReadReply {
         let output = try await sessionClient(sessionToken: sessionToken).setMailboxRead(
             path: .init(id: id),
-            body: .json(.init(read: read))
+            body: .json(.init(read: read, muteSenderForHour: muteSenderForHour ? true : nil))
         )
         switch output {
         case .ok(let response):
@@ -106,6 +112,17 @@ extension CowtailAPI: MailboxAPIClient {
             throw CowtailAPIError.refused(try response.body.json.error)
         case .undocumented(let statusCode, let payload):
             throw await Self.failure("Marking the message", statusCode, payload)
+        }
+    }
+
+    func markBatchRead(id: String, sessionToken: String) async throws -> Int {
+        switch try await sessionClient(sessionToken: sessionToken).markMailboxBatchRead(path: .init(id: id)) {
+        case .ok(let response):
+            return try response.body.json.badge
+        case .notFound(let response):
+            throw CowtailAPIError.refused(try response.body.json.error)
+        case .undocumented(let statusCode, let payload):
+            throw await Self.failure("Marking the batch read", statusCode, payload)
         }
     }
 
@@ -208,7 +225,9 @@ extension CowtailAPI: MailboxAPIClient {
             unread: row.unread,
             itemID: row.itemId,
             workload: row.workload.map(makeWorkload),
-            itemStatus: row.itemStatus.flatMap { ItemStatus(rawValue: $0.rawValue) }
+            itemStatus: row.itemStatus.flatMap { ItemStatus(rawValue: $0.rawValue) },
+            receivedDate: row.receivedDate,
+            brief: row.brief
         )
     }
 
@@ -232,7 +251,9 @@ extension CowtailAPI: MailboxAPIClient {
                 unread: detail.unread,
                 itemID: detail.itemId,
                 workload: detail.workload.map(makeWorkload),
-                itemStatus: detail.itemStatus.flatMap { ItemStatus(rawValue: $0.rawValue) }
+                itemStatus: detail.itemStatus.flatMap { ItemStatus(rawValue: $0.rawValue) },
+                receivedDate: detail.receivedDate,
+                brief: detail.brief
             ),
             body: detail.body,
             links: detail.links.compactMap { link in
@@ -243,7 +264,8 @@ extension CowtailAPI: MailboxAPIClient {
                     outcome: outcome,
                     reason: detail.delivery.reason.flatMap { MailboxDelivery.Reason(rawValue: $0.rawValue) }
                 )
-            }
+            },
+            earlier: detail.earlier?.map(makeMessage)
         )
     }
 

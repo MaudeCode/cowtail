@@ -4,9 +4,15 @@ import XCTest
 
 @MainActor
 final class HostedHistoryTests: XCTestCase {
-    func testHistoryShowsStatsAndNamedFilter() async throws {
+    func testHistoryShowsStatsAndNamedFilter() throws {
         let store = UITestScenario.fixtureStore(.inboxPopulated)
-        await store.loadHistory(HistoryFilter())
+        let loaded = expectation(description: "History and statistics loaded")
+        Task {
+            await store.loadHistory(HistoryFilter())
+            loaded.fulfill()
+        }
+        wait(for: [loaded], timeout: 10)
+        _ = try XCTUnwrap(store.history.stats)
         let screen = try host(.inboxPopulated, store: store)
         defer { screen.close() }
         let sections = ["section.Outcomes", "section.Time to resolve"]

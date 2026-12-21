@@ -1,5 +1,10 @@
 import Foundation
 
+// The item and the Inbox use the same server-provided interpretation, including grouping.
+typealias MessageBrief = Components.Schemas.MessageBrief
+typealias MessageLane = Components.Schemas.MessageLane
+typealias MailboxHighlights = Components.Schemas.MailboxPage.HighlightsPayload
+
 /// Who sent a message: a registered source's stable slug with the name and icon the server shows for it.
 struct MessageSender: Hashable, Sendable {
     let slug: String
@@ -33,6 +38,8 @@ struct MailboxMessage: Identifiable, Hashable, Sendable {
     var workload: Workload?
     /// Where that item stands, present exactly when `itemID` is.
     var itemStatus: ItemStatus?
+    var receivedDate: String?
+    var brief: MessageBrief?
 }
 
 /// A message's item at a glance, which the server derives from the item's standing.
@@ -47,6 +54,8 @@ struct MailboxMessageDetail: Hashable, Sendable {
     let body: String
     var links: [ItemLink] = []
     var delivery: MailboxDelivery?
+    /// Included on a page read. Read-state replies omit the history.
+    var earlier: [MailboxMessage]?
 }
 
 /// What became of a message's notification, as the server recorded it.
@@ -86,7 +95,12 @@ enum MuteEnd: Hashable, Sendable {
 /// The filter behind the Inbox's filter button. The server applies all of it.
 struct MailboxFilter: Hashable, Sendable {
     var senderSlug: String?
-    var unreadOnly = false
+    enum Scope: Hashable {
+        case all, unread, needsYou
+    }
+
+    var scope: Scope = .all
+    var unreadOnly: Bool { scope == .unread }
     var search = ""
 
     var trimmedSearch: String? {
@@ -95,7 +109,7 @@ struct MailboxFilter: Hashable, Sendable {
     }
 
     var isActive: Bool {
-        senderSlug != nil || unreadOnly || trimmedSearch != nil
+        senderSlug != nil || scope != .all || trimmedSearch != nil
     }
 }
 
@@ -108,6 +122,7 @@ struct MailboxPage: Sendable {
     var nextCursor: String?
     /// On a first page, the Mark all as read request the server offers while anything is left to mark.
     var readAll: MailboxReadAll?
+    var highlights: MailboxHighlights = []
 }
 
 /// Marks read every unread message received at or before `before`, from `senderSlug` alone when set.

@@ -62,6 +62,7 @@ struct ItemRow: View {
 
     private func swipeButton(_ button: ItemButton, run: @escaping (ItemButton) -> Void) -> some View {
         Button(button.title, systemImage: button.systemImage, role: button.role) { run(button) }
+            .labelStyle(.iconOnly)
             .tint(button.swipeTint(palette))
             .accessibilityIdentifier(button.accessibilityIdentifier(itemID: item.id))
     }
@@ -93,7 +94,7 @@ struct ItemRow: View {
     private var summary: some View {
         VStack(alignment: .leading, spacing: 3) {
             HStack(spacing: 6) {
-                Text(item.title)
+                Text(ItemFormat.inline(item.title, interactive: false))
                     .cowtailFont(15, weight: .medium)
                     .foregroundStyle(palette.ink)
                     .lineLimit(2)
@@ -109,7 +110,7 @@ struct ItemRow: View {
                 }
             }
 
-            if style == .needsYou || style == .withHermes, let subtitle = item.subtitle {
+            if style == .needsYou || (style == .withHermes && item.latestUpdate == nil), let subtitle = item.subtitle {
                 Text(subtitle)
                     .cowtailFont(12, design: .monospaced)
                     .foregroundStyle(palette.mutedInk)
@@ -144,12 +145,12 @@ struct ItemRow: View {
     private func meta(now: Date) -> some View {
         switch style {
         case .needsYou:
-            Text("\(item.sourceName) · \(item.kind.rawValue) · \(Text(needsYouStatus(now: now)).foregroundStyle(item.urgency.tint(palette)))")
+            Text("\(item.sourceName) · \(Text(needsYouStatus(now: now)).foregroundStyle(item.urgency.tint(palette)))")
         case .withHermes:
             if let update = item.latestUpdate {
                 Text("\(Text("Hermes").foregroundStyle(palette.info)) \(update.text) · \(ItemFormat.age(of: update.at, now: now))")
             } else {
-                Text("\(item.sourceName) · \(item.kind.rawValue) · \(item.investigationStep?.label ?? item.state.rawValue)")
+                Text("\(item.sourceName) · \(item.investigationStep?.label ?? item.shownStanding.title)")
             }
         case .upcoming:
             Text(item.snoozedUntil.map { ItemFormat.returnTime($0, now: now) } ?? item.state.rawValue)
@@ -175,7 +176,7 @@ struct ItemRow: View {
         if let expiresAt = item.expiresAt {
             return "expires in \(ItemFormat.age(of: now, now: expiresAt))"
         }
-        return item.urgency.rawValue
+        return item.urgency.label
     }
 
     /// History ends a row with how the item ended.
@@ -224,13 +225,13 @@ struct ItemSourceIcon: View {
     let symbol: String
     let name: String
     /// The side at the default text size.
-    var side: CGFloat = 36
+    var side: CGFloat = 40
 
-    init(item: Item, side: CGFloat = 36) {
+    init(item: Item, side: CGFloat = 40) {
         self.init(iconURL: item.sourceIconURL, symbol: item.sourceSymbol, name: item.sourceName, side: side)
     }
 
-    init(iconURL: URL? = nil, symbol: String, name: String, side: CGFloat = 36) {
+    init(iconURL: URL? = nil, symbol: String, name: String, side: CGFloat = 40) {
         self.iconURL = iconURL
         self.symbol = symbol
         self.name = name
@@ -249,15 +250,26 @@ struct ItemSourceIcon: View {
             } else {
                 labeled(
                     Image(systemName: symbol)
-                        .font(.system(size: size * 0.44, weight: .medium))
-                        .foregroundStyle(palette.ink),
+                        .font(.system(size: size * 0.46, weight: .semibold))
+                        .foregroundStyle(tint),
                     identifier: "icon.source.symbol"
                 )
             }
         }
         .frame(width: size, height: size)
-        .background(palette.surfaceRaised)
-        .clipShape(RoundedRectangle(cornerRadius: size * 0.28, style: .continuous))
+        .background(tint.opacity(0.13))
+        .clipShape(.rect(cornerRadius: size * 0.32))
+        .overlay { RoundedRectangle(cornerRadius: size * 0.32).strokeBorder(palette.border, lineWidth: 0.5) }
+    }
+
+    private var tint: Color {
+        switch symbol {
+        case "sparkles": .purple
+        case "waveform.path.ecg": palette.warning
+        case "house.fill": .teal
+        case "shippingbox.fill", "externaldrive.fill": palette.info
+        default: palette.mutedInk
+        }
     }
 
     /// A loaded image has no accessibility of its own, so each phase is one image named for the source.
@@ -373,60 +385,159 @@ struct ItemActions<Content: View>: View {
     }
 }
 
-/// The item page's action area: the actions whose words carry what an icon cannot (a
-/// question's answers, a script) as text buttons, then the icon buttons, wrapping to the next
-/// line rather than clipping.
+/// Keep a short row of named choices at the bottom of every reader. The action sheet
+/// explains each choice and separates incident decisions from notification preferences.
 struct ItemActionButtons: View {
-    let item: Item
-
+    let item: Item?
+    let message: MailboxMessage?
     @Environment(CowtailStore.self) private var store
     @Environment(\.cowtailPalette) private var palette
+    @State private var showsActions = false
+    @State private var pending: ItemButton?
 
     var body: some View {
-        ItemActions(item: item) { run in
-            let buttons = ItemButton.buttons(for: item)
-            let text = buttons.filter(\.isText)
-            VStack(alignment: .leading, spacing: 8) {
-                if !text.isEmpty {
-                    HStack(spacing: 6) {
-                        ForEach(text) { button in
-                            Button {
-                                run(button)
-                            } label: {
-                                if case .run = button {
-                                    Label(button.title, systemImage: button.systemImage)
-                                } else {
-                                    Text(button.title)
-                                }
-                            }
-                            .disabled(isStarting(button))
-                            .accessibilityIdentifier(button.accessibilityIdentifier(itemID: item.id))
-                        }
-                    }
-                    .buttonStyle(.glass)
-                    .controlSize(.large)
+        if let item {
+            ItemActions(item: item) { run in
+                controls(ItemButton.buttons(for: item), run: run)
+            }
+        } else {
+            controls([], run: { _ in })
+        }
+    }
+
+    private func controls(_ buttons: [ItemButton], run: @escaping (ItemButton) -> Void) -> some View {
+        let primary = Array(buttons.filter { !$0.isAlertCall }.prefix(2))
+        let more = buttons.count > primary.count || message != nil
+        return ViewThatFits(in: .horizontal) {
+            if primary.isEmpty, buttons.isEmpty, let message, message.workload == nil {
+                HStack(spacing: 10) {
+                    ReadToggle(message: message)
+                        .accessibilityIdentifier("button.message.read")
+                    MuteSenderButton(sender: message.sender)
                 }
-                FlowLayout(spacing: 10) {
-                    ForEach(buttons.filter { !$0.isText }) { button in
-                        CowtailIconButton(
-                            title: button.title,
-                            systemImage: button.systemImage,
-                            role: button.role,
-                            style: button.isProminent ? .prominent : .bordered,
-                            isBusy: button.isAlertCall && store.isPerformingAlertAction(on: item)
-                        ) {
-                            run(button)
+                .buttonStyle(.bordered)
+                .controlSize(.large)
+                .labelStyle(.titleOnly)
+                .fixedSize()
+            } else if !primary.isEmpty {
+                HStack(spacing: 8) {
+                    ForEach(primary) { action in
+                        Button(role: action.role) { run(action) } label: {
+                            Text(action.title)
+                                .cowtailFont(15, weight: .semibold)
+                                .frame(minWidth: 44, minHeight: 46)
+                                .padding(.horizontal, 14)
+                                .contentShape(.rect)
                         }
-                        .accessibilityIdentifier(button.accessibilityIdentifier(itemID: item.id))
+                        .buttonStyle(.plain)
+                        .foregroundStyle(action.role == .destructive ? palette.accent : action == primary.first ? palette.canvas : palette.ink)
+                        .background(action == primary.first && action.role == nil ? palette.ink : palette.surfaceRaised, in: Capsule())
+                        .help(action.explanation)
+                        .accessibilityHint(action.explanation)
+                        .disabled(busy(action))
+                        .accessibilityIdentifier(action.accessibilityIdentifier(itemID: item?.id ?? ""))
                     }
+                    if more {
+                        actionMenu("More")
+                    }
+                }
+                .fixedSize()
+            }
+            actionMenu("Actions")
+        }
+        .frame(maxWidth: .infinity)
+        .sheet(isPresented: $showsActions, onDismiss: {
+            // Let the sheet finish closing before presenting Snooze, Face ID or the note prompt.
+            defer { pending = nil }
+            if let pending, buttons.contains(pending) {
+                run(pending)
+            }
+        }) {
+            NavigationStack {
+                List {
+                    group("Item", buttons.filter { !$0.isAlertCall })
+                    group("Investigation", buttons.filter(\.isAlertCall))
+                    if let message {
+                        Section("Message") {
+                            ReadToggle(message: message)
+                                .accessibilityIdentifier("button.message.read")
+                        }
+                        Section {
+                            if let workload = message.workload {
+                                MuteWorkloadButton(sender: message.sender, workload: workload)
+                            }
+                            MuteSenderButton(sender: message.sender, style: .menu)
+                        } header: {
+                            Text("Notifications")
+                        }
+                        if let error = mailboxError(message) {
+                            Text(error).foregroundStyle(palette.accent)
+                        }
+                    }
+                }
+                .listSectionSpacing(.compact)
+                .navigationTitle("Actions")
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .confirmationAction) { Button("Done") { showsActions = false } }
+                }
+            }
+            .presentationDetents([.large])
+        }
+    }
+
+    /// An Activity detail can be presented without a mailbox.
+    @Environment(MailboxStore.self) private var mailbox: MailboxStore?
+
+    private func mailboxError(_ message: MailboxMessage) -> String? {
+        mailbox?.readErrors[message.id] ?? mailbox?.senderErrors[message.sender.slug]
+    }
+
+    private func actionMenu(_ title: String) -> some View {
+        Button { showsActions = true } label: {
+            Label(title, systemImage: "ellipsis")
+                .cowtailFont(15, weight: .semibold)
+                .frame(minWidth: 44, minHeight: 46)
+                .padding(.horizontal, 14)
+                .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .background(palette.surfaceRaised, in: Capsule())
+        .accessibilityIdentifier("button.reader.actions")
+        .help("All actions")
+    }
+
+    @ViewBuilder
+    private func group(_ title: String, _ buttons: [ItemButton]) -> some View {
+        if let item, !buttons.isEmpty {
+            Section(title) {
+                ForEach(buttons) { action in
+                    Button(role: action.role) {
+                        pending = action
+                        showsActions = false
+                    } label: {
+                        HStack(alignment: .firstTextBaseline, spacing: 12) {
+                            Image(systemName: action.systemImage)
+                                .frame(width: 23)
+                                .accessibilityHidden(true)
+                            Text(action.title).font(.body.weight(.medium))
+                        }
+                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                        .contentShape(.rect)
+                    }
+                    .disabled(busy(action))
+                    .accessibilityIdentifier(action.accessibilityIdentifier(itemID: item.id))
                 }
             }
         }
     }
 
-    private func isStarting(_ button: ItemButton) -> Bool {
+    private func busy(_ button: ItemButton) -> Bool {
         if case .run(let script) = button {
             return store.runbook.scriptsStarting.contains(script.id)
+        }
+        if let item, button.isAlertCall {
+            return store.isPerformingAlertAction(on: item)
         }
         return false
     }

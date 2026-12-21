@@ -3319,6 +3319,14 @@ internal enum Operations {
                 }
                 /// - Remark: Generated from `#/paths/me/messages/GET/query/unread`.
                 internal var unread: Operations.ListMailboxMessages.Input.Query.UnreadPayload?
+                /// - Remark: Generated from `#/paths/me/messages/GET/query/status`.
+                internal enum StatusPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                    case needsYou = "needs_you"
+                    case inProgress = "in_progress"
+                    case handled = "handled"
+                }
+                /// - Remark: Generated from `#/paths/me/messages/GET/query/status`.
+                internal var status: Operations.ListMailboxMessages.Input.Query.StatusPayload?
                 /// - Remark: Generated from `#/paths/me/messages/GET/query/q`.
                 internal var q: Swift.String?
                 /// - Remark: Generated from `#/paths/me/messages/GET/query/cursor`.
@@ -3330,18 +3338,21 @@ internal enum Operations {
                 /// - Parameters:
                 ///   - source:
                 ///   - unread:
+                ///   - status:
                 ///   - q:
                 ///   - cursor:
                 ///   - limit:
                 internal init(
                     source: Swift.String? = nil,
                     unread: Operations.ListMailboxMessages.Input.Query.UnreadPayload? = nil,
+                    status: Operations.ListMailboxMessages.Input.Query.StatusPayload? = nil,
                     q: Swift.String? = nil,
                     cursor: Swift.String? = nil,
                     limit: Swift.Int? = nil
                 ) {
                     self.source = source
                     self.unread = unread
+                    self.status = status
                     self.q = q
                     self.cursor = cursor
                     self.limit = limit
@@ -3780,6 +3791,185 @@ internal enum Operations {
                     default:
                         try throwUnexpectedResponseStatus(
                             expectedStatus: "badRequest",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// Undocumented response.
+            ///
+            /// A response with a code that is not documented in the OpenAPI document.
+            case undocumented(statusCode: Swift.Int, OpenAPIRuntime.UndocumentedPayload)
+        }
+        internal enum AcceptableContentType: AcceptableProtocol {
+            case json
+            case other(Swift.String)
+            internal init?(rawValue: Swift.String) {
+                switch rawValue.lowercased() {
+                case "application/json":
+                    self = .json
+                default:
+                    self = .other(rawValue)
+                }
+            }
+            internal var rawValue: Swift.String {
+                switch self {
+                case let .other(string):
+                    return string
+                case .json:
+                    return "application/json"
+                }
+            }
+            internal static var allCases: [Self] {
+                [
+                    .json
+                ]
+            }
+        }
+    }
+    /// Mark only the messages announced in one notification read
+    ///
+    /// - Remark: HTTP `PUT /me/messages/batches/{id}/read`.
+    /// - Remark: Generated from `#/paths//me/messages/batches/{id}/read/put(markMailboxBatchRead)`.
+    internal enum MarkMailboxBatchRead {
+        internal static let id: Swift.String = "markMailboxBatchRead"
+        internal struct Input: Sendable, Hashable {
+            /// - Remark: Generated from `#/paths/me/messages/batches/{id}/read/PUT/path`.
+            internal struct Path: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/me/messages/batches/{id}/read/PUT/path/id`.
+                internal var id: Swift.String
+                /// Creates a new `Path`.
+                ///
+                /// - Parameters:
+                ///   - id:
+                internal init(id: Swift.String) {
+                    self.id = id
+                }
+            }
+            internal var path: Operations.MarkMailboxBatchRead.Input.Path
+            /// - Remark: Generated from `#/paths/me/messages/batches/{id}/read/PUT/header`.
+            internal struct Headers: Sendable, Hashable {
+                internal var accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.MarkMailboxBatchRead.AcceptableContentType>]
+                /// Creates a new `Headers`.
+                ///
+                /// - Parameters:
+                ///   - accept:
+                internal init(accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.MarkMailboxBatchRead.AcceptableContentType>] = .defaultValues()) {
+                    self.accept = accept
+                }
+            }
+            internal var headers: Operations.MarkMailboxBatchRead.Input.Headers
+            /// Creates a new `Input`.
+            ///
+            /// - Parameters:
+            ///   - path:
+            ///   - headers:
+            internal init(
+                path: Operations.MarkMailboxBatchRead.Input.Path,
+                headers: Operations.MarkMailboxBatchRead.Input.Headers = .init()
+            ) {
+                self.path = path
+                self.headers = headers
+            }
+        }
+        internal enum Output: Sendable, Hashable {
+            internal struct Ok: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/me/messages/batches/{id}/read/PUT/responses/200/content`.
+                internal enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/me/messages/batches/{id}/read/PUT/responses/200/content/application\/json`.
+                    case json(Components.Schemas.MailboxReadAllResponse)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    internal var json: Components.Schemas.MailboxReadAllResponse {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                internal var body: Operations.MarkMailboxBatchRead.Output.Ok.Body
+                /// Creates a new `Ok`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                internal init(body: Operations.MarkMailboxBatchRead.Output.Ok.Body) {
+                    self.body = body
+                }
+            }
+            /// The remaining unread badge.
+            ///
+            /// - Remark: Generated from `#/paths//me/messages/batches/{id}/read/put(markMailboxBatchRead)/responses/200`.
+            ///
+            /// HTTP response code: `200 ok`.
+            case ok(Operations.MarkMailboxBatchRead.Output.Ok)
+            /// The associated value of the enum case if `self` is `.ok`.
+            ///
+            /// - Throws: An error if `self` is not `.ok`.
+            /// - SeeAlso: `.ok`.
+            internal var ok: Operations.MarkMailboxBatchRead.Output.Ok {
+                get throws {
+                    switch self {
+                    case let .ok(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "ok",
+                            response: self
+                        )
+                    }
+                }
+            }
+            internal struct NotFound: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/me/messages/batches/{id}/read/PUT/responses/404/content`.
+                internal enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/me/messages/batches/{id}/read/PUT/responses/404/content/application\/json`.
+                    case json(Components.Schemas.ErrorResponse)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    internal var json: Components.Schemas.ErrorResponse {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                internal var body: Operations.MarkMailboxBatchRead.Output.NotFound.Body
+                /// Creates a new `NotFound`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                internal init(body: Operations.MarkMailboxBatchRead.Output.NotFound.Body) {
+                    self.body = body
+                }
+            }
+            /// Unknown batch.
+            ///
+            /// - Remark: Generated from `#/paths//me/messages/batches/{id}/read/put(markMailboxBatchRead)/responses/404`.
+            ///
+            /// HTTP response code: `404 notFound`.
+            case notFound(Operations.MarkMailboxBatchRead.Output.NotFound)
+            /// The associated value of the enum case if `self` is `.notFound`.
+            ///
+            /// - Throws: An error if `self` is not `.notFound`.
+            /// - SeeAlso: `.notFound`.
+            internal var notFound: Operations.MarkMailboxBatchRead.Output.NotFound {
+                get throws {
+                    switch self {
+                    case let .notFound(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "notFound",
                             response: self
                         )
                     }

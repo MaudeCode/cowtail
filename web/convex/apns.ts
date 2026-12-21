@@ -1,4 +1,10 @@
-import { pushEnvironmentSchema, type PushEnvironment } from "@maudecode/cowtail-protocol";
+import {
+  mailboxNotificationCategory,
+  mailboxPushRoutingSchema,
+  type SourceInfo,
+  pushEnvironmentSchema,
+  type PushEnvironment,
+} from "@maudecode/cowtail-protocol";
 
 import { v, type Infer } from "convex/values";
 
@@ -9,7 +15,12 @@ export const apsExtrasValidator = v.object({
   // Lets the Notification Service Extension rewrite the push, to show its source's icon.
   mutableContent: v.optional(v.literal(1)),
   interruptionLevel: v.optional(
-    v.union(v.literal("passive"), v.literal("active"), v.literal("time-sensitive")),
+    v.union(
+      v.literal("passive"),
+      v.literal("active"),
+      v.literal("time-sensitive"),
+      v.literal("critical"),
+    ),
   ),
   threadId: v.optional(v.string()),
   badge: v.optional(v.number()),
@@ -45,4 +56,39 @@ export function parseApnsEnvironment(value: string | undefined): ApnsEnvironment
 
 export function configuredApnsEnvironment(): ApnsEnvironment {
   return parseApnsEnvironment(process.env.APNS_ENV);
+}
+
+// Immediate and delayed direct alerts carry the same routing and notification actions.
+export function directPush(message: {
+  id: string;
+  source: SourceInfo;
+  title: string;
+  body: string;
+  data?: Record<string, unknown>;
+  urgent?: boolean;
+  critical?: boolean;
+  badge?: number;
+}) {
+  return {
+    title: message.title,
+    body: message.body,
+    data: {
+      ...message.data,
+      source: message.source,
+      ...mailboxPushRoutingSchema.parse({ mailboxMessageId: message.id }),
+    },
+    aps: {
+      ...(message.urgent
+        ? {
+            interruptionLevel: message.critical
+              ? ("critical" as const)
+              : ("time-sensitive" as const),
+          }
+        : {}),
+      category: mailboxNotificationCategory,
+      mutableContent: 1 as const,
+      threadId: `source:${message.source.slug}`,
+      badge: message.badge,
+    },
+  };
 }

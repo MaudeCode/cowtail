@@ -1,6 +1,11 @@
 import { z } from "zod";
 
-import { itemLinkSchema, itemStatusSchema } from "./items.ts";
+import {
+  itemLinkSchema,
+  itemStatusSchema,
+  messageBriefSchema,
+  messageLaneSchema,
+} from "./items.ts";
 import { workloadSchema } from "./notifications.ts";
 import { sourceSlugSchema, sourceInfoSchema } from "./sources.ts";
 import { jsonObjectSchema, nonEmptyStringSchema, timestampSchema } from "./shared.ts";
@@ -15,6 +20,7 @@ export const pushRegisterRequestSchema = z.object({
   platform: nonEmptyStringSchema.optional(),
   environment: pushEnvironmentSchema.optional(),
   deviceName: nonEmptyStringSchema.optional(),
+  criticalAlerts: z.boolean().optional(),
 });
 
 export const pushRegisterResponseSchema = z.object({
@@ -35,7 +41,7 @@ export const pushUnregisterResponseSchema = z.object({
 
 export const pushSendRequestSchema = z.object({
   source: sourceSlugSchema.optional(),
-  priority: z.enum(["normal", "urgent"]).optional(),
+  priority: z.enum(["normal", "urgent", "critical"]).optional(),
   idempotencyKey: nonEmptyStringSchema.max(500).optional(),
   userId: nonEmptyStringSchema,
   title: nonEmptyStringSchema,
@@ -46,6 +52,8 @@ export const pushSendRequestSchema = z.object({
 // Supplementary Cowtail routing metadata; a producer may use messageId for its own protocol.
 export const mailboxPushRoutingSchema = z.object({ mailboxMessageId: nonEmptyStringSchema });
 
+export type MailboxPushRouting = z.infer<typeof mailboxPushRoutingSchema>;
+
 export const mailboxRowSchema = z
   .object({
     id: nonEmptyStringSchema,
@@ -54,6 +62,8 @@ export const mailboxRowSchema = z
     hasTitle: z.boolean(),
     bodyPreview: z.string(),
     receivedAt: timestampSchema,
+    receivedDate: z.iso.date().optional(),
+    brief: messageBriefSchema.optional(),
     unread: z.boolean(),
     itemId: nonEmptyStringSchema.optional(),
     // The workload the message is about, when its producer named one; a client offers to
@@ -86,6 +96,7 @@ const mailboxDetailSchema = mailboxRowSchema
     links: z.array(itemLinkSchema),
     data: jsonObjectSchema.optional(),
     delivery: mailboxDeliverySchema,
+    earlier: z.array(mailboxRowSchema).max(3).optional(),
   })
   .meta({ id: "MailboxDetail" });
 export const mailboxMessageResponseSchema = z.object({
@@ -99,6 +110,15 @@ export const mailboxReadAllRequestSchema = z
   .strictObject({ source: nonEmptyStringSchema.optional(), before: timestampSchema })
   .meta({ id: "MailboxReadAllRequest" });
 export const mailboxPageResponseSchema = z.object({
+  // A short, server-ranked reading list from this page. Opening it marks nothing read.
+  highlights: z
+    .array(
+      z.object({
+        lane: messageLaneSchema,
+        ids: z.array(nonEmptyStringSchema).max(4),
+      }),
+    )
+    .optional(),
   ok: z.literal(true),
   messages: z.array(mailboxRowSchema),
   badge: z.number().int().nonnegative(),
@@ -111,11 +131,16 @@ export const mailboxPageResponseSchema = z.object({
 export const mailboxPageQuerySchema = z.object({
   source: nonEmptyStringSchema.optional(),
   unread: z.enum(["true", "false"]).optional(),
+  status: itemStatusSchema.optional(),
   q: z.string().max(500).optional(),
   cursor: nonEmptyStringSchema.optional(),
   limit: z.coerce.number().int().min(1).max(100).optional(),
 });
-export const mailboxReadRequestSchema = z.strictObject({ read: z.boolean() });
+export const mailboxReadRequestSchema = z
+  .strictObject({ read: z.boolean(), muteSenderForHour: z.boolean().optional() })
+  .refine((body) => !body.muteSenderForHour || body.read, {
+    message: "A sender mute marks the message read",
+  });
 export const mailboxReadResponseSchema = mailboxMessageResponseSchema.extend({
   badge: z.number().int().nonnegative(),
 });
@@ -128,7 +153,7 @@ export const mailboxReadAllResponseSchema = z
   })
   .meta({ id: "MailboxReadAllResponse" });
 export const mailboxBatchQuerySchema = mailboxPageQuerySchema
-  .omit({ cursor: true, limit: true })
+  .omit({ cursor: true, limit: true, status: true })
   .extend({
     offset: z.coerce.number().int().nonnegative().optional(),
     limit: z.coerce.number().int().min(1).max(100).optional(),

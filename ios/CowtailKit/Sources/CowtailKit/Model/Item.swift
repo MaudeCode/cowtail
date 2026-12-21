@@ -10,7 +10,7 @@ enum ItemKind: String, CaseIterable, Identifiable, Sendable, Codable {
 }
 
 enum ItemUrgency: String, CaseIterable, Identifiable, Sendable, Codable {
-    case now, today, whenever
+    case critical, now, today, whenever
 
     var id: String { rawValue }
 }
@@ -93,7 +93,16 @@ struct Item: Identifiable, Hashable, Sendable, Codable {
     let actions: [ItemAction]
     /// What the server still lets the owner do: no answer once answered, only links once closed.
     var availableActions: [ItemAction]
+    struct AlertSignal: Hashable, Sendable, Codable {
+        let name: String
+        let firing: Bool
+        let since: Date
+        let memoryNode: String?
+    }
+
     let alertID: String?
+    let alertSignal: AlertSignal?
+    var brief: MessageBrief?
     /// The owner's calls on the linked alert that the server accepts now.
     let alertActions: [AlertHumanAction]
     /// The linked alert's investigation results.
@@ -115,7 +124,7 @@ struct Item: Identifiable, Hashable, Sendable, Codable {
     let latestUpdate: ItemUpdate?
     let investigationStep: ItemInvestigationStep?
     /// Absent from a server older than the field; the state stands in then.
-    let standing: ItemStanding?
+    var standing: ItemStanding?
     let outcome: ItemOutcome?
     let resolvedAfter: TimeInterval?
     /// List results only: the server's day for the item, `yyyy-MM-dd`.
@@ -144,6 +153,7 @@ struct Item: Identifiable, Hashable, Sendable, Codable {
         actions: [ItemAction] = [],
         availableActions: [ItemAction]? = nil,
         alertID: String? = nil,
+        alertSignal: AlertSignal? = nil,
         alertActions: [AlertHumanAction] = [],
         rootCause: String? = nil,
         actionTaken: String? = nil,
@@ -163,7 +173,8 @@ struct Item: Identifiable, Hashable, Sendable, Codable {
         resolvedAfter: TimeInterval? = nil,
         createdDate: String? = nil,
         maintenanceWindowID: String? = nil,
-        incident: IncidentSummary? = nil
+        incident: IncidentSummary? = nil,
+        brief: MessageBrief? = nil
     ) {
         self.id = id
         self.source = source
@@ -182,6 +193,8 @@ struct Item: Identifiable, Hashable, Sendable, Codable {
         self.actions = actions
         self.availableActions = availableActions ?? actions
         self.alertID = alertID
+        self.alertSignal = alertSignal
+        self.brief = brief
         self.alertActions = alertActions
         self.rootCause = rootCause
         self.actionTaken = actionTaken
@@ -302,6 +315,20 @@ struct ItemGraph: Hashable, Sendable {
     var threshold: Threshold?
     var firing: Firing?
     let series: [Series]
+
+    struct Memory: Hashable, Sendable {
+        struct Consumer: Hashable, Sendable {
+            let pod: String
+            let bytes: Double
+        }
+
+        let usedPercent: Double
+        let sampledAt: Date
+        let availableBytes: Double?
+        let consumers: [Consumer]
+    }
+
+    var memory: Memory?
 }
 
 struct ItemDetail: Hashable, Sendable {

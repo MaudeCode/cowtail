@@ -1,8 +1,32 @@
-import { itemEventTypes, itemKinds, itemStates, itemUrgencies } from "@maudecode/cowtail-protocol";
+import {
+  messageKinds,
+  messageLanes,
+  messageResults,
+  itemEventTypes,
+  itemKinds,
+  itemStates,
+  itemUrgencies,
+} from "@maudecode/cowtail-protocol";
 import { v } from "convex/values";
 
 const literals = <T extends string>(values: readonly T[]) =>
   v.union(...values.map((value) => v.literal(value)));
+
+export const messageLaneValidator = literals(messageLanes);
+export const messageBriefValidator = v.object({
+  kind: literals(messageKinds),
+  lane: messageLaneValidator,
+  summary: v.string(),
+  recommendation: v.optional(v.string()),
+  impact: v.optional(v.string()),
+  target: v.optional(v.string()),
+  version: v.optional(v.string()),
+  previousVersion: v.optional(v.string()),
+  result: v.optional(literals(messageResults)),
+  repeats: v.optional(v.number()),
+  expiresAt: v.optional(v.number()),
+  related: v.optional(v.number()),
+});
 
 export const itemKindValidator = literals(itemKinds);
 export const itemUrgencyValidator = literals(itemUrgencies);
@@ -46,6 +70,7 @@ export const itemFields = {
   source: v.string(),
   kind: itemKindValidator,
   urgency: itemUrgencyValidator,
+  critical: v.optional(v.boolean()),
   state: itemStateValidator,
   title: v.string(),
   body: v.string(),
@@ -76,4 +101,7 @@ export const itemFields = {
   incidentId: v.optional(v.id("incidents")),
   // Alert items: the Alertmanager group of the notification that created the item.
   groupKey: v.optional(v.string()),
+  deploymentKey: v.optional(v.string()),
+  previousVersion: v.optional(v.string()),
+  recoveredDeployment: v.optional(v.string()),
 };

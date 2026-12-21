@@ -126,3 +126,30 @@ describe("push delivery", () => {
     expect(actions).toEqual([]);
   });
 });
+
+test("only a phone registered with critical permission receives a critical sound", async () => {
+  const calls: Record<string, unknown>[] = [];
+  const ctx = {
+    runQuery: async () =>
+      [true, false, undefined].map((criticalAlerts, index) => ({
+        deviceToken: "device-" + index,
+        environment: "development",
+        criticalAlerts,
+      })),
+    runAction: async (_: unknown, args: Record<string, unknown>) => {
+      calls.push(args);
+      return { ok: true };
+    },
+  };
+  await sendPushToUser(ctx as never, {
+    userId: "owner",
+    title: "Outage",
+    aps: { interruptionLevel: "critical", badge: 2 },
+  });
+  expect(calls.map((c) => c.aps)).toEqual(
+    ["critical", "time-sensitive", "time-sensitive"].map((interruptionLevel) => ({
+      interruptionLevel,
+      badge: 2,
+    })),
+  );
+});

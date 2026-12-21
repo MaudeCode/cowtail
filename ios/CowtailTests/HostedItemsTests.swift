@@ -9,7 +9,7 @@ final class HostedItemsTests: XCTestCase {
         defer { screen.close() }
         screen.assertVisible(["screen.item-detail", "text.item.title"])
         XCTAssertEqual(screen.element("text.item.title")?.accessibilityLabel, "KubePodCrashLooping")
-        XCTAssertTrue(screen.hasLabel("Cowtail Web", traits: .link))
+        XCTAssertTrue(screen.hasLabel("View alert on the web", traits: .link))
     }
 
     func testUnknownAlertLinkShowsMissingItem() throws {
@@ -61,17 +61,24 @@ final class HostedItemsTests: XCTestCase {
             .environment(UITestScenario.fixtureMailbox(.inboxPopulated))
             .environmentObject(router))
         defer { screen.close() }
-        let actions = ["ack", "snooze", "retry", "mark-noise", "escalate"]
-            .map { "button.item.\($0).alert-crashloop" }
+        let actions = ["button.item.ack.alert-crashloop", "button.item.snooze.alert-crashloop", "button.reader.actions"]
         screen.assertVisible(["area.item.actions"] + actions)
+        // On cold launch the buttons appear before UIKit lays out the tab bar.
+        var barFrame: CGRect?
+        XCTAssertTrue(HostedScreen.waitUntil {
+            guard let frame = screen.firstView(ofType: UITabBar.self)?.accessibilityFrame,
+                  !frame.isEmpty, frame.minY > 0 else { return false }
+            barFrame = frame
+            return true
+        })
+        let tabTop = try XCTUnwrap(barFrame).minY
         let area = try XCTUnwrap(screen.element("area.item.actions"))
-        let tabBar = try XCTUnwrap(screen.firstView(ofType: UITabBar.self))
         for action in actions {
             let frame = try XCTUnwrap(screen.element(action)?.accessibilityFrame)
             XCTAssertTrue(area.accessibilityFrame.intersects(frame))
             XCTAssertGreaterThanOrEqual(frame.width, 44, action)
             XCTAssertGreaterThanOrEqual(frame.height, 44, action)
-            XCTAssertLessThanOrEqual(frame.maxY, tabBar.accessibilityFrame.minY)
+            XCTAssertLessThanOrEqual(frame.maxY, tabTop)
         }
     }
 

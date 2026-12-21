@@ -1,5 +1,6 @@
 import {
   itemOutcomes,
+  type MessageBrief,
   type ItemAction,
   type ItemAvailableAction,
   type ItemInvestigationStep,
@@ -102,6 +103,7 @@ const answerTypes = new Set(["approve", "deny", "choose", "reply"]);
 export function itemAvailableActions(item: {
   kind: ItemKind;
   state: ItemState;
+  deploymentKey?: string;
   actions: ItemAction[];
   answeredAt?: number;
 }): ItemAvailableAction[] {
@@ -113,7 +115,7 @@ export function itemAvailableActions(item: {
     ? item.actions.filter((action) => !answerTypes.has(action.type))
     : item.actions;
   if (item.state === "snoozed") return [...declared, { type: "unsnooze" }];
-  if (answered) return declared;
+  if (answered || (item.deploymentKey && item.kind === "done")) return declared;
   if (item.state === "acked") return declared.filter((action) => action.type !== "ack");
   const declares = (type: string) => declared.some((action) => action.type === type);
   return [
@@ -266,9 +268,163 @@ export function snoozeOptions(
   ];
 }
 
+// Keep the rule identifier in storage for filtering and historical matching.
+export function memoryNode(name: string, node?: string) {
+  return [
+    "NodeMemoryPressure",
+    "KubeNodeMemoryPressure",
+    "NodeMemoryHighUtilization",
+    "HostOutOfMemory",
+  ].includes(name) &&
+    node &&
+    /^[a-z0-9][a-z0-9.-]{0,252}$/i.test(node)
+    ? node
+    : undefined;
+}
+
+export function itemTitle(item: Pick<Doc<"items">, "title" | "alertId" | "context">) {
+  if (!item.alertId) return item.title;
+  const node = memoryNode(item.title, item.context.node);
+  if (node) return `High memory usage on ${node}`;
+  if (item.title === "KubePodCrashLooping" && item.context.pod)
+    return `${item.context.pod} keeps restarting`;
+  return item.title;
+}
+
 // An alert item's second line: where it fired.
 export function itemSubtitle(item: { context: Record<string, string>; kind: ItemKind }) {
   if (item.kind !== "alert") return undefined;
   const parts = [item.context.namespace, item.context.node].filter(Boolean);
   return parts.length > 0 ? parts.join(" / ") : undefined;
+}
+
+// The Mac deployer identifies one attempt by app, repository and tag. Keep the repository
+// and target to correlate versions, never merge two producers on an app name alone.
+export function deploymentKey(item: {
+  source: string;
+  kind: ItemKind;
+  context?: Record<string, string>;
+  dedupeKey?: string;
+}) {
+  const { app, tag, environment, host } = item.context ?? {};
+  const prefix = `deployer:${app}:`;
+  const suffix = `:${tag}`;
+  if (
+    !app ||
+    !tag ||
+    !item.dedupeKey?.startsWith(prefix) ||
+    !item.dedupeKey.endsWith(suffix) ||
+    (item.kind !== "done" && item.kind !== "failure")
+  )
+    return;
+  const repository = item.dedupeKey.slice(prefix.length, -suffix.length);
+  return repository ? JSON.stringify([item.source, app, repository, environment, host]) : undefined;
+}
+
+// What changed, where it belongs, and what the owner can do. This is shared by the
+// notification, the list preview, and the open reader. Reading never settles a decision.
+export function messageBrief(
+  item: Doc<"items">,
+  status: Awaited<ReturnType<typeof itemStandingOf>>,
+  related?: number,
+): MessageBrief {
+  const { alert, standing, needsOwner } = status;
+  const { context, kind } = item;
+  const shared = {
+    repeats: item.occurrenceCount > 1 ? item.occurrenceCount : undefined,
+    related: related && related > 1 ? related : undefined,
+  };
+  const owner = itemIsLive(item) && (needsOwner || itemStatus(standing) === "needs_you");
+  const settled = itemStatus(standing) === "handled";
+  const summary = Array.from(item.latestUpdate?.text || item.body || item.title)
+    .slice(0, 220)
+    .join("");
+  if (item.deploymentKey || deploymentKey(item)) {
+    const failed = kind === "failure";
+    const recovered = item.recoveredDeployment;
+    const version = recovered || context.tag;
+    const previousVersion = recovered && failed ? context.tag : item.previousVersion;
+    const change =
+      previousVersion && previousVersion !== version ? `${previousVersion} → ${version}` : version;
+    return {
+      ...shared,
+      kind: "deployment",
+      target: context.app,
+      version,
+      previousVersion,
+      lane: owner ? "attention" : "settled",
+      result: recovered ? "recovered" : failed ? "failed" : "succeeded",
+      summary: recovered
+        ? `Installation recovered · ${change}`
+        : failed
+          ? `Install failed · ${version}`
+          : `Installed · ${change}`,
+      impact: context.changes,
+      recommendation: owner
+        ? context.recommendation || "Check the install log before retrying."
+        : undefined,
+    };
+  }
+  if (kind === "approval" || kind === "question") {
+    return {
+      ...shared,
+      kind: "decision",
+      lane: owner ? "attention" : settled ? "settled" : "following",
+      expiresAt: owner ? item.expiresAt : undefined,
+      target: context.target || context.namespace,
+      impact: context.impact || context.consequence,
+      recommendation: context.recommendation,
+      summary: item.answeredAt
+        ? "Answer sent"
+        : standing === "expired"
+          ? "Request expired"
+          : summary,
+    };
+  }
+  if (alert) {
+    const recovered = alert.status === "resolved" || alert.outcome === "self-resolved";
+    const failed = standing === "investigation-failed";
+    const reason = alert.rootCause?.trim();
+    const job = status.jobs && newestInvestigationJob(status.jobs);
+    const progress =
+      !item.latestUpdate && job?.status === "claimed"
+        ? `Hermes is investigating · Attempt ${job.attempts} of ${job.maxAttempts}`
+        : !item.latestUpdate && job?.status === "queued"
+          ? job.attempts
+            ? "Waiting for the next investigation attempt"
+            : "Waiting for Hermes to start"
+          : summary;
+    const recommendation = owner
+      ? failed
+        ? "Retry the investigation or escalate it for review."
+        : context.recommendation || "Review the findings before acknowledging this alert."
+      : undefined;
+    return {
+      ...shared,
+      kind: "alert",
+      lane: owner ? "attention" : recovered || settled ? "settled" : "following",
+      result: recovered ? "recovered" : failed ? "failed" : undefined,
+      target: alert.node || alert.namespace,
+      summary: (recovered
+        ? `Recovered · ${reason || summary}`
+        : failed
+          ? "Investigation failed · Review needed"
+          : reason || progress
+      ).slice(0, 220),
+      recommendation,
+    };
+  }
+  return {
+    ...shared,
+    kind: item.message || kind === "fyi" ? "message" : "task",
+    lane: owner
+      ? "attention"
+      : settled || kind === "done"
+        ? "settled"
+        : item.latestUpdate
+          ? "following"
+          : "recent",
+    summary,
+    recommendation: context.recommendation,
+  };
 }

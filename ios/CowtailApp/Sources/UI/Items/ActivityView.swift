@@ -5,15 +5,15 @@ import SwiftUI
 struct ActivityView: View {
     @Environment(CowtailStore.self) private var store
     @Environment(\.cowtailPalette) private var palette
+    @Environment(\.cowtailMotion) private var motion
     @State private var isStartingMaintenance = false
 
     var body: some View {
         CowtailScreen(title: "Activity", subtitle: subtitle, identifier: "screen.activity", isList: true) {
             EmptyView()
         } actions: {
-            CowtailIconButton(title: "Start a maintenance window", systemImage: "wrench.adjustable", style: .borderless) {
-                isStartingMaintenance = true
-            }
+            Button("Maintenance") { isStartingMaintenance = true }
+            .accessibilityLabel("Start a maintenance window")
             .accessibilityIdentifier("button.activity.maintenance")
         } content: {
             Section {
@@ -67,7 +67,7 @@ struct ActivityView: View {
             // Nothing needs the owner: the all-clear takes Needs you's place.
             if store.inboxState == .fresh, inbox.needsYou.isEmpty {
                 Section {
-                    ContentUnavailableView("All clear", systemImage: "checkmark.circle", description: Text("Nothing needs you."))
+                    ContentUnavailableView("All clear", systemImage: "checkmark.circle")
                         .listRowBackground(Color.clear)
                         .accessibilityIdentifier("empty.activity.all-clear")
                 }
@@ -76,6 +76,7 @@ struct ActivityView: View {
             section("Hermes is on it", inbox.withHermes, count: inbox.counts.withHermes, style: .withHermes)
             section("Upcoming", inbox.upcoming, count: inbox.counts.upcoming, style: .upcoming)
         }
+        .animation(motion, value: store.inbox?.counts.needsYou)
         .polling { await store.refresh() }
         .sheet(isPresented: $isStartingMaintenance) {
             MaintenanceSheet()
@@ -167,9 +168,29 @@ struct CowtailScreen<Header: View, Actions: View, Content: View>: View {
     var isPage = true
     var contentMaxWidth: CGFloat = CowtailDesignGuide.readingWidth
     @Environment(\.cowtailPalette) private var palette
-    // A toolbar caps the text size its content sees, so the title's sizes are scaled out here.
-    @ScaledMetric(relativeTo: .title2) private var titleSize = CowtailDesignGuide.pageHeaderFontSize - 8
-    @ScaledMetric(relativeTo: .footnote) private var subtitleSize: CGFloat = 13
+    @Environment(\.cowtailMotion) private var motion
+    @Environment(\.dynamicTypeSize) private var textSize
+
+    private var inlineHeading: Bool { titleDisplayMode == .large && textSize.isAccessibilitySize }
+
+    private var heading: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(title)
+                .font(.system(.title2, design: .rounded, weight: .bold))
+                .foregroundStyle(palette.ink)
+            if !subtitle.isEmpty {
+                Text(subtitle)
+                    .font(.footnote.weight(.medium))
+                    .monospacedDigit()
+                    .contentTransition(.numericText())
+                    .animation(motion, value: subtitle)
+                    .foregroundStyle(palette.mutedInk)
+            }
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isHeader)
+    }
+
     @ViewBuilder let header: () -> Header
     @ViewBuilder let actions: () -> Actions
     @ViewBuilder let content: () -> Content
@@ -203,8 +224,12 @@ struct CowtailScreen<Header: View, Actions: View, Content: View>: View {
             if isList {
                 List {
                     Group {
+                        if inlineHeading {
+                            heading.listRowSeparator(.hidden)
+                        }
                         if Header.self != EmptyView.self {
-                            HStack(spacing: 6) { header() }
+                            let layout = textSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout(spacing: 6))
+                            layout { header() }
                                 .listRowSeparator(.hidden)
                                 .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
                         }
@@ -221,6 +246,9 @@ struct CowtailScreen<Header: View, Actions: View, Content: View>: View {
             } else {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 0) {
+                        if inlineHeading {
+                            heading.padding(.top, 12)
+                        }
                         HStack(spacing: 6) { header() }
                         content()
                     }
@@ -239,22 +267,9 @@ struct CowtailScreen<Header: View, Actions: View, Content: View>: View {
         .toolbar {
             // The system draws a root's title large in one column and small and centred in the
             // next. This one is the same on every root: leading, beside the page's actions.
-            if titleDisplayMode == .large {
+            if titleDisplayMode == .large, !inlineHeading {
                 ToolbarItem(placement: .topBarLeading) {
-                    VStack(alignment: .leading, spacing: 0) {
-                        Text(title)
-                            .font(.system(size: titleSize, weight: .bold))
-                            .foregroundStyle(palette.ink)
-                        if !subtitle.isEmpty {
-                            Text(subtitle)
-                                .font(.system(size: subtitleSize))
-                                .foregroundStyle(palette.mutedInk)
-                        }
-                    }
-                    .lineLimit(1)
-                    .fixedSize()
-                    .accessibilityElement(children: .combine)
-                    .accessibilityAddTraits(.isHeader)
+                    heading.lineLimit(1).fixedSize()
                 }
                 .sharedBackgroundVisibility(.hidden)
             }

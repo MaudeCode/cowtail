@@ -42,6 +42,17 @@ final class PushRegistrationTests: XCTestCase {
         XCTAssertNil(body["identityToken"])
     }
 
+    func testCriticalRuleDecodesWithoutUpgradingOtherUrgentRules() throws {
+        let data = Data("""
+        {"ok":true,"preferences":{"dailyRoundupEnabled":false,"quietHours":null,
+          "requireAuthForApprovals":false,"urgencyOverrides":{"cluster:alert":"now","cluster":"now"},
+          "criticalOverrides":["cluster:alert"]}}
+        """.utf8)
+        let response = try JSONDecoder().decode(NotificationPreferencesResponse.self, from: data)
+        let preferences = AppNotificationPreferences(response)
+        XCTAssertEqual(preferences.urgencyOverrides, ["cluster:alert": .critical, "cluster": .now])
+    }
+
     /// Only a sign-out ends a session: a refused request leaves it in place.
     func testARefusedRegistrationKeepsTheSession() async {
         sessions.store(

@@ -6,17 +6,19 @@ final class MailboxAPITests: XCTestCase {
         let transport = RecordingTransport(routes: ["GET /api/me/messages": .init(json: """
         {
           "ok": true, "badge": 4, "historyPending": true, "nextCursor": "page-2",
+          "highlights": [{"lane":"attention","ids":["m1"]}],
           "messages": [{
             "id": "m1", "source": {"slug": "doorbell", "displayName": "Doorbell"},
             "title": "Someone is at the front door.", "hasTitle": false,
             "bodyPreview": "Someone is at the front door.", "receivedAt": 1795521600000,
-            "unread": true, "itemId": "item-1", "itemStatus": "needs_you"
+            "unread": true, "itemId": "item-1", "itemStatus": "needs_you", "receivedDate": "2026-11-24",
+            "brief": {"kind":"decision","lane":"attention","summary":"Unlock the front door?","impact":"Unlocks the entrance."}
           }]
         }
         """)])
 
         let page = try await CowtailAPI(transport: transport).fetchMessages(
-            MailboxFilter(senderSlug: "doorbell", unreadOnly: true, search: " door "),
+            MailboxFilter(senderSlug: "doorbell", scope: .unread, search: " door "),
             cursor: "page-1",
             limit: 40,
             sessionToken: "session"
@@ -34,11 +36,24 @@ final class MailboxAPITests: XCTestCase {
             receivedAt: Date(timeIntervalSince1970: 1_795_521_600),
             unread: true,
             itemID: "item-1",
-            itemStatus: .needsYou
+            itemStatus: .needsYou,
+            receivedDate: "2026-11-24",
+            brief: .init(kind: .decision, lane: .attention, summary: "Unlock the front door?", impact: "Unlocks the entrance.")
         )])
+        XCTAssertEqual(page.highlights, [.init(lane: .attention, ids: ["m1"])])
         XCTAssertEqual(page.unreadCount, 4)
         XCTAssertTrue(page.historyPending)
         XCTAssertEqual(page.nextCursor, "page-2")
+    }
+
+    func testNeedsYouAsksForStandingWithoutRestrictingReadState() async throws {
+        let transport = RecordingTransport(routes: ["GET /api/me/messages": .init(
+            json: #"{"ok":true,"messages":[],"badge":0,"historyPending":false}"#
+        )])
+        _ = try await CowtailAPI(transport: transport).fetchMessages(
+            MailboxFilter(scope: .needsYou), cursor: nil, limit: 40, sessionToken: "session"
+        )
+        XCTAssertEqual(transport.requests.map(\.request.path), ["/api/me/messages?status=needs_you&limit=40"])
     }
 
     func testAnUndoSendsTheRevisionItReversesAndKeepsTheSavedService() async throws {

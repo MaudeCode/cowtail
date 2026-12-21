@@ -97,7 +97,6 @@ import {
   mailboxReadAllResponseSchema,
   mailboxBatchQuerySchema,
   mailboxBatchResponseSchema,
-  mailboxPushRoutingSchema,
   pushTestRequestSchema,
   pushUnregisterRequestSchema,
   pushUnregisterResponseSchema,
@@ -119,7 +118,7 @@ import type {
 import type { Id } from "./_generated/dataModel";
 import type { ActionCtx } from "./_generated/server";
 import { internal } from "./_generated/api";
-import { configuredApnsEnvironment } from "./apns";
+import { configuredApnsEnvironment, directPush } from "./apns";
 import {
   AppleIdentityVerificationError,
   appleWebServicesId,
@@ -131,7 +130,7 @@ import { alertLifecycleDedupeKey, alertmanagerFingerprint } from "./alertLifecyc
 import { previewDeviceToken } from "./deviceTokenPreview";
 import { hermesHookItem } from "./hermesHooks";
 import { itemErrorCode } from "./items";
-import { itemGraph, type RangeSeries } from "./itemGraph";
+import { itemGraph, nodeMemoryUsage, type RangeSeries } from "./itemGraph";
 import { expireWindowSilences, silenceWindow } from "./maintenance";
 import { resolveItemStatsRange, resolveRangeStart } from "./itemStats";
 import {
@@ -799,9 +798,7 @@ async function fetchClusterHealth(): Promise<HealthResponse> {
     promQuery(
       '(1 - avg by(instance) (rate(node_cpu_seconds_total{mode="idle"}[5m]))) * 100 * on(instance) group_left(nodename) node_uname_info',
     ),
-    promQuery(
-      "(1 - node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes) * 100 * on(instance) group_left(nodename) node_uname_info",
-    ),
+    promQuery(nodeMemoryUsage),
     promQuery('kube_node_status_condition{condition="Ready",status="true"}'),
     promQuery("ceph_health_status"),
     promQuery("ceph_cluster_total_bytes"),
@@ -1688,6 +1685,7 @@ app.post("/api/items", async (c) => {
 
   const result = await c.env.runMutation((internal as any).items.create, {
     ...parsed.data,
+    ...(parsed.data.urgency === "critical" ? { urgency: "now", critical: true } : {}),
     source,
     now: Date.now(),
   });
@@ -2860,6 +2858,7 @@ app.post("/api/push/register", async (c) => {
     environment: parsed.data.environment ?? configuredApnsEnvironment(),
     enabled: true,
     deviceName: nonEmptyString(parsed.data.deviceName),
+    criticalAlerts: parsed.data.criticalAlerts === true,
     lastSeenAt: Date.now(),
   });
 
@@ -2895,16 +2894,22 @@ app.get("/api/me/notification-preferences", async (c) => {
   const auth = await requireAppSession(c);
   if ("error" in auth) return auth.error;
 
-  const { dailyRoundupEnabled, quietHours, urgencyOverrides, requireAuthForApprovals } =
-    await c.env.runQuery(internal.notificationPreferences.getEffectiveForUser, {
-      userId: auth.userId,
-    });
+  const {
+    dailyRoundupEnabled,
+    quietHours,
+    urgencyOverrides,
+    criticalOverrides,
+    requireAuthForApprovals,
+  } = await c.env.runQuery(internal.notificationPreferences.getEffectiveForUser, {
+    userId: auth.userId,
+  });
 
   return c.json(
     preferencesResponse({
       dailyRoundupEnabled,
       quietHours,
       urgencyOverrides,
+      criticalOverrides,
       requireAuthForApprovals,
     }),
   );
@@ -3149,17 +3154,7 @@ app.post("/api/push/send", async (c) => {
   }
   const result = await sendPushToUser(c.env, {
     userId,
-    title,
-    body: messageBody,
-    aps: {
-      ...(accepted.urgent ? { interruptionLevel: "time-sensitive" as const } : {}),
-      badge: accepted.badge,
-    },
-    data: {
-      source: accepted.source,
-      ...normalizedData.data,
-      ...mailboxPushRoutingSchema.parse({ mailboxMessageId: accepted.id }),
-    },
+    ...directPush({ ...accepted, title, body: messageBody, data: normalizedData.data }),
   });
   const receipt = pushResultSchema.parse({ ...result, messageId: accepted.id });
   await c.env.runMutation(internal.push.finishDirectSend, {
@@ -3191,6 +3186,17 @@ app.get("/api/me/messages", async (c) => {
       return jsonError("Invalid cursor");
     throw error;
   }
+});
+
+app.put("/api/me/messages/batches/:id/read", async (c) => {
+  const auth = await requireAppSession(c);
+  if ("error" in auth) return auth.error;
+  const result = await c.env.runMutation((internal as any).mailbox.readBatch, {
+    userId: auth.userId,
+    id: c.req.param("id"),
+  });
+  if (!result) return jsonError("Batch not found", 404);
+  return c.json(mailboxReadAllResponseSchema.parse({ ok: true, ...result }));
 });
 
 app.get("/api/me/messages/batches/:id", async (c) => {
@@ -3249,7 +3255,7 @@ app.put("/api/me/messages/:id/read", async (c) => {
   const updated = await c.env.runMutation((internal as any).mailbox.setRead, {
     userId: auth.userId,
     id: c.req.param("id"),
-    read: parsed.data.read,
+    ...parsed.data,
   });
   if (!updated) return jsonError("Message not found", 404);
   return c.json(

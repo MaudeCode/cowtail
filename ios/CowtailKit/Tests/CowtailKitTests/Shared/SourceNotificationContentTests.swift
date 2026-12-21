@@ -54,6 +54,17 @@ final class SourceNotificationContentTests: XCTestCase {
         XCTAssertEqual(delivered.body, "web v1.8.2 failed its health check\nRolled back to v1.8.1")
     }
 
+    func testAPlainMessageDoesNotRepeatTheSenderOrDuplicateTheTitle() async {
+        let plain = push(source: deployer)
+        plain.title = "Mac deployer"
+        let message = await SourceNotificationContent.intent(for: plain) { _ in Data() }
+        XCTAssertEqual(message?.content, "Rolled back to v1.8.1")
+        plain.title = "Deployment failed"
+        plain.body = "Deployment failed"
+        let duplicate = await SourceNotificationContent.intent(for: plain) { _ in Data() }
+        XCTAssertEqual(duplicate?.content, "Deployment failed")
+    }
+
     func testAPushWithoutASourceIsDeliveredAsSent() async {
         let original = push(source: nil)
         let delivered = await SourceNotificationContent.content(

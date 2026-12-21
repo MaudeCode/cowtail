@@ -159,19 +159,19 @@ struct PostmortemText: View {
             ForEach(Array(Self.blocks(markdown).enumerated()), id: \.offset) { _, block in
                 switch block {
                 case .heading(let text):
-                    Text(Self.inline(text))
+                    Text(ItemFormat.inline(text))
                         .cowtailFont(14, weight: .bold)
                         .foregroundStyle(palette.ink)
                         .padding(.top, 6)
                 case .item(let marker, let text):
                     HStack(alignment: .firstTextBaseline, spacing: 6) {
                         Text(marker)
-                        Text(Self.inline(text))
+                        Text(ItemFormat.inline(text))
                     }
                     .cowtailFont(14)
                     .foregroundStyle(palette.ink)
                 case .paragraph(let text):
-                    Text(Self.inline(text))
+                    Text(ItemFormat.inline(text))
                         .cowtailFont(14)
                         .foregroundStyle(palette.ink)
                 }
@@ -215,11 +215,6 @@ struct PostmortemText: View {
         }
         flush()
         return blocks
-    }
-
-    private static func inline(_ text: String) -> AttributedString {
-        (try? AttributedString(markdown: text, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace)))
-            ?? AttributedString(text)
     }
 }
 

@@ -3,15 +3,16 @@ import { internalMutation, internalQuery } from "./_generated/server";
 import { v } from "convex/values";
 
 import { evaluateSessionByIdValidation } from "./authSessions";
+import { holdDirect } from "./itemDelivery";
 import { saveMessage, accountFor } from "./mailbox";
-import { effectiveUserUrgency, senderMutes } from "./notificationPreferences";
+import { effectiveDelivery, senderMutes } from "./notificationPreferences";
 import { registeredSourceInfo, sourceBySlug, sourceInfoValidator } from "./sources";
 
 export const acceptDirectSend = internalMutation({
   args: {
     userId: v.string(),
     source: v.optional(v.string()),
-    priority: v.optional(v.union(v.literal("normal"), v.literal("urgent"))),
+    priority: v.optional(v.union(v.literal("normal"), v.literal("urgent"), v.literal("critical"))),
     title: v.string(),
     body: v.string(),
     dataJson: v.optional(v.string()),
@@ -24,6 +25,7 @@ export const acceptDirectSend = internalMutation({
       created: v.boolean(),
       badge: v.optional(v.number()),
       urgent: v.boolean(),
+      critical: v.optional(v.boolean()),
       receipt: v.optional(v.string()),
       source: sourceInfoValidator,
     }),
@@ -52,10 +54,11 @@ export const acceptDirectSend = internalMutation({
     }
     if (registered?.enabled === false || (args.source && !registered)) return null;
     const { priority, ...message } = args;
-    const urgency = await effectiveUserUrgency(ctx, args.userId, {
+    const { urgency, critical } = await effectiveDelivery(ctx, args.userId, {
       source: slug,
       kind: "fyi",
-      urgency: priority === "urgent" ? "now" : "today",
+      urgency: priority === "urgent" || priority === "critical" ? "now" : "today",
+      critical: priority === "critical",
     });
     // A direct message names no workload, so only the service's own mute applies.
     const suppressedReason = (await senderMutes(ctx, args.userId, slug, urgency))
@@ -75,9 +78,12 @@ export const acceptDirectSend = internalMutation({
       source,
       created: true,
       urgent: urgency === "now",
+      critical,
       badge: account?.active ? account.unread : undefined,
     };
-    if (!suppressedReason) return { ...result, receipt: undefined };
+    const held =
+      !suppressedReason && urgency === "today" && (await holdDirect(ctx, args.userId, id));
+    if (!suppressedReason && !held) return { ...result, receipt: undefined };
     const receipt = JSON.stringify({
       ok: true,
       userId: args.userId,
@@ -87,7 +93,10 @@ export const acceptDirectSend = internalMutation({
       skipped: 0,
       results: [],
     });
-    await ctx.db.patch(id, { deliveryResultJson: receipt, finishedAt: Date.now() });
+    await ctx.db.patch(id, {
+      deliveryResultJson: receipt,
+      finishedAt: held ? undefined : Date.now(),
+    });
     return { ...result, receipt };
   },
 });
@@ -178,6 +187,7 @@ export const upsertDeviceRegistration = internalMutation({
     environment: v.string(),
     enabled: v.boolean(),
     deviceName: v.optional(v.string()),
+    criticalAlerts: v.optional(v.boolean()),
     sessionId: v.optional(v.id("authSessions")),
     lastSeenAt: v.number(),
   },
@@ -189,6 +199,7 @@ export const upsertDeviceRegistration = internalMutation({
       ...args,
       // Re-registering rebinds the device: an Apple identity token leaves it bound to no session.
       sessionId: args.sessionId,
+      criticalAlerts: args.criticalAlerts === true,
       createdAt: existing?.createdAt ?? now,
       updatedAt: now,
     };

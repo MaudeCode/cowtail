@@ -8,7 +8,7 @@ import { v } from "convex/values";
 
 import type { Doc, Id } from "./_generated/dataModel";
 import { internalMutation, internalQuery } from "./_generated/server";
-import type { QueryCtx } from "./_generated/server";
+import type { MutationCtx, QueryCtx } from "./_generated/server";
 import { itemUrgencyValidator, quietHoursValidator } from "./itemValidators";
 import { localTimeOn } from "./itemModel";
 import { resolveRoundupTimeZone } from "./roundup";
@@ -16,19 +16,26 @@ import { sourceBySlug, registeredSourceInfo, sourceInfoValidator } from "./sourc
 import { cowtailOwnerUserId } from "./owner";
 import { parseWorkloadKey, WORKLOAD_SOURCE, type WorkloadName } from "./workloads";
 
-export async function effectiveUserUrgency(
+// Specific rules win, including an explicit downgrade from a sender-requested critical alert.
+export async function effectiveDelivery(
   ctx: QueryCtx,
   userId: string | undefined,
-  item: Pick<Doc<"items">, "source" | "kind" | "urgency">,
+  item: Pick<Doc<"items">, "source" | "kind" | "urgency" | "critical">,
 ) {
-  const overrides = userId ? (await preferencesRow(ctx, userId))?.urgencyOverrides : undefined;
-  return overrides?.[`${item.source}:${item.kind}`] ?? overrides?.[item.source] ?? item.urgency;
+  const prefs = userId ? await preferencesRow(ctx, userId) : null;
+  const overrides = prefs?.urgencyOverrides;
+  const specific = `${item.source}:${item.kind}`;
+  const rule = overrides && [specific, item.source].find((key) => Object.hasOwn(overrides, key));
+  const urgency = rule && overrides ? overrides[rule] : item.urgency;
+  const critical =
+    urgency === "now" && (rule ? prefs?.criticalOverrides?.includes(rule) : item.critical);
+  return { urgency, critical: critical || undefined };
 }
 
-const defaults = { notificationsEnabled: true, allowUrgentWhileMuted: true, alertOnce: false };
+const defaults = { notificationsEnabled: true, allowUrgentWhileMuted: true, alertOnce: true };
 type Switches = typeof defaults & { mutedUntil?: number };
 type Stored = Pick<Switches, "notificationsEnabled" | "allowUrgentWhileMuted" | "mutedUntil"> & {
-  alertOnce?: boolean;
+  repeatUrgent?: boolean;
   revision?: number;
   // Workload keys (`workloads.ts`) muted inside the service.
   mutedWorkloads?: string[];
@@ -39,7 +46,7 @@ type Stored = Pick<Switches, "notificationsEnabled" | "allowUrgentWhileMuted" | 
 function effectiveSwitches(stored: Stored | null, now: number): Switches {
   const notificationsEnabled = stored?.notificationsEnabled ?? defaults.notificationsEnabled;
   const allowUrgentWhileMuted = stored?.allowUrgentWhileMuted ?? defaults.allowUrgentWhileMuted;
-  const alertOnce = stored?.alertOnce ?? defaults.alertOnce;
+  const alertOnce = stored?.repeatUrgent === undefined ? defaults.alertOnce : !stored.repeatUrgent;
   const mutedUntil = stored?.mutedUntil;
   return notificationsEnabled || (mutedUntil !== undefined && mutedUntil <= now)
     ? { notificationsEnabled: true, allowUrgentWhileMuted, alertOnce }
@@ -108,9 +115,16 @@ async function serviceCounts(ctx: QueryCtx, userId: string, since: number) {
     .query("mailboxMessages")
     .withIndex("by_recipient_received", (q) => q.eq("userId", userId).gte("receivedAt", since))
     .collect();
+  const counted = new Set<string>();
   for (const message of messages) {
     if (message.itemId || !message.deliveryResultJson) continue;
-    if (sentCount(message.deliveryResultJson) > 0) add(message.source, false);
+    if ((message.quietSent ?? sentCount(message.deliveryResultJson)) <= 0) continue;
+    if (message.quietBatchId) {
+      const key = `${message.quietBatchId}:${message.source}`;
+      if (counted.has(key)) continue;
+      counted.add(key);
+    }
+    add(message.source, false);
   }
   // Items push only to the owner.
   if (userId !== cowtailOwnerUserId()) return counts;
@@ -120,7 +134,6 @@ async function serviceCounts(ctx: QueryCtx, userId: string, since: number) {
     .withIndex("by_type_at", (q) => q.eq("type", "notified").gte("at", since))
     .collect();
   const itemSources = new Map<Id<"items">, string | undefined>();
-  const batches = new Set<string>();
   for (const { itemId, payload } of events) {
     if (!itemId || payload.decision !== "pushed" || !(Number(payload.sent) > 0)) continue;
     if (!itemSources.has(itemId)) itemSources.set(itemId, (await ctx.db.get(itemId))?.source);
@@ -128,8 +141,8 @@ async function serviceCounts(ctx: QueryCtx, userId: string, since: number) {
     if (!source) continue;
     if (payload.batchId !== undefined) {
       const key = `${payload.batchId}:${source}`;
-      if (batches.has(key)) continue;
-      batches.add(key);
+      if (counted.has(key)) continue;
+      counted.add(key);
     }
     add(source, payload.trigger === "resend");
   }
@@ -156,7 +169,7 @@ function senderRow(
     ...registeredSourceInfo(source),
     revision: stored?.revision ?? 0,
     ...switches,
-    alertOnceOffered: switches.alertOnce || resendCount > 0,
+    alertOnceOffered: true,
     mode: senderMode(switches),
     notificationCount: counts?.notifications ?? 0,
     resendCount,
@@ -203,7 +216,7 @@ const muteDurationValidator = v.union(
 );
 /** Whether the owner limited this service to one alert, with no re-sends. */
 export async function senderAlertsOnce(ctx: QueryCtx, userId: string, source: string) {
-  return (await senderPreferences(ctx, userId, source))?.alertOnce ?? defaults.alertOnce;
+  return effectiveSwitches(await senderPreferences(ctx, userId, source), Date.now()).alertOnce;
 }
 
 const senderRowValidator = v.object({
@@ -274,6 +287,43 @@ export const listServices = internalQuery({
   },
 });
 
+async function saveSwitches(
+  ctx: MutationCtx,
+  userId: string,
+  source: string,
+  row: Doc<"serviceNotificationPreferences"> | null,
+  next: Switches,
+) {
+  const stored = {
+    ...next,
+    repeatUrgent: !next.alertOnce,
+    mutedWorkloads: row?.mutedWorkloads,
+    revision: (row?.revision ?? 0) + 1,
+  };
+  if (row) await ctx.db.patch(row._id, stored);
+  else await ctx.db.insert("serviceNotificationPreferences", { userId, source, ...stored });
+  return stored;
+}
+
+// This is in the same transaction as the read. Never turn a longer or indefinite
+// mute into an hour, or change the owner's exception for urgent alerts.
+export async function muteMessageSender(ctx: MutationCtx, userId: string, source: string) {
+  const row = await senderPreferences(ctx, userId, source);
+  const now = Date.now();
+  const current = effectiveSwitches(row, now);
+  const until = now + HOUR_MS;
+  if (
+    !current.notificationsEnabled &&
+    (current.mutedUntil === undefined || current.mutedUntil >= until)
+  )
+    return;
+  await saveSwitches(ctx, userId, source, row, {
+    ...current,
+    notificationsEnabled: false,
+    mutedUntil: until,
+  });
+}
+
 // With `workload`, the switch is that workload's notifications inside the service.
 export const updateService = internalMutation({
   args: {
@@ -342,9 +392,7 @@ export const updateService = internalMutation({
       next.mutedUntil === current.mutedUntil
     )
       return senderRow(registered, row, now, options, counts);
-    const stored = { ...next, mutedWorkloads: row?.mutedWorkloads, revision: revision + 1 };
-    if (row) await ctx.db.patch(row._id, stored);
-    else await ctx.db.insert("serviceNotificationPreferences", { userId, source, ...stored });
+    const stored = await saveSwitches(ctx, userId, source, row, next);
     return senderRow(registered, stored, now, options, counts);
   },
 });
@@ -359,6 +407,7 @@ export function effectivePreferences(
     dailyRoundupEnabled: row?.dailyRoundupEnabled ?? false,
     quietHours: row?.quietHours ?? null,
     urgencyOverrides: row?.urgencyOverrides ?? {},
+    ...(row?.criticalOverrides?.length ? { criticalOverrides: row.criticalOverrides } : {}),
     requireAuthForApprovals: row?.requireAuthForApprovals ?? false,
   };
 }
@@ -435,14 +484,18 @@ export const upsertForUser = internalMutation({
     dailyRoundupEnabled: v.optional(v.boolean()),
     quietHours: v.optional(v.union(quietHoursValidator, v.null())),
     urgencyOverrides: v.optional(v.record(v.string(), itemUrgencyValidator)),
+    criticalOverrides: v.optional(v.array(v.string())),
     requireAuthForApprovals: v.optional(v.boolean()),
   },
   handler: async (ctx, { userId, quietHours, ...update }) => {
     const existing = await preferencesRow(ctx, userId);
     const now = Date.now();
     // `null` clears quiet hours; a field left out keeps what is stored.
+    const priorities = update.urgencyOverrides ?? existing?.urgencyOverrides ?? {};
+    const critical = update.criticalOverrides ?? existing?.criticalOverrides ?? [];
     const patch = {
       ...update,
+      criticalOverrides: [...new Set(critical)].filter((key) => priorities[key] === "now"),
       ...(quietHours === undefined ? {} : { quietHours: quietHours ?? undefined }),
       updatedAt: now,
     };

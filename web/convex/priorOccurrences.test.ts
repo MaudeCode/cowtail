@@ -185,3 +185,19 @@ test("an investigation claim carries each member alert's earlier firings", async
     priorOccurrences: { [alertIds[0]]: [{ alertId: prior, outcome: "noise", fixes: [] }] },
   });
 });
+
+test("rule fallback excludes pressure on other nodes and preserves the original rule", async () => {
+  const t = newBackend();
+  const rule = { alertname: "NodeMemoryPressure", node: "node-2" };
+  const ids = await seedAlerts(t, {
+    current: rule,
+    same: { ...rule, timestamp: 100, alertmanagerFingerprint: "fp-b" },
+    other: { ...rule, node: "node-3", timestamp: 200, alertmanagerFingerprint: "fp-c" },
+  });
+  const detail = await itemDetail(t, ids.current);
+  expect(detail.item).toMatchObject({
+    title: "High memory usage on node-2",
+    alertSignal: { name: rule.alertname, since: 1000, firing: true, memoryNode: "node-2" },
+  });
+  expect(detail.priorOccurrences?.map((p) => p.alertId)).toEqual([ids.same]);
+});

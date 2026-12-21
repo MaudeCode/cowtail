@@ -1,5 +1,7 @@
+import { mailboxNotificationCategory, mailboxBatchCategory } from "@maudecode/cowtail-protocol";
 import type {
   ItemBatchPushData,
+  MailboxPushRouting,
   ItemNotificationCategory,
   ItemPushData,
   ItemSyncPushData,
@@ -13,9 +15,9 @@ import { v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
 import { internalAction, internalMutation } from "./_generated/server";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
-import type { ApnsDelivery, ApsExtras } from "./apns";
+import { directPush, type ApnsDelivery, type ApsExtras } from "./apns";
 import { appendItemEvent, ownerBadgeCount, type ItemDeliveryReason } from "./items";
-import { itemIsLive } from "./itemModel";
+import { itemIsLive, itemTitle, itemStandingOf, messageBrief } from "./itemModel";
 import { coveringWindow } from "./maintenance";
 import {
   effectivePreferences,
@@ -25,7 +27,7 @@ import {
 } from "./notificationPreferences";
 import { cowtailOwnerUserId } from "./owner";
 import { sendPushToUser } from "./pushDelivery";
-import { saveItemMessage } from "./mailbox";
+import { accountFor, pendingItemBatches, saveItemMessage } from "./mailbox";
 import { itemWorkload } from "./workloads";
 import { sourceInfo } from "./sources";
 
@@ -58,7 +60,7 @@ export function itemCategory(
 export type Push = {
   title: string;
   body: string;
-  data: ItemPushData | ItemBatchPushData;
+  data: ItemPushData | ItemBatchPushData | (MailboxPushRouting & { source: SourceInfo });
   aps: ApsExtras;
 };
 
@@ -67,6 +69,7 @@ type PushItem = Pick<
   | "_id"
   | "kind"
   | "urgency"
+  | "critical"
   | "title"
   | "body"
   | "dedupeKey"
@@ -74,7 +77,12 @@ type PushItem = Pick<
   | "message"
   | "mailboxId"
   | "actions"
-> & { sourceInfo: SourceInfo; approvalNeedsAuth?: boolean };
+> & {
+  sourceInfo: SourceInfo;
+  approvalNeedsAuth?: boolean;
+  incidentId?: Id<"incidents">;
+  incidentTitle?: string;
+};
 
 // The owner's setting decides the approval category, so every device protects it alike.
 async function pushItem(ctx: QueryCtx, item: Doc<"items">): Promise<PushItem> {
@@ -82,7 +90,22 @@ async function pushItem(ctx: QueryCtx, item: Doc<"items">): Promise<PushItem> {
   const approvalNeedsAuth = owner
     ? effectivePreferences(await preferencesRow(ctx, owner)).requireAuthForApprovals
     : false;
-  return { ...item, sourceInfo: await sourceInfo(ctx, item.source), approvalNeedsAuth };
+  const brief = messageBrief(item, await itemStandingOf(ctx, item));
+  const incident = item.incidentId && (await ctx.db.get(item.incidentId));
+  const summary =
+    brief.kind === "deployment"
+      ? [brief.summary, item.body].filter(Boolean).join(" · ")
+      : brief.kind === "alert" && item.latestUpdate
+        ? brief.summary
+        : item.body;
+  return {
+    ...item,
+    title: itemTitle(item),
+    body: summary,
+    incidentTitle: incident?.title,
+    sourceInfo: await sourceInfo(ctx, item.source),
+    approvalNeedsAuth,
+  };
 }
 
 // APNs refuses a payload over 4 KB. These budgets, in JSON-encoded UTF-8 bytes, keep the
@@ -109,6 +132,12 @@ function fit(text: string, maxBytes: number) {
   return `${kept}…`;
 }
 
+function notificationThread(item: PushItem) {
+  if (item.incidentId) return fit(`incident:${item.incidentId}`, THREAD_BYTES);
+  if (item.message) return `source:${item.sourceInfo.slug}`;
+  return fit(item.dedupeKey ?? String(item._id), THREAD_BYTES);
+}
+
 export function itemPush(item: PushItem, badge: number): Push {
   const data: ItemPushData = { itemId: String(item._id), source: item.sourceInfo };
   if (item.mailboxId) data.mailboxMessageId = String(item.mailboxId);
@@ -119,10 +148,11 @@ export function itemPush(item: PushItem, badge: number): Push {
     data,
     aps: {
       mutableContent: 1,
-      interruptionLevel: interruptionLevels[item.urgency],
-      threadId: fit(item.dedupeKey ?? String(item._id), THREAD_BYTES),
+      interruptionLevel:
+        item.critical && item.urgency === "now" ? "critical" : interruptionLevels[item.urgency],
+      threadId: notificationThread(item),
       badge,
-      ...(item.message ? {} : { category: itemCategory(item) }),
+      category: item.message ? mailboxNotificationCategory : itemCategory(item),
     },
   };
 }
@@ -135,22 +165,61 @@ export function batchPush(
   batchId?: string,
 ): Push {
   if (items.length === 1) return itemPush(items[0], badge);
-  const shown = items.slice(0, 2).map((item) => item.title);
-  const more = items.length - shown.length;
-  const suffix = more > 0 ? `, ${more} more` : "";
-  const itemIds = items.map((item) => String(item._id));
+  const incident =
+    items[0].incidentId && items.every((item) => item.incidentId === items[0].incidentId)
+      ? items[0].incidentTitle
+      : undefined;
+  const push = summaryPush(
+    items.slice(0, 2),
+    items.length,
+    badge,
+    cowtail,
+    batchId,
+    items.map((item) => String(item._id)),
+  );
+  if (incident) {
+    push.aps.threadId = notificationThread(items[0]);
+    push.title = fit(`${items.length} alerts · ${incident}`, TITLE_BYTES);
+    push.body = fit([...new Set(items.map((item) => item.title))].slice(0, 3).join(" · "), 720);
+  }
+  return push;
+}
+
+function summaryPush(
+  previews: { title: string; body: string; sourceInfo: SourceInfo }[],
+  count: number,
+  badge: number,
+  cowtail: SourceInfo,
+  batchId?: string,
+  itemIds?: string[],
+): Push {
+  // Give each sender one line and its own budget. A long first title cannot
+  // crowd out the second alert, and untitled messages show their actual text.
+  const shown = previews.map(({ title, body, sourceInfo }) => {
+    const name = sourceInfo.displayName;
+    const summary = title === name || !title.trim() ? body : title;
+    return fit([name, summary].filter(Boolean).join(" · ").replace(/\s+/g, " ").trim(), 240);
+  });
+  const more = count - shown.length;
+  if (more > 0) shown.push(`+${more} more`);
   const data: ItemBatchPushData = {
     type: "item_batch",
-    count: items.length,
+    count,
     source: cowtail,
     ...(batchId ? { batchId } : {}),
   };
-  if (encoder.encode(JSON.stringify(itemIds)).length <= BATCH_IDS_BYTES) data.itemIds = itemIds;
+  if (itemIds && encoder.encode(JSON.stringify(itemIds)).length <= BATCH_IDS_BYTES)
+    data.itemIds = itemIds;
   return {
-    title: `${items.length} new items`,
-    body: fit(shown.join(", "), BODY_BYTES - jsonBytes(suffix)) + suffix,
+    title: `${count} new ${itemIds ? "items" : "messages"}`,
+    body: shown.join("\n"),
     data,
-    aps: { mutableContent: 1, interruptionLevel: "active", badge },
+    aps: {
+      mutableContent: 1,
+      interruptionLevel: "active",
+      badge,
+      category: mailboxBatchCategory,
+    },
   };
 }
 
@@ -232,7 +301,12 @@ const flushBatchRef = makeFunctionReference<"action", { batchId: Id<"itemPushBat
   "itemDelivery:flushBatch",
 );
 
-type Planned = { userId: string; push: Push; itemIds: Id<"items">[] } | null;
+type Planned = {
+  userId: string;
+  push: Push;
+  itemIds: Id<"items">[];
+  directIds?: Id<"mailboxMessages">[];
+} | null;
 const planDeliveryRef = makeFunctionReference<
   "mutation",
   {
@@ -256,7 +330,12 @@ const planItemSyncRef = makeFunctionReference<
 >("itemDelivery:planItemSync");
 const recordPushRef = makeFunctionReference<
   "mutation",
-  { itemIds: Id<"items">[]; payload: Record<string, unknown>; now: number }
+  {
+    itemIds: Id<"items">[];
+    directIds?: Id<"mailboxMessages">[];
+    payload: Record<string, unknown>;
+    now: number;
+  }
 >("itemDelivery:recordPush");
 
 function recordDecision(
@@ -269,10 +348,7 @@ function recordDecision(
 }
 
 async function joinTodayBatch(ctx: MutationCtx, itemId: Id<"items">, now: number) {
-  const pending = await ctx.db
-    .query("itemPushBatches")
-    .withIndex("by_sentAt", (q) => q.eq("sentAt", undefined))
-    .collect();
+  const pending = await pendingItemBatches(ctx);
   const open = pending.find((batch) => batch.windowEndsAt > now);
   if (open) {
     if (!open.itemIds.includes(itemId)) {
@@ -284,6 +360,89 @@ async function joinTodayBatch(ctx: MutationCtx, itemId: Id<"items">, now: number
   const batchId = await ctx.db.insert("itemPushBatches", { windowEndsAt, itemIds: [itemId] });
   await ctx.scheduler.runAt(windowEndsAt, flushBatchRef, { batchId });
   return batchId;
+}
+
+// Direct messages can belong to any account. Never put them in the owner's item batch.
+export async function holdDirect(ctx: MutationCtx, userId: string, id: Id<"mailboxMessages">) {
+  const { quietHours } = effectivePreferences(await preferencesRow(ctx, userId));
+  const end = quietHours && quietHoursEndAt(Date.now(), quietHours);
+  if (!end) return false;
+  const open = await ctx.db
+    .query("itemPushBatches")
+    .withIndex("by_recipient_sent", (q) => q.eq("recipient", userId).eq("sentAt", undefined))
+    .order("desc")
+    .first();
+  let batchId;
+  if (open?.directIds && open.windowEndsAt === end && open.directIds.length < 100) {
+    batchId = open._id;
+    await ctx.db.patch(batchId, { directIds: [...open.directIds, id] });
+  } else {
+    batchId = await ctx.db.insert("itemPushBatches", {
+      recipient: userId,
+      windowEndsAt: end,
+      itemIds: [],
+      directIds: [id],
+    });
+    await ctx.scheduler.runAt(end, flushBatchRef, { batchId });
+  }
+  await ctx.db.patch(id, { quietBatchId: batchId });
+  return true;
+}
+
+async function planDirectBatch(
+  ctx: MutationCtx,
+  batch: Doc<"itemPushBatches">,
+  userId: string,
+  now: number,
+): Promise<Planned> {
+  const { quietHours } = effectivePreferences(await preferencesRow(ctx, userId));
+  const end = quietHours && quietHoursEndAt(now, quietHours);
+  if (end) {
+    await ctx.db.patch(batch._id, { windowEndsAt: end });
+    await ctx.scheduler.runAt(end, flushBatchRef, { batchId: batch._id });
+    return null;
+  }
+  const due = [];
+  for (const id of batch.directIds ?? []) {
+    const message = await ctx.db.get(id);
+    if (!message || message.userId !== userId || message.quietBatchId !== batch._id) continue;
+    const muted = await senderMutes(ctx, userId, message.source, "today");
+    if (message.read || muted) {
+      await ctx.db.patch(id, {
+        finishedAt: now,
+        suppressedReason: muted ? "source_muted" : "read",
+      });
+    } else due.push(message);
+  }
+  const directIds = due.map((m) => m._id);
+  await ctx.db.patch(batch._id, { sentMailboxIds: directIds, sentAt: now, directIds: undefined });
+  if (!due.length) return null;
+  const badge = (await accountFor(ctx, userId))?.unread ?? 0;
+  const first = due[0];
+  const push: Push =
+    due.length === 1
+      ? directPush({
+          id: first._id,
+          title: first.title,
+          body: first.body,
+          source: await sourceInfo(ctx, first.source),
+          data: JSON.parse(first.dataJson ?? "{}"),
+          badge,
+        })
+      : summaryPush(
+          await Promise.all(
+            due.slice(0, 2).map(async (message) => ({
+              title: message.title,
+              body: message.body,
+              sourceInfo: await sourceInfo(ctx, message.source),
+            })),
+          ),
+          due.length,
+          badge,
+          await sourceInfo(ctx, "cowtail"),
+          String(batch._id),
+        );
+  return { userId, push, itemIds: [], directIds };
 }
 
 // An item a maintenance window covers is recorded against the window and pushes nothing.
@@ -306,12 +465,21 @@ async function itemMutes(
   return await senderMutes(ctx, userId, item.source, urgency, (await itemWorkload(ctx, item))?.key);
 }
 
-async function snoozedSince(ctx: QueryCtx, itemId: Id<"items">, since: number) {
+async function messageRead(ctx: QueryCtx, item: Doc<"items">) {
+  return item.mailboxId && (await ctx.db.get(item.mailboxId))?.read === true;
+}
+
+async function leftOpenStateSince(ctx: QueryCtx, itemId: Id<"items">, since: number) {
   const events = await ctx.db
     .query("itemEvents")
     .withIndex("by_item_at", (q) => q.eq("itemId", itemId).gte("at", since))
     .collect();
-  return events.some((event) => event.type === "state_changed" && event.payload.to === "snoozed");
+  // A later reopening owns a fresh alert. An older retry cannot follow it.
+  return events.some(
+    (event) =>
+      (event.type === "state_changed" || event.type === "resolved") &&
+      event.payload.from === "open",
+  );
 }
 
 /**
@@ -338,6 +506,10 @@ export const planDelivery = internalMutation({
     const userId = cowtailOwnerUserId();
     if (!userId) return await skip("no_owner");
     if (item.state !== "open") return await skip("not_open");
+    if (!itemIsLive(item) || (item.expiresAt !== undefined && item.expiresAt <= now))
+      return await skip("handled");
+    if ((reason === "resend" || reason === "created") && (await messageRead(ctx, item)))
+      return await skip("read");
     // Producer remindAt and owner snoozes both wake as reminders. Only a snooze has a
     // recorded owner action, including snoozes scheduled by older versions.
     const latestAction =
@@ -368,16 +540,16 @@ export const planDelivery = internalMutation({
     if (
       reason === "resend" &&
       chainStartedAt !== undefined &&
-      (await snoozedSince(ctx, itemId, chainStartedAt))
+      (await leftOpenStateSince(ctx, itemId, chainStartedAt))
     ) {
-      return await skip("snoozed");
+      return await skip("superseded");
     }
 
-    // General-purpose messages interrupt once, immediately, and so does a service the owner
-    // set to Alert once, checked again before each re-send. Ordinary messages still join the
+    // General-purpose messages interrupt once. Urgent items also default to one alert
+    // unless the owner opted in to repeats, checked again before each retry. Messages join the
     // held batch during the owner's quiet hours.
-    if (reason === "resend" && (item.message || (await senderAlertsOnce(ctx, userId, item.source))))
-      return await skip("alert_once");
+    const once = item.message || (await senderAlertsOnce(ctx, userId, item.source));
+    if (reason === "resend" && once) return await skip("alert_once");
     const { quietHours } =
       item.message && item.urgency === "today"
         ? effectivePreferences(await preferencesRow(ctx, userId))
@@ -395,9 +567,7 @@ export const planDelivery = internalMutation({
       return null;
     }
 
-    // ponytail: a now item reopened inside 10 minutes runs a second re-send chain beside the
-    // first; key the chain to the push that started it if that double push matters.
-    if (!item.message && attempt < MAX_RESENDS) {
+    if (!once && attempt < MAX_RESENDS) {
       await ctx.scheduler.runAt(now + RESEND_INTERVAL_MS, deliverItemRef, {
         itemId,
         reason: "resend",
@@ -421,8 +591,11 @@ export const planBatch = internalMutation({
   args: { batchId: v.id("itemPushBatches"), now: v.number() },
   handler: async (ctx, { batchId, now }): Promise<Planned> => {
     const batch = await ctx.db.get(batchId);
+    if (!batch || batch.sentAt !== undefined) return null;
+    if (batch.directIds)
+      return batch.recipient ? planDirectBatch(ctx, batch, batch.recipient, now) : null;
     const userId = cowtailOwnerUserId();
-    if (!batch || batch.sentAt !== undefined || !userId) return null;
+    if (!userId) return null;
 
     const decided = { trigger: "batch", batchId: String(batchId) };
     // An item a maintenance window started since covers leaves the batch silently.
@@ -430,6 +603,23 @@ export const planBatch = internalMutation({
     const removed = new Set<Id<"items">>();
     for (const item of await Promise.all(batch.itemIds.map((id) => ctx.db.get(id)))) {
       if (!item) continue;
+      if (
+        item.state === "open" &&
+        (!itemIsLive(item) || (item.expiresAt !== undefined && item.expiresAt <= now))
+      ) {
+        removed.add(item._id);
+        await recordDecision(ctx, item._id, now, {
+          ...decided,
+          decision: "skipped",
+          why: "handled",
+        });
+        continue;
+      }
+      if (item.state === "open" && item.urgency === "today" && (await messageRead(ctx, item))) {
+        removed.add(item._id);
+        await recordDecision(ctx, item._id, now, { ...decided, decision: "skipped", why: "read" });
+        continue;
+      }
       const held = item.state === "open" && (await heldForMaintenance(ctx, item, now));
       const muted =
         !held &&
@@ -555,10 +745,15 @@ export const planItemSync = internalMutation({
 export const recordPush = internalMutation({
   args: {
     itemIds: v.array(v.id("items")),
+    directIds: v.optional(v.array(v.id("mailboxMessages"))),
     payload: v.record(v.string(), v.any()),
     now: v.number(),
   },
-  handler: async (ctx, { itemIds, payload, now }) => {
+  handler: async (ctx, { itemIds, directIds, payload, now }) => {
+    for (const id of directIds ?? []) {
+      // The producer's idempotency receipt remains the original acceptance.
+      await ctx.db.patch(id, { finishedAt: now, quietSent: payload.sent });
+    }
     for (const itemId of itemIds) {
       await recordDecision(ctx, itemId, now, { ...payload, decision: "pushed" });
     }
@@ -573,6 +768,7 @@ async function sendPlanned(
   const result = await sendPushToUser(ctx, { userId: planned.userId, ...planned.push });
   await ctx.runMutation(recordPushRef, {
     itemIds: planned.itemIds,
+    directIds: planned.directIds,
     payload: {
       ...decided,
       title: planned.push.title,
