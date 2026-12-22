@@ -13,15 +13,16 @@ final class ItemNotificationsTests: XCTestCase {
     func testRegistersEveryItemCategoryTheServerSendsWithItsActions() {
         XCTAssertEqual(
             Set(ItemNotifications.categories().map(\.identifier)),
-            ["ITEM_APPROVAL", "ITEM_APPROVAL_AUTH", "ITEM_QUESTION", "ITEM_ACK", "MAILBOX", "MAILBOX_BATCH"]
+            ["ITEM_APPROVAL", "ITEM_APPROVAL_AUTH", "ITEM_QUESTION", "ITEM_ACK", "ITEM_NOTICE", "MAILBOX", "MAILBOX_BATCH"]
         )
         XCTAssertTrue(ItemNotifications.categories().allSatisfy { $0.options.contains(.customDismissAction) })
         XCTAssertEqual(actions("MAILBOX").map(\.title), ["Mark as Read", "Mute Sender for 1h"])
         XCTAssertEqual(actions("MAILBOX_BATCH").map(\.title), ["Mark Batch as Read"])
-        // Every item category acknowledges and snoozes, after its answers.
+        // Every item category snoozes, and acknowledges when its sender waits for a response.
         XCTAssertEqual(actions("ITEM_APPROVAL").map(\.title), ["Approve", "Deny", "Acknowledge", "Snooze 1h"])
         XCTAssertEqual(actions("ITEM_APPROVAL_AUTH").map(\.title), ["Approve", "Deny", "Acknowledge", "Snooze 1h"])
         XCTAssertEqual(actions("ITEM_ACK").map(\.title), ["Mark as Read", "Acknowledge", "Snooze 1h"])
+        XCTAssertEqual(actions("ITEM_NOTICE").map(\.title), ["Mark as Read", "Snooze 1h"])
 
         let reply = actions("ITEM_QUESTION")
         XCTAssertEqual(reply.map(\.title), ["Reply", "Mark as Read", "Acknowledge", "Snooze 1h"])

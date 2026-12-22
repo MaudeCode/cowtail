@@ -15,6 +15,7 @@ import { formatDuration, formatShortDate } from "../../lib/format";
 import {
   outcomeTone,
   standingPresentation,
+  stateLabel,
   stateTone,
   urgencyTone,
 } from "../../lib/itemPresentation";
@@ -59,6 +60,8 @@ function Finding({ label, text }: { label: string; text: string }) {
 function Standing({ item }: { item: ItemRecord }) {
   const standing = item.standing && standingPresentation[item.standing];
   const result = item.investigationResult;
+  // Opening the page reads the item, so only its row offers Read.
+  const availableActions = item.availableActions?.filter(({ type }) => type !== "read");
   return (
     <section className="mt-5 grid gap-2.5 border-y border-line py-3">
       {standing && (
@@ -89,8 +92,8 @@ function Standing({ item }: { item: ItemRecord }) {
             </Badge>
           )}
           {/* The heading already says how a finished item ended. */}
-          {item.state !== "open" && !item.outcome && item.state !== item.standing && (
-            <Badge tone={stateTone[item.state]}>{item.state}</Badge>
+          {item.state !== "open" && !item.outcome && stateLabel(item) !== item.standing && (
+            <Badge tone={stateTone[item.state]}>{stateLabel(item)}</Badge>
           )}
           {item.occurrenceCount > 1 && <Badge>{`${item.occurrenceCount} times`}</Badge>}
           {item.incident && (
@@ -106,7 +109,7 @@ function Standing({ item }: { item: ItemRecord }) {
             </Link>
           )}
         </div>
-        <ItemActions item={item} />
+        <ItemActions item={{ ...item, availableActions }} />
       </div>
     </section>
   );

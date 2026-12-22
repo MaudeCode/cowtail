@@ -72,6 +72,8 @@ struct HistoryFilter: Hashable, Sendable {
 struct ActionFeedback: Equatable {
     let id = UUID()
     let succeeded: Bool
+    /// The app sent it, not a control the owner pressed, so it plays nothing.
+    var isSilent = false
 }
 
 struct InboxSnapshot: Codable {
@@ -132,10 +134,10 @@ final class CowtailStore {
     private(set) var unconfirmedItemIDs: Set<String> = []
     /// Items with a write on its way; a second tap waits for the first to settle.
     private var itemIDsInFlight: Set<String> = []
-    /// Snoozes and unsnoozes sent and not yet answered, oldest first. Every inbox read shows
+    /// Reads, snoozes and unsnoozes sent and not yet answered, oldest first. Every inbox read shows
     /// them still applied, so a poll cannot pull an item back before the server answers.
-    private var pendingSnoozes: [PendingSnooze] = []
-    private struct PendingSnooze {
+    private var pendingInboxActions: [PendingInboxAction] = []
+    private struct PendingInboxAction {
         let id = UUID()
         let itemID: String
         let request: ItemActionRequest
@@ -358,7 +360,7 @@ final class CowtailStore {
         do {
             let read = try await api.fetchInbox(sessionToken: token)
             guard generation == inboxGeneration, !Task.isCancelled else { return false }
-            inbox = pendingSnoozes.reduce(read) { shown, pending in
+            inbox = pendingInboxActions.reduce(read) { shown, pending in
                 shown.showingPending(pending.request, on: pending.itemID)
             }
             let receivedAt = Date.now
@@ -548,11 +550,17 @@ final class CowtailStore {
 
     // MARK: Owner actions
 
+    /// Rereads the inbox alone, after the owner read a message: that can clear its item.
+    func refreshInbox() async {
+        guard let token = await sessionToken() else { return }
+        await reloadInbox(sessionToken: token)
+    }
+
     /// Shows the action's result at once, then keeps it or rolls it back on the server's word.
-    func perform(_ request: ItemActionRequest, on item: Item) async {
+    func perform(_ request: ItemActionRequest, on item: Item, silently: Bool = false) async {
         guard !unconfirmedItemIDs.contains(item.id) else {
             actionErrors[item.id] = Self.unconfirmedMessage
-            actionFeedback = ActionFeedback(succeeded: false)
+            actionFeedback = ActionFeedback(succeeded: false, isSilent: silently)
             return
         }
         // Held from before the first suspension, so a second tap cannot overtake this write.
@@ -560,7 +568,7 @@ final class CowtailStore {
         var succeeded = false
         defer {
             itemIDsInFlight.remove(item.id)
-            actionFeedback = ActionFeedback(succeeded: succeeded)
+            actionFeedback = ActionFeedback(succeeded: succeeded, isSilent: silently)
         }
         actionErrors[item.id] = nil
         // The server's word on the item and this device's setting both count; the server
@@ -586,16 +594,16 @@ final class CowtailStore {
         let detailBefore = details[item.id]
         let listsBefore = shownInLists(item.id)
         showOptimistically(request, on: item)
-        let pending = PendingSnooze(itemID: item.id, request: request)
+        let pending = PendingInboxAction(itemID: item.id, request: request)
         switch request {
-        case .snooze, .unsnooze: pendingSnoozes.append(pending)
+        case .snooze, .unsnooze, .read: pendingInboxActions.append(pending)
         default: break
         }
 
         do {
             // A failed reply ends the write's claim on later reads too.
             defer {
-                pendingSnoozes.removeAll { $0.id == pending.id }
+                pendingInboxActions.removeAll { $0.id == pending.id }
                 itemsInFlight[item.id] = nil
                 // Whatever the outcome, a list read that started before it is out of date.
                 history.writeGeneration += 1
@@ -609,7 +617,7 @@ final class CowtailStore {
                 authenticated: authenticated,
                 sessionToken: token
             )
-            pendingSnoozes.removeAll { $0.id == pending.id }
+            pendingInboxActions.removeAll { $0.id == pending.id }
             succeeded = true
             showEverywhere(updated)
             if details[item.id] != nil {
@@ -974,6 +982,11 @@ extension ItemInbox {
             moved.availableActions.removeAll { $0 == .ack }
             moved.state = .acked
             moved.needsOwner = false
+        case .read:
+            moved.availableActions.removeAll { $0 == .read }
+            moved.state = .acked
+            moved.standing = .read
+            moved.needsOwner = false
         case .snooze(let until):
             moved.availableActions.append(.unsnooze)
             moved.state = .snoozed
@@ -1007,13 +1020,16 @@ extension ItemInbox {
                 current.upcoming.insert(moved, at: index ?? current.upcoming.endIndex)
             case .unsnooze where moved.needsOwner:
                 current.needsYou.insert(moved, at: 0)
+            case .read where moved.alertID == nil:
+                // A read report is done; a read alert stays listed until it recovers.
+                break
             default:
                 current.withHermes.insert(moved, at: 0)
             }
         }
     }
 
-    /// A snooze or unsnooze still waiting for its reply, shown over a read from the server. A
+    /// A read, snooze or unsnooze still waiting for its reply, shown over a read from the server. A
     /// read that already shows the write's result keeps the server's own fields.
     func showingPending(_ request: ItemActionRequest, on itemID: String) -> ItemInbox {
         guard let item = item(withID: itemID) else { return self }
@@ -1022,7 +1038,9 @@ extension ItemInbox {
             return self
         case .unsnooze where item.state != .snoozed:
             return self
-        case .snooze, .unsnooze:
+        case .read where item.state == .acked:
+            return self
+        case .snooze, .unsnooze, .read:
             return showing(request, on: item)
         default:
             return self

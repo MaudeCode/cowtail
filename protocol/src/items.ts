@@ -77,11 +77,13 @@ export const itemActionSchema = z.discriminatedUnion("type", [
   }),
 ]);
 
-// What an item's `availableActions` can list: a producer's actions, and the server's
-// Unsnooze on a snoozed item, which no producer declares.
+// What an item's `availableActions` can list: a producer's actions, and two only the server
+// offers. Unsnooze is on a snoozed item. Read is on an item that waits only to be read: no
+// sender waits for a response to it.
 export const itemAvailableActionSchema = z.discriminatedUnion("type", [
   itemActionSchema,
   z.object({ type: z.literal("unsnooze") }),
+  z.object({ type: z.literal("read") }),
 ]);
 
 // Producer-owned routing data, returned to the producer untouched.
@@ -103,6 +105,8 @@ export const itemStandings = [
   "investigating",
   "investigation-failed",
   "needs-owner",
+  // The owner read an item nobody waits on; `acked` is one they acknowledged.
+  "read",
   ...itemStates,
 ] as const;
 export const itemStandingSchema = z.enum(itemStandings);
@@ -198,11 +202,11 @@ export const itemRecordSchema = z.object({
   // When the owner answered (approve, deny, choose or reply); an answered item no longer
   // needs them while its producer applies the answer.
   answeredAt: timestampSchema.optional(),
-  // What the owner can do with the item now: the producer's `actions`, with Acknowledge and
-  // Snooze added while it is open and unanswered, whatever its kind,
-  // Unsnooze while it is snoozed, and no Acknowledge once acked. None once the item is closed
-  // but its links, and no further answer once the owner answered. Always sent; optional so a
-  // client still decodes a server from before it, and offers nothing then.
+  // What the owner can do with the item now: the producer's `actions`, with Snooze until it is
+  // answered or closed, and Unsnooze while it is snoozed. Acknowledge is offered only while the
+  // sender waits for a response, and Read only while the item waits to be read. None once the
+  // item is closed but its links, and no further answer once the owner answered. Always sent;
+  // optional so a client still decodes a server from before it, and offers nothing then.
   availableActions: z.array(itemAvailableActionSchema).optional(),
   // The newest `hermes_update` on the timeline.
   latestUpdate: z.object({ text: z.string(), at: timestampSchema }).optional(),
@@ -378,9 +382,10 @@ export const itemSourcesResponseSchema = z.object({
 });
 
 // The owner's inbox: live work only; handled items are in History. Needs you: open items that
-// need the owner. With Hermes: open and acked items that do not. Upcoming: snoozed items, the
-// soonest `snoozedUntil` first. Every other list is the most recently updated first. Each
-// reads at most 500 items of its states, and counts are of what it read.
+// need the owner. With Hermes: open and acked items that do not; a report the owner has read is
+// in neither, and a read alert stays until it recovers. Upcoming: snoozed items, the soonest
+// `snoozedUntil` first. Every other list is the most recently updated first. Each reads at most
+// 500 items of its states, and counts are of what it read.
 export const itemInboxResponseSchema = z.object({
   ok: z.literal(true),
   counts: z.object({
@@ -435,12 +440,15 @@ export const snoozeOptionsResponseSchema = z.object({
 });
 
 // The generated iOS client names these variants by position: keep their order, and add new
-// ones last. `unsnooze` returns a snoozed item to the inbox now.
+// ones last. `unsnooze` returns a snoozed item to the inbox now. `read` marks the item's
+// message read, which clears the item unless its sender waits for a response or Hermes is still
+// on its alert.
 export const itemActionRequestSchema = z.discriminatedUnion("type", [
   ackActionSchema,
   z.object({ type: z.literal("snooze"), until: timestampSchema }),
   ...answerActionSchemas,
   z.object({ type: z.literal("unsnooze") }),
+  z.object({ type: z.literal("read") }),
 ]);
 
 // Whether the owner passed Face ID for this Approve or Deny: in the app, or through a held

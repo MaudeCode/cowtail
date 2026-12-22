@@ -48,6 +48,7 @@ extension ItemStanding {
         case .needsOwner: "Needs you"
         case .open: "Open"
         case .acked: "Acknowledged"
+        case .read: "Read"
         case .snoozed: "Snoozed"
         case .resolved: "Resolved"
         case .expired: "Expired"
@@ -65,6 +66,7 @@ extension ItemStanding {
         case .needsOwner: "hand.raised.circle.fill"
         case .open: "circle.dotted"
         case .acked: "checkmark.circle"
+        case .read: "envelope.open"
         case .snoozed: "moon.circle.fill"
         case .expired: "clock.badge.xmark"
         }
@@ -76,7 +78,7 @@ extension ItemStanding {
         case .queued, .investigating, .acked: palette.info
         case .escalated, .needsOwner: palette.warning
         case .investigationFailed: palette.accent
-        case .noise, .open, .snoozed, .expired: palette.mutedInk
+        case .noise, .open, .read, .snoozed, .expired: palette.mutedInk
         }
     }
 }
@@ -111,6 +113,9 @@ extension ItemStatus {
 extension Item {
     /// The server's standing. A server from before the field sends none, and the state stands in.
     var shownStanding: ItemStanding { standing ?? ItemStanding(rawValue: state.rawValue) ?? .open }
+
+    /// The state in a word. The server keeps an item that reading cleared as acked.
+    var stateLabel: String { standing == .read ? "read" : state.rawValue }
 }
 
 /// The symbol shown while a source has no uploaded icon, or while it loads.
@@ -289,6 +294,7 @@ extension ItemActionRequest {
         case .ack: "acknowledged"
         case .snooze: "snoozed"
         case .unsnooze: "unsnoozed"
+        case .read: "read"
         case .choose(let option): option
         case .reply(let text): text
         }
@@ -326,7 +332,7 @@ extension SnoozeOption.Preset {
 /// One thing the owner can do on an item: an action the server lists, one of a question's
 /// answers, or an alert call.
 enum ItemButton: Hashable, Identifiable {
-    case approve, deny, reply, ack, snooze, unsnooze
+    case approve, deny, reply, ack, read, snooze, unsnooze
     case choose(String)
     case open(URL)
     case run(RunbookScript)
@@ -352,6 +358,7 @@ enum ItemButton: Hashable, Identifiable {
             case .ack: [.ack]
             case .snooze: [.snooze]
             case .unsnooze: [.unsnooze]
+            case .read: [.read]
             case .open(let url): [.open(url)]
             case .choose(let options): options.map(ItemButton.choose)
             case .run(let script): [.run(script)]
@@ -367,9 +374,10 @@ enum ItemButton: Hashable, Identifiable {
         return actions + calls
     }
 
-    /// A row's trailing swipe, from `buttons`: Acknowledge, which a full swipe takes, then Snooze.
+    /// A row's trailing swipe, from `buttons`: Acknowledge or Mark as read, which a full swipe
+    /// takes, then Snooze.
     static func trailingSwipe(_ buttons: [ItemButton]) -> [ItemButton] {
-        [.ack, .snooze].filter(buttons.contains)
+        [.ack, .read, .snooze].filter(buttons.contains)
     }
 
     /// A row's leading swipe, from `buttons`: Approve and Unsnooze.
@@ -383,6 +391,7 @@ enum ItemButton: Hashable, Identifiable {
         case .deny: "Deny"
         case .reply: "Reply"
         case .ack: "Acknowledge"
+        case .read: "Mark as read"
         case .snooze: "Snooze"
         case .unsnooze: "Unsnooze"
         case .choose(let option): option
@@ -400,6 +409,7 @@ enum ItemButton: Hashable, Identifiable {
         case .deny: "xmark"
         case .reply: "arrowshape.turn.up.left"
         case .ack: "checkmark.circle"
+        case .read: "envelope.open"
         case .snooze: "zzz"
         case .unsnooze: "arrow.clockwise"
         case .choose: "text.bubble"
@@ -414,6 +424,7 @@ enum ItemButton: Hashable, Identifiable {
     var explanation: String {
         switch self {
         case .ack: "Stop reminders for this item. The underlying issue stays open."
+        case .read: "Clear this item. Nobody is waiting for a response."
         case .snooze: "Choose when this item should return."
         case .unsnooze: "Bring this item back now."
         case .retryInvestigation: "Ask Hermes to investigate this alert again."
@@ -446,7 +457,7 @@ enum ItemButton: Hashable, Identifiable {
         switch self {
         case .ack, .approve: palette.success
         case .snooze: palette.warning
-        case .unsnooze: palette.info
+        case .read, .unsnooze: palette.info
         default: palette.ink
         }
     }
@@ -457,6 +468,7 @@ enum ItemButton: Hashable, Identifiable {
         case .deny: "deny"
         case .reply: "reply"
         case .ack: "ack"
+        case .read: "read"
         case .snooze: "snooze"
         case .unsnooze: "unsnooze"
         case .choose: "choose"

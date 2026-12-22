@@ -6,6 +6,7 @@ struct ItemDestinationView: View {
 
     @Environment(CowtailStore.self) private var store
     @Environment(\.cowtailPalette) private var palette
+    @State private var opened: String?
 
     var body: some View {
         Group {
@@ -49,6 +50,14 @@ struct ItemDestinationView: View {
         case .item(let id): await store.loadDetail(itemID: id)
         case .alert(let alertID): await store.loadDetail(alertID: alertID)
         default: break
+        }
+        // Opening the page reads the item, as opening its message does. Once: one the owner brings
+        // back here stays.
+        guard let itemID, opened != itemID, store.detailErrors[itemID] == nil,
+              let item = store.details[itemID]?.item else { return }
+        opened = itemID
+        if item.availableActions.contains(.read) {
+            await store.perform(.read, on: item, silently: true)
         }
     }
 }
@@ -328,8 +337,8 @@ struct ItemDetailContent: View {
             }
             FlowLayout(spacing: 6) {
                 // The heading already says how a finished item ended.
-                if item.state != .open, item.outcome == nil, ItemStanding(rawValue: item.state.rawValue) != standing {
-                    CowtailStatusBadge(title: item.state.rawValue.capitalized, tint: item.state.tint(palette))
+                if item.state != .open, item.outcome == nil, ItemStanding(rawValue: item.stateLabel) != standing {
+                    CowtailStatusBadge(title: item.stateLabel.capitalized, tint: item.state.tint(palette))
                 }
                 if item.occurrenceCount > 1, !inMessage {
                     CowtailStatusBadge(title: "\(item.occurrenceCount) times")

@@ -93,7 +93,7 @@ struct ContentView: View {
         .toolbarBackground(.hidden, for: .navigationBar)
         // Every owner action ends in a success or an error haptic, wherever it started.
         .sensoryFeedback(trigger: store.actionFeedback) { _, feedback in
-            feedback.map { $0.succeeded ? .success : .error }
+            feedback.flatMap { $0.isSilent ? nil : $0.succeeded ? .success : .error }
         }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active {
@@ -104,6 +104,11 @@ struct ContentView: View {
             if feedback?.succeeded == true {
                 Task { await mailbox.load(universalLinkRouter.messageFilter) }
             }
+        }
+        // Reading a message can clear its item, which moves both in their lists.
+        .onChange(of: mailbox.readsSettled) {
+            Task { await store.refreshInbox() }
+            Task { await mailbox.load(universalLinkRouter.messageFilter) }
         }
         .onReceive(NotificationCenter.default.publisher(for: .cowtailSenderMuted)) { _ in
             Task { await mailbox.loadSenders() }

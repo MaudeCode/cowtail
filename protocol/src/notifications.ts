@@ -140,13 +140,15 @@ export const mailboxBatchCategory = "MAILBOX_BATCH";
 // The iOS notification category each item push carries; the app registers one per value.
 // An approval goes as ITEM_APPROVAL_AUTH while the owner requires Face ID for approvals, so
 // every device asks for it on the lock screen whatever settings it last loaded. ITEM_QUESTION
-// goes only with a question its producer takes a reply to; every other item goes as ITEM_ACK.
-// Each category offers Acknowledge and Snooze.
+// goes only with a question its producer takes a reply to, and ITEM_ACK with any other item
+// whose sender waits for a response. An item nobody waits on goes as ITEM_NOTICE, which has no
+// Acknowledge. Each category offers Snooze.
 export const itemNotificationCategories = [
   "ITEM_APPROVAL",
   "ITEM_APPROVAL_AUTH",
   "ITEM_QUESTION",
   "ITEM_ACK",
+  "ITEM_NOTICE",
 ] as const;
 export const itemNotificationCategorySchema = z.enum(itemNotificationCategories);
 

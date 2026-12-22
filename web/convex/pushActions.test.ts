@@ -1,4 +1,4 @@
-import { itemKinds, type ItemKind } from "@maudecode/cowtail-protocol";
+import { itemKinds, type ItemAction, type ItemKind } from "@maudecode/cowtail-protocol";
 import { describe, expect, test } from "vitest";
 
 import type { Id } from "./_generated/dataModel";
@@ -94,10 +94,14 @@ describe("item push payloads", () => {
   const categories: Record<ItemKind, string> = {
     approval: "ITEM_APPROVAL",
     question: "ITEM_QUESTION",
-    alert: "ITEM_ACK",
-    failure: "ITEM_ACK",
-    fyi: "ITEM_ACK",
-    done: "ITEM_ACK",
+    alert: "ITEM_NOTICE",
+    failure: "ITEM_NOTICE",
+    fyi: "ITEM_NOTICE",
+    done: "ITEM_NOTICE",
+  };
+  const answers: Partial<Record<ItemKind, ItemAction[]>> = {
+    approval: [{ type: "approve" }, { type: "deny" }],
+    question: [{ type: "reply" }],
   };
   const levels = { now: "time-sensitive", today: "active" } as const;
   const hermes = { slug: "hermes", displayName: "Hermes" };
@@ -110,7 +114,7 @@ describe("item push payloads", () => {
     title: "Restart ingress in edge?",
     body: "kubectl rollout restart deploy/ingress -n edge",
     dedupeKey,
-    actions: kind === "question" ? [{ type: "reply" as const }] : [],
+    actions: answers[kind] ?? [],
     sourceInfo: hermes,
   });
   const payload = (pushed: ReturnType<typeof itemPush>) =>
@@ -144,12 +148,21 @@ describe("item push payloads", () => {
     const protectedAlert = { ...item("alert", "now"), approvalNeedsAuth: true };
 
     expect(payload(itemPush(protectedApproval, 0)).aps.category).toBe("ITEM_APPROVAL_AUTH");
-    expect(payload(itemPush(protectedAlert, 0)).aps.category).toBe("ITEM_ACK");
+    expect(payload(itemPush(protectedAlert, 0)).aps.category).toBe("ITEM_NOTICE");
   });
 
-  test("a question without Reply carries the ack category, so its push offers Acknowledge", () => {
-    const unanswerable = { ...item("question", "now"), actions: [] };
-    expect(payload(itemPush(unanswerable, 0)).aps.category).toBe("ITEM_ACK");
+  test("an item whose sender waits for something other than a reply offers Acknowledge", () => {
+    const choice = {
+      ...item("question", "now"),
+      actions: [{ type: "choose" as const, options: ["Yes", "No"] }],
+    };
+    const confirmed = {
+      ...item("failure", "now"),
+      actions: [{ type: "ack" as const }],
+      replyTo: { sessionKey: "main" },
+    };
+    expect(payload(itemPush(choice, 0)).aps.category).toBe("ITEM_ACK");
+    expect(payload(itemPush(confirmed, 0)).aps.category).toBe("ITEM_ACK");
   });
 
   test("a push for the longest item a producer may send stays inside APNs' 4 KB", () => {

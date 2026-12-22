@@ -22,6 +22,7 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import { api, ApiError } from "./api";
+import { refetchAfterRead } from "./queries";
 
 const MAIL = "/api/me/messages";
 const SERVICES = "/api/me/notification-preferences/services";
@@ -146,7 +147,7 @@ export function useMarkAllRead() {
       await client.cancelQueries({ queryKey: ["mailbox"] }, { revert: false });
       updateReadRows(client, coveredBy(body), { unread: false, confirmationPending: true });
     },
-    onSettled: () => client.invalidateQueries({ queryKey: ["mailbox"] }),
+    onSettled: () => refetchAfterRead(client),
   });
   return { mutation, error: refused(mutation.error) ? mutation.error : null };
 }
@@ -192,7 +193,7 @@ export function useReadSwitch(id: string, message: (ReadState & Listed) | undefi
         confirmationPending: true,
       });
     },
-    onSettled: () => client.invalidateQueries({ queryKey: ["mailbox"] }),
+    onSettled: () => refetchAfterRead(client),
   });
   return {
     unread: pending.length ? !pending[pending.length - 1] : unread,

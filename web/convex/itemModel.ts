@@ -95,33 +95,62 @@ export function alertOwnerActions(jobs: { status: string }[]) {
 
 const answerTypes = new Set(["approve", "deny", "choose", "reply"]);
 
-// What the owner can do with an item now: what its producer declared, and Cowtail's own
-// Acknowledge, Snooze and Unsnooze wherever applyAction takes them. Every kind takes an ack, a
-// question or approval answered elsewhere included; an acked item keeps its answers. A closed
-// item keeps only its links, and an answered item takes no second answer and gets no
-// Acknowledge or Snooze.
-export function itemAvailableActions(item: {
-  kind: ItemKind;
-  state: ItemState;
-  deploymentKey?: string;
+// Whether the item's sender waits for the owner's response: it declared an answer, or an ack
+// that goes back to it. An ack without `replyTo` goes nowhere.
+export function awaitsResponse(item: {
   actions: ItemAction[];
-  answeredAt?: number;
-}): ItemAvailableAction[] {
+  replyTo?: Record<string, unknown>;
+}): boolean {
+  return item.actions.some(
+    ({ type }) => answerTypes.has(type) || (type === "ack" && item.replyTo !== undefined),
+  );
+}
+
+// Whether reading the item clears it: nobody waits for a response, and Hermes is not still on
+// its alert. An alert read too early would hide what Hermes finds next.
+export function readClears(
+  item: { actions: ItemAction[]; replyTo?: Record<string, unknown> },
+  alertWorkflow?: AlertWorkflowState,
+): boolean {
+  return !awaitsResponse(item) && (!alertWorkflow || alertNeedsOwner(alertWorkflow));
+}
+
+const alertNeedsOwner = (workflow: AlertWorkflowState) =>
+  workflow === "needsReview" || workflow === "investigationFailed";
+
+// What the owner can do with an item now: what its producer declared, and Cowtail's own
+// actions. An item whose sender waits for a response takes an ack, for one answered elsewhere,
+// and keeps its answers once acked. An item that reading clears takes Read instead. Snooze
+// stays until the item is answered or closed. A closed item keeps only its links.
+export function itemAvailableActions(
+  item: {
+    kind: ItemKind;
+    state: ItemState;
+    deploymentKey?: string;
+    actions: ItemAction[];
+    replyTo?: Record<string, unknown>;
+    answeredAt?: number;
+  },
+  alertWorkflow?: AlertWorkflowState,
+): ItemAvailableAction[] {
   if (terminalItemStates.has(item.state)) {
     return item.actions.filter((action) => action.type === "open");
   }
   const answered = item.answeredAt !== undefined;
-  const declared = answered
-    ? item.actions.filter((action) => !answerTypes.has(action.type))
-    : item.actions;
+  const acks = awaitsResponse(item) && item.state !== "acked";
+  const declared = item.actions.filter(
+    ({ type }) => (type !== "ack" || acks) && !(answered && answerTypes.has(type)),
+  );
   if (item.state === "snoozed") return [...declared, { type: "unsnooze" }];
-  if (answered || (item.deploymentKey && item.kind === "done")) return declared;
-  if (item.state === "acked") return declared.filter((action) => action.type !== "ack");
+  if (answered) return declared;
   const declares = (type: string) => declared.some((action) => action.type === type);
+  const reads = item.state === "open" && readClears(item, alertWorkflow);
+  const snoozes = !declares("snooze") && !(item.deploymentKey && item.kind === "done");
   return [
     ...declared,
-    ...(declares("ack") ? [] : [{ type: "ack" } as const]),
-    ...(declares("snooze") ? [] : [{ type: "snooze" } as const]),
+    ...(acks && !declares("ack") ? [{ type: "ack" } as const] : []),
+    ...(reads ? [{ type: "read" } as const] : []),
+    ...(snoozes ? [{ type: "snooze" } as const] : []),
   ];
 }
 
@@ -137,9 +166,7 @@ export function itemNeedsOwner(
   alertWorkflow?: AlertWorkflowState,
 ): boolean {
   if (!itemIsLive(item)) return false;
-  if (alertWorkflow) {
-    return alertWorkflow === "needsReview" || alertWorkflow === "investigationFailed";
-  }
+  if (alertWorkflow) return alertNeedsOwner(alertWorkflow);
   return item.kind === "approval" || item.kind === "question" || item.urgency === "now";
 }
 
@@ -155,15 +182,18 @@ export function itemInvestigationStep(
   return workflow ? investigationSteps[workflow] : undefined;
 }
 
-// The one value that heads an item's page. An outcome with a name of its own leads, then how
-// far Hermes has got, so a failed investigation shows as that and not only as needing the owner.
+// The one value that heads an item's page. An outcome with a name of its own leads, then what
+// the owner did with it, then how far Hermes has got, so a failed investigation shows as that
+// and not only as needing the owner.
 export function itemStanding(item: {
   state: ItemState;
+  awaitsResponse: boolean;
   needsOwner: boolean;
   investigationStep?: ItemInvestigationStep;
   outcome?: ItemOutcome;
 }): ItemStanding {
   if (item.outcome && item.outcome !== "other") return item.outcome;
+  if (item.state === "acked") return item.awaitsResponse ? "acked" : "read";
   if (item.investigationStep === "failed") return "investigation-failed";
   if (item.investigationStep) return item.investigationStep;
   return item.needsOwner ? "needs-owner" : item.state;
@@ -178,7 +208,13 @@ export async function itemStandingOf(ctx: QueryCtx, item: Doc<"items">) {
     : itemInvestigationStep(context.workflow);
   const resolvedAt = item.state === "resolved" ? item.resolvedAt : undefined;
   const outcome = resolvedAt === undefined ? undefined : itemOutcome(item, context.alert ?? null);
-  const standing = itemStanding({ state: item.state, needsOwner, investigationStep, outcome });
+  const standing = itemStanding({
+    state: item.state,
+    awaitsResponse: awaitsResponse(item),
+    needsOwner,
+    investigationStep,
+    outcome,
+  });
   return { ...context, needsOwner, investigationStep, resolvedAt, outcome, standing };
 }
 
@@ -205,6 +241,7 @@ const statusByStanding: Record<ItemStanding, ItemStatus> = {
   resolved: "handled",
   expired: "handled",
   acked: "handled",
+  read: "handled",
   queued: "in_progress",
   investigating: "in_progress",
   open: "in_progress",
@@ -397,7 +434,7 @@ export function messageBrief(
     const recommendation = owner
       ? failed
         ? "Retry the investigation or escalate it for review."
-        : context.recommendation || "Review the findings before acknowledging this alert."
+        : context.recommendation || "Review the findings."
       : undefined;
     return {
       ...shared,

@@ -38,7 +38,7 @@ enum ItemStanding: String, Sendable, Codable {
     case fixed, selfResolved = "self-resolved", escalated, noise
     case queued, investigating, investigationFailed = "investigation-failed"
     case needsOwner = "needs-owner"
-    case open, acked, snoozed, resolved, expired
+    case open, acked, read, snoozed, resolved, expired
 }
 
 enum ItemAction: Hashable, Sendable, Codable {
@@ -53,11 +53,13 @@ enum ItemAction: Hashable, Sendable, Codable {
     case run(RunbookScript)
     /// Returns a snoozed item to the inbox now. Only the server offers it.
     case unsnooze
+    /// Reads an item whose sender waits for no response, which clears it. Only the server offers it.
+    case read
 
     var isAnswer: Bool {
         switch self {
         case .approve, .deny, .choose, .reply: true
-        case .snooze, .ack, .open, .run, .unsnooze: false
+        case .snooze, .ack, .open, .run, .unsnooze, .read: false
         }
     }
 }
@@ -402,6 +404,7 @@ enum ItemActionRequest: Hashable, Sendable {
     case snooze(until: Date)
     /// Returns a snoozed item to the inbox now.
     case unsnooze
+    case read
     case approve
     case deny
     case choose(String)
@@ -416,7 +419,7 @@ enum ItemActionRequest: Hashable, Sendable {
 
     var isAnswer: Bool {
         switch self {
-        case .ack, .snooze, .unsnooze: false
+        case .ack, .snooze, .unsnooze, .read: false
         case .approve, .deny, .choose, .reply: true
         }
     }

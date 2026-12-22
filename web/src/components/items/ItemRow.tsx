@@ -6,6 +6,7 @@ import { formatAge, formatDuration, formatReturnTime } from "../../lib/format";
 import {
   investigationLabel,
   memberCountText,
+  stateLabel,
   toneText,
   urgencyTone,
 } from "../../lib/itemPresentation";
@@ -142,7 +143,7 @@ export default function ItemRow({
           </>
         ) : (
           `${item.subtitle ? `${item.subtitle} · ` : ""}${source} · ${item.kind} · ${
-            item.investigationStep ? investigationLabel[item.investigationStep] : item.state
+            item.investigationStep ? investigationLabel[item.investigationStep] : stateLabel(item)
           }`
         )}
       </div>

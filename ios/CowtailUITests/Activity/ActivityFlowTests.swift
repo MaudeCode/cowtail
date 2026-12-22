@@ -10,7 +10,7 @@ final class ActivityFlowTests: XCTestCase {
         XCTAssertTrue(row.waitForExistence(timeout: 10))
         row.press(forDuration: 1.2)
 
-        let labels = ["Acknowledge", "Snooze", "Retry investigation", "Mark as noise", "Escalate"]
+        let labels = ["Mark as read", "Snooze", "Retry investigation", "Mark as noise", "Escalate"]
         let tops = labels.map { label -> CGFloat in
             let button = app.buttons[label]
             XCTAssertTrue(button.waitForExistence(timeout: 10), label)
@@ -21,7 +21,7 @@ final class ActivityFlowTests: XCTestCase {
         XCTAssertFalse(app.element("screen.item-detail").exists)
     }
 
-    func testAFullTrailingSwipeAcknowledgesTheItem() {
+    func testAFullTrailingSwipeReadsTheItem() {
         let app = AppLaunching.configuredApp(scenario: "inbox_populated", startTab: "activity")
         app.launch()
 
@@ -30,7 +30,7 @@ final class ActivityFlowTests: XCTestCase {
         XCTAssertTrue(row.waitForExistence(timeout: 10))
         app.fullSwipe(row)
 
-        // Acknowledged, it no longer needs the owner.
+        // Read, it no longer needs the owner.
         assertOrder(in: app, "section.Hermes is on it", rowID)
     }
 

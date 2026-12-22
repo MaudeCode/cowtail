@@ -25,7 +25,8 @@ final class ItemPresentationTests: XCTestCase {
         XCTAssertEqual(ItemButton.leadingSwipe(buttons), [])
     }
 
-    func testWithoutAcknowledgeTheTrailingSwipeLeadsWithSnooze() {
+    func testTheTrailingSwipeLeadsWithReadWhereTheServerListsItAndElseWithSnooze() {
+        XCTAssertEqual(ItemButton.trailingSwipe(ItemButton.buttons(for: item([.snooze, .read]))), [.read, .snooze])
         let buttons = ItemButton.buttons(for: item([.approve, .deny, .snooze]))
 
         XCTAssertEqual(ItemButton.trailingSwipe(buttons), [.snooze])
@@ -50,6 +51,8 @@ final class ItemPresentationTests: XCTestCase {
         XCTAssertEqual(item(state: .open, standing: .investigationFailed).shownStanding.title, "Investigation failed")
         // A server from before the field: no client guess from the other fields, only the state.
         XCTAssertEqual(item(state: .snoozed).shownStanding, .snoozed)
+        // Both are acked to the server; only one of them was acknowledged.
+        XCTAssertEqual([ItemStanding.acked, .read].map { item(state: .acked, standing: $0).stateLabel }, ["acked", "read"])
     }
 
     func testANotifiedEventNamesTheDecisionTheServerRecorded() {

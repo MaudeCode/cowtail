@@ -77,26 +77,20 @@ final class NotificationAnswerTests: XCTestCase {
         XCTAssertEqual(transport.requests(Self.actionRoute).count, 1)
     }
 
-    /// Opening an item's push acknowledges the item; a refusal stays quiet, since the owner is
-    /// already looking at it. Opening Cowtail's own failure notice acknowledges nothing.
-    func testOpeningAnItemPushAcknowledgesItAndOpeningAFailureNoticeDoesNot() async throws {
-        let transport = RecordingTransport(routes: [
-            Self.actionRoute: .init(status: .conflict, json: #"{"ok":false,"error":"Item is closed"}"#),
-        ])
+    /// Opening a push only opens its page, which reads the message. A sender that waits for a
+    /// response still waits.
+    func testOpeningAnItemPushAnswersNothing() async throws {
+        let transport = RecordingTransport(routes: [:])
         let center = FakeNotificationCenter()
         let notifications = NotificationManager(api: CowtailAPI(transport: transport), notificationCenter: center)
 
-        for category in [ItemNotifications.Category.question, ""] {
-            let response = try Self.response(
-                to: Self.notification(categoryIdentifier: category),
-                action: UNNotificationDefaultActionIdentifier
-            )
-            _ = await Self.respond(notifications, to: response)
-        }
+        let response = try Self.response(
+            to: Self.notification(categoryIdentifier: ItemNotifications.Category.question),
+            action: UNNotificationDefaultActionIdentifier
+        )
+        _ = await Self.respond(notifications, to: response)
 
-        let sent = transport.requests(Self.actionRoute)
-        XCTAssertEqual(sent.count, 1)
-        XCTAssertEqual(try JSONSerialization.jsonObject(with: XCTUnwrap(sent.first).body) as? [String: String], ["type": "ack"])
+        XCTAssertEqual(transport.requests.count, 0)
         let posted = await center.posted
         XCTAssertEqual(posted, [])
     }

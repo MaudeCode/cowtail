@@ -501,7 +501,7 @@ svg.stm:not(.ch){width:12px;height:12px;margin-right:4px;vertical-align:-1px}
    <div class="cell"><span class="g mono">monitoring/prometheus-0</span>5.2 GiB</div>
    <div class="cell"><span class="g mono">data/postgres-1</span>3.7 GiB</div>
   </div>
-  <div class="abar dock"><button class="bt pro">Acknowledge</button><button class="bt">Snooze</button><button class="bt">More</button></div>
+  <div class="abar dock"><button class="bt pro">Snooze</button><button class="bt">More</button></div>
  </section>
 </div>
 <p class="fn">Firing and recovery describe the alert. The investigation has its own state and update time. Memory samples and pod rankings share a timestamp. Show the original rule in Details, related firings in Past occurrences and ordinary sender history only on non-alert messages.</p></figure>
@@ -646,8 +646,8 @@ svg.stm:not(.ch){width:12px;height:12px;margin-right:4px;vertical-align:-1px}
 <figure id="ios-row-actions"><figcaption>Swipe actions <span class="k">COW-60</span></figcaption>
 <div class="m phone ios short">
  <div class="lst" style="padding-top:6px">
-  <div class="sh"><span>Trailing: acknowledge (full swipe), then snooze</span></div>
-  <div class="grp swp"><div class="cell tp ic" style="margin-left:-140px"><span class="src"><svg><use href="#bell"/></svg></span><div class="g"><div class="t">KubePodCrashLooping <span class="chip">×6</span></div><div class="s">media / transcoder</div></div></div><span class="sa" aria-label="Snooze" style="background:var(--warn)"><svg><use href="#clock"/></svg></span><span class="sa" aria-label="Acknowledge" style="background:var(--ok)"><svg><use href="#ack"/></svg></span></div>
+  <div class="sh"><span>Trailing: mark as read (full swipe), then snooze</span></div>
+  <div class="grp swp"><div class="cell tp ic" style="margin-left:-140px"><span class="src"><svg><use href="#bell"/></svg></span><div class="g"><div class="t">KubePodCrashLooping <span class="chip">×6</span></div><div class="s">media / transcoder</div></div></div><span class="sa" aria-label="Snooze" style="background:var(--warn)"><svg><use href="#clock"/></svg></span><span class="sa" aria-label="Mark as read" style="background:var(--info)"><svg><use href="#mail"/></svg></span></div>
   <div class="sh"><span>Leading: approve. No full trailing swipe here</span></div>
   <div class="grp swp"><span class="sa" aria-label="Approve" style="background:var(--ok)"><svg><use href="#check"/></svg></span><div class="cell tp ic"><span class="src"><svg><use href="#spark"/></svg></span><div class="g"><div class="t">Restart ingress in edge?</div><div class="s">Hermes · approval</div></div></div></div>
   <div class="sh"><span>Leading: unsnooze</span></div>
@@ -661,7 +661,7 @@ svg.stm:not(.ch){width:12px;height:12px;margin-right:4px;vertical-align:-1px}
  <div class="lst" style="padding:14px 16px;background:#0005;display:grid;gap:10px;align-content:start">
   <div class="grp"><div class="cell tp ic"><span class="src"><svg><use href="#bell"/></svg></span><div class="g"><div class="t">KubePodCrashLooping <span class="chip">×6</span></div><div class="s">media / transcoder</div><div class="s">Alertmanager · alert · <span class="c-now">investigation failed</span></div></div></div></div>
   <div class="menu">
-   <div>Acknowledge <svg><use href="#ack"/></svg></div>
+   <div>Mark as read <svg><use href="#mail"/></svg></div>
    <div>Snooze <svg><use href="#clock"/></svg></div>
    <div class="gap"></div>
    <div>Retry investigation <svg><use href="#refresh"/></svg></div>
@@ -704,14 +704,14 @@ svg.stm:not(.ch){width:12px;height:12px;margin-right:4px;vertical-align:-1px}
    <div class="cell"><span class="g">Tue 10 Nov · 3m</span><span class="chip">noise</span><svg class="chv"><use href="#chev"/></svg></div>
   </div>
  </div>
- <div class="abar dock"><button class="bt pro">Acknowledge</button><button class="bt">Snooze</button><button class="bt">More</button></div>
+ <div class="abar dock"><button class="bt pro">Snooze</button><button class="bt">More</button></div>
 </div>
 <p class="fn">Lead with the sender, title, body and investigation result. Show the metric before technical details. Keep evidence collapsed until opened. Past occurrences are limited to three matching firings.</p></figure>
 
 <figure id="ios-item-actions"><figcaption>Actions <span class="k">COW-105</span></figcaption>
 <div class="m phone ios short"><div class="lt">Actions</div>
 <div class="lst">
-<div class="sh">Item</div><div class="cell"><div class="g"><b>Acknowledge</b></div></div><div class="cell"><div class="g"><b>Snooze</b></div></div><div class="sh">Investigation</div><div class="cell"><div class="g"><b>Retry investigation</b></div></div><div class="cell"><div class="g"><b>Mark as noise</b></div></div><div class="cell"><div class="g"><b>Escalate</b></div></div><div class="sh">Message</div><div class="cell"><div class="g"><b>Mark as unread</b></div></div><div class="sh">Notifications</div><div class="cell"><div class="g"><b>Mute media/transcoder</b></div></div><div class="cell"><div class="g"><b>Mute Alertmanager</b></div></div>
+<div class="sh">Item</div><div class="cell"><div class="g"><b>Snooze</b></div></div><div class="sh">Investigation</div><div class="cell"><div class="g"><b>Retry investigation</b></div></div><div class="cell"><div class="g"><b>Mark as noise</b></div></div><div class="cell"><div class="g"><b>Escalate</b></div></div><div class="sh">Message</div><div class="cell"><div class="g"><b>Mark as unread</b></div></div><div class="sh">Notifications</div><div class="cell"><div class="g"><b>Mute media/transcoder</b></div></div><div class="cell"><div class="g"><b>Mute Alertmanager</b></div></div>
 </div></div></figure>
 
 <figure id="ios-incident"><figcaption>Incident <span class="k">COW-18</span><span class="k">COW-59</span><span class="k">COW-60</span></figcaption>
@@ -989,9 +989,12 @@ svg.stm:not(.ch){width:12px;height:12px;margin-right:4px;vertical-align:-1px}
   <div class="nf"><span class="av"><svg><use href="#spark"/></svg><b>C</b></span><div class="g"><div class="nh">Hermes <span>1m</span></div>OSD 4 is 88% full. Rebalance now or wait for the new disk?</div></div>
   <div class="na"><div><span style="color:#fff8">Reply</span><span class="c-info">Send</span></div><div>Mark as Read</div><div>Acknowledge</div><div>Snooze 1h</div></div>
   <div class="ts" style="padding:16px 4px 0">ITEM_ACK</div>
-  <div class="nf"><span class="av"><svg><use href="#bell"/></svg><b>C</b></span><div class="g"><div class="nh">Alertmanager <span>2m</span></div>KubePodCrashLooping · media / transcoder</div></div>
+  <div class="nf"><span class="av"><svg><use href="#clock"/></svg><b>C</b></span><div class="g"><div class="nh">Hermes <span>2m</span></div>Cron job backup-verify failed</div></div>
   <div class="na"><div>Mark as Read</div><div>Acknowledge</div><div>Snooze 1h</div></div>
-  <div class="s" style="color:#fff9;padding:12px 4px 0">Face ID marks appear only while "Require Face ID for approvals" is on. ITEM_QUESTION goes only with a question that takes a reply; any other question goes as ITEM_ACK. Opening any of these pushes acknowledges its item.</div>
+  <div class="ts" style="padding:16px 4px 0">ITEM_NOTICE</div>
+  <div class="nf"><span class="av"><svg><use href="#box"/></svg><b>C</b></span><div class="g"><div class="nh">Factory <span>5m</span></div>Merge queue stalled 40m</div></div>
+  <div class="na"><div>Mark as Read</div><div>Snooze 1h</div></div>
+  <div class="s" style="color:#fff9;padding:12px 4px 0">Face ID marks appear only while "Require Face ID for approvals" is on. ITEM_QUESTION goes only with a question that takes a reply; anything else whose sender waits for a response goes as ITEM_ACK. An item nobody waits on goes as ITEM_NOTICE: reading it clears it. Opening a push reads its message and answers nothing.</div>
  </div>
 </div></figure>
 </div>
@@ -1021,7 +1024,7 @@ COWTAIL_OWNER_OIDC_SUBJECT</pre></div></div>
  <div class="row"><span class="src"><svg><use href="#bell"/></svg></span><div class="g"><div class="s">Alertmanager · 09:12 <svg class="stm" style="color:var(--mut)"><title>In progress</title><use href="#clock"/></svg></div><div class="t">KubePodCrashLooping</div></div><button class="ib" title="Message actions">⋯</button></div>
  <div class="row"><span class="src"><svg><use href="#box"/></svg></span><div class="g"><div class="s">Backups · 08:02 <svg class="stm c-ok"><title>Handled</title><use href="#check"/></svg></div><div class="t">Nightly backup finished</div></div><button class="ib" title="Message actions">⋯</button></div>
  </div></div></div>
-<p class="fn">Mark all as read shows while the server offers it with the list: some unread message from the sender the filter names, or from anyone, is no newer than the newest one listed. It marks read every such message, pages not yet loaded included; search and Unread only do not narrow it. The rows show read at once and come back if the server refuses. A batch's page does not offer it. A message with an item shows one mark beside its time for where the item stands: needs you, in progress, or handled, each with an accessible name. A message whose item becomes handled is read for you.</p></figure>
+<p class="fn">Mark all as read shows while the server offers it with the list: some unread message from the sender the filter names, or from anyone, is no newer than the newest one listed. It marks read every such message, pages not yet loaded included; search and Unread only do not narrow it. The rows show read at once and come back if the server refuses. A batch's page does not offer it. A message with an item shows one mark beside its time for where the item stands: needs you, in progress, or handled, each with an accessible name. A message whose item becomes handled is read for you. Reading a message clears its item, unless its sender waits for a response or Hermes is still on its alert.</p></figure>
 <figure id="web-message" class="w"><figcaption>Message of an item, choosing how long to mute <span class="k">COW-88</span><span class="k">COW-99</span><span class="k">COW-90</span><span class="k">COW-96</span></figcaption><div class="dw"><div class="m desk rd">
  <div class="url">cowtail.example/messages/osd</div><div class="top mailbox-nav" data-on="Inbox" data-h></div><div class="pg rdm">
  <div class="chips" style="position:relative"><button class="ib" title="Back to messages"><svg><use href="#reply"/></svg></button><span class="g"></span><button class="ib" title="Mute Alertmanager"><svg><use href="#bell"/></svg></button><button class="ib" title="Mark unread"><svg><use href="#inbox"/></svg></button>
@@ -1030,7 +1033,7 @@ COWTAIL_OWNER_OIDC_SUBJECT</pre></div></div>
  <h3 class="ti">CephOSDNearFull</h3><div class="s">Notified</div>
  <p style="font-size:14px;margin:12px 0">OSD 4 is 88% full. Rebalance or add a disk before it reaches 95%.</p>
  <div class="ans"><b><i class="dot i"></i>Hermes is investigating</b><div class="s">Checking which pools grew in the last day</div>
-  <div class="chips"><span class="chip">Alert</span><span class="chip c-now">Now</span><span class="chip">3 times</span><span class="g"></span><button class="ib" title="Acknowledge"><svg><use href="#ack"/></svg></button><button class="ib" title="Snooze"><svg><use href="#clock"/></svg></button></div></div>
+  <div class="chips"><span class="chip">Alert</span><span class="chip c-now">Now</span><span class="chip">3 times</span><span class="g"></span><button class="ib" title="Snooze"><svg><use href="#clock"/></svg></button></div></div>
  <div class="lks"><span class="lk">Ceph dashboard<svg><use href="#link"/></svg></span></div>
  <div class="lab"><span>Details</span></div><div class="chips" style="margin-top:8px"><span class="chip">namespace=storage</span><span class="chip">osd=4</span></div>
  <div class="lab"><span>Timeline</span></div>
@@ -1048,7 +1051,7 @@ COWTAIL_OWNER_OIDC_SUBJECT</pre></div></div>
     <div class="lab"><span>Needs you</span><span>3</span></div>
     <div class="row"><span class="src"><svg><use href="#spark"/></svg></span><div class="g"><div class="t">Restart ingress in edge?</div><div class="s mono">kubectl rollout restart deploy/ingress -n edge</div><div class="s">Hermes · approval · <span class="c-now">expires in 4:12</span></div></div><div class="acts"><button class="ib yes" title="Approve"><svg><use href="#check"/></svg></button><button class="ib no" title="Deny"><svg><use href="#x"/></svg></button><button class="ib" title="Snooze"><svg><use href="#clock"/></svg></button></div></div>
     <div class="row"><span class="src"><svg><use href="#spark"/></svg></span><div class="g"><div class="t">OSD 4 is 88% full. Rebalance now or wait for the new disk?</div><div class="s">Hermes · question · <span class="c-now">now</span></div></div><div class="acts"><button class="ob">Rebalance now</button><button class="ob">Wait</button><button class="ib" title="Reply"><svg><use href="#reply"/></svg></button><button class="ib" title="Snooze"><svg><use href="#clock"/></svg></button></div></div>
-    <div class="row"><span class="src"><svg><use href="#bell"/></svg></span><div class="g"><div class="t">KubePodCrashLooping <span class="chip">×6</span></div><div class="s">media / transcoder · Alertmanager · alert · <span class="c-now">investigation failed</span></div></div><div class="acts"><button class="ib" title="Acknowledge"><svg><use href="#ack"/></svg></button><button class="ib" title="Snooze"><svg><use href="#clock"/></svg></button></div></div>
+    <div class="row"><span class="src"><svg><use href="#bell"/></svg></span><div class="g"><div class="t">KubePodCrashLooping <span class="chip">×6</span></div><div class="s">media / transcoder · Alertmanager · alert · <span class="c-now">investigation failed</span></div></div><div class="acts"><button class="ib" title="Mark read"><svg><use href="#check"/></svg></button><button class="ib" title="Snooze"><svg><use href="#clock"/></svg></button></div></div>
     <div class="lab"><span>Hermes is on it</span><span>4</span></div>
     <div class="row"><span class="src"><svg><use href="#bell"/></svg></span><div class="g"><div class="t">High memory usage on node-2</div><div class="s"><span class="c-info">Hermes</span> Checking top memory consumers</div></div><span class="s tn">2m</span></div>
     <div class="row"><span class="src"><svg><use href="#clock"/></svg></span><div class="g"><div class="t">Nightly backup verify failed</div><div class="s"><span class="c-info">Hermes</span> Re-running against a fresh snapshot</div></div><span class="s tn">9m</span></div>
@@ -1357,7 +1360,7 @@ $ du -sh /var/lib/* | sort -h | tail -3
 <li>Inbox and Activity use a <code>NavigationSplitView</code>. It places the list next to the selection at regular width and pushes the selection at compact width. The list stays visible beside Briefing or the selected message. The reader header switches to the previous or next visible message or returns to Briefing. Navigation-bar titles are large on a tab’s root.</li>
 <li>Content is a <code>List</code>, or a scrolling page of rows, with section headings. Either is plain: rows on the canvas, separated by hairlines, with a neutral highlight on the selected row and no separators in the Inbox. Only a sheet keeps a grouped <code>Form</code>. Settings has a directory of notification controls and app preferences. </li>
 <li>Page actions are toolbar items in the navigation bar: the filter on Inbox, maintenance on Activity, the filter on History, Add, Request postmortem and Resolve on an incident.</li>
-<li>Per-row actions are swipe actions and a context menu. Rows carry no buttons, and a tap anywhere on a row opens it. A trailing full swipe acknowledges, and Snooze follows it; without Acknowledge there is no full swipe. A leading swipe approves or unsnoozes. A long press shows every action the server lists for the item, then its alert calls.</li>
+<li>Per-row actions are swipe actions and a context menu. Rows carry no buttons, and a tap anywhere on a row opens it. A trailing full swipe marks as read, or acknowledges an item whose sender waits for a response, and Snooze follows it; without either there is no full swipe. The item page offers no Mark as read: opening it reads the item. A leading swipe approves or unsnoozes. A long press shows every action the server lists for the item, then its alert calls.</li>
 <li>The item page is answer first: sender, time, title and body, then the alert signal when known, current investigation or decision, root cause, action and graph. Links, details, fixes, timeline and past occurrences follow. Omit an arrival-only timeline. A message that belongs to an item shows the same page under its own sender and title. Pin up to two named actions beside More. The sheet groups named actions by scope without descriptions. If the labels do not fit, show one Actions button.</li>
 <li>A blue bar in the leading margin marks each unread row. The sender icon, sender name, time and message keep their positions. Read state never changes the title’s typography. The unread count sits under the Inbox title only while positive. A full swipe marks it read. On a read row the swipe stops at the buttons. Tap the envelope to mark it unread. Green marks read, blue marks unread, slate mutes. Counts, rows and the reading pane ease together unless Reduce Motion is on. A long press adds Messages from the sender. A quick mute shows an Undo capsule floating above the tab bar.</li>
 <li>Activity holds Needs you, Hermes is on it and Upcoming, in that order, and hides an empty section. When Needs you is empty, an all-clear <code>ContentUnavailableView</code> takes its place. Other empty states, such as an empty History search, use <code>ContentUnavailableView</code> too. Handled items live in History.</li>

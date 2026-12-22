@@ -1836,6 +1836,7 @@ extension Components {
                 case investigating = "investigating"
                 case investigationFailed = "investigation-failed"
                 case needsOwner = "needs-owner"
+                case read = "read"
                 case open = "open"
                 case acked = "acked"
                 case snoozed = "snoozed"
@@ -2504,6 +2505,27 @@ extension Components {
             }
             /// - Remark: Generated from `#/components/schemas/ItemAvailableAction/case2`.
             case case2(Components.Schemas.ItemAvailableAction.Case2Payload)
+            /// - Remark: Generated from `#/components/schemas/ItemAvailableAction/case3`.
+            internal struct Case3Payload: Codable, Hashable, Sendable {
+                /// - Remark: Generated from `#/components/schemas/ItemAvailableAction/case3/type`.
+                internal enum _TypePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                    case read = "read"
+                }
+                /// - Remark: Generated from `#/components/schemas/ItemAvailableAction/case3/type`.
+                internal var _type: Components.Schemas.ItemAvailableAction.Case3Payload._TypePayload
+                /// Creates a new `Case3Payload`.
+                ///
+                /// - Parameters:
+                ///   - _type:
+                internal init(_type: Components.Schemas.ItemAvailableAction.Case3Payload._TypePayload) {
+                    self._type = _type
+                }
+                internal enum CodingKeys: String, CodingKey {
+                    case _type = "type"
+                }
+            }
+            /// - Remark: Generated from `#/components/schemas/ItemAvailableAction/case3`.
+            case case3(Components.Schemas.ItemAvailableAction.Case3Payload)
             internal init(from decoder: any Swift.Decoder) throws {
                 var errors: [any Swift.Error] = []
                 do {
@@ -2514,6 +2536,12 @@ extension Components {
                 }
                 do {
                     self = .case2(try .init(from: decoder))
+                    return
+                } catch {
+                    errors.append(error)
+                }
+                do {
+                    self = .case3(try .init(from: decoder))
                     return
                 } catch {
                     errors.append(error)
@@ -2529,6 +2557,8 @@ extension Components {
                 case let .ItemAction(value):
                     try value.encode(to: encoder)
                 case let .case2(value):
+                    try value.encode(to: encoder)
+                case let .case3(value):
                     try value.encode(to: encoder)
                 }
             }
@@ -2776,6 +2806,27 @@ extension Components {
             }
             /// - Remark: Generated from `#/components/schemas/ItemActionRequest/case7`.
             case case7(Components.Schemas.ItemActionRequest.Case7Payload)
+            /// - Remark: Generated from `#/components/schemas/ItemActionRequest/case8`.
+            internal struct Case8Payload: Codable, Hashable, Sendable {
+                /// - Remark: Generated from `#/components/schemas/ItemActionRequest/case8/type`.
+                internal enum _TypePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                    case read = "read"
+                }
+                /// - Remark: Generated from `#/components/schemas/ItemActionRequest/case8/type`.
+                internal var _type: Components.Schemas.ItemActionRequest.Case8Payload._TypePayload
+                /// Creates a new `Case8Payload`.
+                ///
+                /// - Parameters:
+                ///   - _type:
+                internal init(_type: Components.Schemas.ItemActionRequest.Case8Payload._TypePayload) {
+                    self._type = _type
+                }
+                internal enum CodingKeys: String, CodingKey {
+                    case _type = "type"
+                }
+            }
+            /// - Remark: Generated from `#/components/schemas/ItemActionRequest/case8`.
+            case case8(Components.Schemas.ItemActionRequest.Case8Payload)
             internal init(from decoder: any Swift.Decoder) throws {
                 var errors: [any Swift.Error] = []
                 do {
@@ -2820,6 +2871,12 @@ extension Components {
                 } catch {
                     errors.append(error)
                 }
+                do {
+                    self = .case8(try .init(from: decoder))
+                    return
+                } catch {
+                    errors.append(error)
+                }
                 throw Swift.DecodingError.failedToDecodeOneOfSchema(
                     type: Self.self,
                     codingPath: decoder.codingPath,
@@ -2841,6 +2898,8 @@ extension Components {
                 case let .case6(value):
                     try value.encode(to: encoder)
                 case let .case7(value):
+                    try value.encode(to: encoder)
+                case let .case8(value):
                     try value.encode(to: encoder)
                 }
             }

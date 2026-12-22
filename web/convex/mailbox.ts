@@ -15,7 +15,17 @@ import {
 } from "./_generated/server";
 import { dateOnlyForInstant, resolveRoundupTimeZone } from "./roundup";
 import { messageBriefValidator, messageLaneValidator } from "./itemValidators";
-import { itemStandingOf, itemStatus, itemTitle, messageBrief } from "./itemModel";
+import {
+  alertContext,
+  awaitsResponse,
+  itemIsLive,
+  itemStandingOf,
+  itemStatus,
+  itemTitle,
+  messageBrief,
+  readClears,
+} from "./itemModel";
+import { transitionItem } from "./items";
 import { sourceInfo, sourceInfoValidator } from "./sources";
 import { cowtailOwnerUserId } from "./owner";
 import { sendPushToUser } from "./pushDelivery";
@@ -123,13 +133,59 @@ async function itemHandled(ctx: QueryCtx, item: Doc<"items">) {
   return itemStatus((await itemStandingOf(ctx, item)).standing) === "handled";
 }
 
-// Keeps an item's message in step with it: when the item becomes handled, its unread message
-// is read. The message remembers it was handled, so one the owner marks unread again stays
-// unread until the item reopens and is handled again.
-export async function followItem(ctx: MutationCtx, itemId: Id<"items">) {
+// The owner read the item: that clears it, unless its sender waits for a response or Hermes is
+// still on its alert. Every write that marks a message read ends here.
+async function settleRead(
+  ctx: MutationCtx,
+  itemId: Id<"items"> | undefined,
+  { actor, at = Date.now(), notify }: { actor: string; at?: number; notify?: boolean },
+) {
+  const item = itemId && (await ctx.db.get(itemId));
+  if (!item || !itemIsLive(item)) return;
+  if (!readClears(item, (await alertContext(ctx, item)).workflow)) return;
+  await transitionItem(ctx, item, "acked", {
+    actor,
+    at,
+    notify,
+    payload: { reason: "Read" },
+  });
+}
+
+// Reads an item from its own page or row. Clearing it reads its message; the message of an alert
+// Hermes is still on is read alone.
+export async function readItem(ctx: MutationCtx, item: Doc<"items">, actor: string, at: number) {
+  await settleRead(ctx, item._id, { actor, at });
+  const message = item.mailboxId && (await ctx.db.get(item.mailboxId));
+  if (message?.read === false) await markUnreadRowsRead(ctx, message.userId, [message]);
+}
+
+// Keeps an item and its message in step after either the item or its alert changed:
+// - An alert the owner had read goes back to open once Hermes takes it up again.
+// - An item that waits to be read has an unread message, so a returned snooze or a finished
+//   investigation is unread again and reading it clears it.
+// - When the item becomes handled, its unread message is read. The message remembers it was
+//   handled, so one the owner marks unread again stays unread until the item reopens and is
+//   handled again.
+export async function followItem(ctx: MutationCtx, itemId: Id<"items">): Promise<boolean> {
   const item = await ctx.db.get(itemId);
-  const message = item?.mailboxId && (await ctx.db.get(item.mailboxId));
-  if (!item || !message) return false;
+  if (!item) return false;
+  const clears = readClears(item, (await alertContext(ctx, item)).workflow);
+  if (item.state === "acked" && !clears && !awaitsResponse(item)) {
+    await transitionItem(ctx, item, "open", { actor: "cowtail", at: Date.now(), notify: false });
+    return false;
+  }
+  const message = item.mailboxId && (await ctx.db.get(item.mailboxId));
+  if (!message) return false;
+  if (clears && itemIsLive(item) && message.read !== false) {
+    // Dated now, so a Mark all as read already under way leaves it.
+    await ctx.db.patch(message._id, {
+      read: false,
+      readChangedAt: Date.now(),
+      itemHandled: false,
+    });
+    await changeUnread(ctx, message.userId, 1);
+    return false;
+  }
   const handled = await itemHandled(ctx, item);
   if (handled === (message.itemHandled ?? false)) return false;
   const read = handled && message.read === false;
@@ -142,8 +198,9 @@ const readHandledRef = makeFunctionReference<"mutation", { cursor?: string | nul
   "mailbox:readHandledMessages",
 );
 
-// Run at deploy: reads every unread message whose item was handled before items read their
-// messages, one page per run, each page scheduling the next. A second run changes nothing.
+// Run at deploy: brings messages and items from before they followed each other in step, one
+// page per run, each page scheduling the next. An unread message whose item was handled is
+// read, and an open item whose message was read is cleared. A second run changes nothing.
 export const readHandledMessages = internalMutation({
   args: { cursor: v.optional(v.union(v.string(), v.null())) },
   returns: v.object({ read: v.number(), isDone: v.boolean() }),
@@ -152,9 +209,12 @@ export const readHandledMessages = internalMutation({
       .query("mailboxMessages")
       .paginate({ cursor: cursor ?? null, numItems: 100 });
     let read = 0;
-    for (const message of page.page)
-      if (message.itemId && message.read === false && (await followItem(ctx, message.itemId)))
-        read += 1;
+    for (const message of page.page) {
+      if (!message.itemId) continue;
+      if (message.read === true) {
+        await settleRead(ctx, message.itemId, { actor: message.userId, notify: false });
+      } else if (message.read === false && (await followItem(ctx, message.itemId))) read += 1;
+    }
     if (!page.isDone)
       await ctx.scheduler.runAfter(0, readHandledRef, { cursor: page.continueCursor });
     return { read, isDone: page.isDone };
@@ -377,7 +437,9 @@ export const list = internalQuery({
           entry,
           group:
             related ||
-            (entry.brief?.lane === "recent" || !entry.brief
+            (!entry.brief ||
+            entry.brief.lane === "recent" ||
+            (entry.brief.lane === "settled" && entry.brief.kind === "message")
               ? `sender:${entry.source.slug}`
               : entry.id),
         };
@@ -541,6 +603,7 @@ export const setRead = internalMutation({
     const badge = changed
       ? await changeUnread(ctx, userId, read ? -1 : 1, read ? [m._id] : [])
       : ((await accountFor(ctx, userId))?.unread ?? 0);
+    if (read) await settleRead(ctx, m.itemId, { actor: userId });
     return { message: await detail(ctx, { ...m, read }), badge };
   },
 });
@@ -591,7 +654,10 @@ async function markUnreadRowsRead(
   marked: Doc<"mailboxMessages">[],
   batchId?: Id<"itemPushBatches">,
 ) {
-  for (const m of marked) await ctx.db.patch(m._id, { read: true });
+  for (const m of marked) {
+    await ctx.db.patch(m._id, { read: true });
+    await settleRead(ctx, m.itemId, { actor: userId });
+  }
   const badge =
     marked.length || batchId
       ? await changeUnread(

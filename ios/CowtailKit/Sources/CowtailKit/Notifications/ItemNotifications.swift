@@ -9,6 +9,8 @@ enum ItemNotifications {
         static let approvalWithAuth = "ITEM_APPROVAL_AUTH"
         static let question = "ITEM_QUESTION"
         static let ack = "ITEM_ACK"
+        /// An item whose sender waits for no response: reading it clears it.
+        static let notice = "ITEM_NOTICE"
         static let mailbox = "MAILBOX"
         static let batch = "MAILBOX_BATCH"
     }
@@ -48,22 +50,25 @@ enum ItemNotifications {
         }
     }
 
-    /// Every item category: its answers, then Acknowledge and Snooze. The server picks the
-    /// approval one per push from the owner's setting, so each device protects Approve and Deny
-    /// alike; Acknowledge and Snooze answer nothing and never ask for Face ID.
+    /// Every item category: its answers, then Snooze, with Acknowledge before it when the sender
+    /// waits for a response. The server picks the approval one per push from the owner's setting,
+    /// so each device protects Approve and Deny alike; Acknowledge and Snooze answer nothing and
+    /// never ask for Face ID.
     static func categories() -> Set<UNNotificationCategory> {
+        let acknowledge = UNNotificationAction(identifier: Action.acknowledge.rawValue, title: "Acknowledge", options: [], icon: .init(systemImageName: ItemButton.ack.systemImage))
+        let snooze = UNNotificationAction(identifier: Action.snooze.rawValue, title: "Snooze 1h", options: [], icon: .init(systemImageName: ItemButton.snooze.systemImage))
         let markRead = UNNotificationAction(identifier: read, title: "Mark as Read", options: [], icon: .init(systemImageName: "envelope.open"))
         return [
-            category(Category.mailbox, answers: [
+            category(Category.mailbox, actions: [
                 markRead,
                 UNNotificationAction(identifier: muteHour, title: "Mute Sender for 1h", options: [.authenticationRequired], icon: .init(systemImageName: "bell.slash")),
             ]),
-            category(Category.batch, answers: [
+            category(Category.batch, actions: [
                 UNNotificationAction(identifier: read, title: "Mark Batch as Read", options: [], icon: .init(systemImageName: "envelope.open")),
             ]),
-            category(Category.approval, answers: approvalActions(options: [])),
-            category(Category.approvalWithAuth, answers: approvalActions(options: [.authenticationRequired])),
-            category(Category.question, answers: [
+            category(Category.approval, actions: approvalActions(options: []) + [acknowledge, snooze]),
+            category(Category.approvalWithAuth, actions: approvalActions(options: [.authenticationRequired]) + [acknowledge, snooze]),
+            category(Category.question, actions: [
                 UNTextInputNotificationAction(
                     identifier: Action.reply.rawValue,
                     title: "Reply",
@@ -73,24 +78,18 @@ enum ItemNotifications {
                     textInputPlaceholder: "Reply"
                 ),
                 markRead,
+                acknowledge,
+                snooze,
             ]),
-            category(Category.ack, answers: [markRead]),
+            category(Category.ack, actions: [markRead, acknowledge, snooze]),
+            category(Category.notice, actions: [markRead, snooze]),
         ]
     }
 
-    /// Whether a tap on a notification of this category opens an item push, which acknowledges
-    /// the item. Cowtail's own failure notices carry no category.
-    static func isItemCategory(_ identifier: String) -> Bool {
-        [Category.approval, Category.approvalWithAuth, Category.question, Category.ack].contains(identifier)
-    }
-
-    private static func category(_ identifier: String, answers: [UNNotificationAction]) -> UNNotificationCategory {
+    private static func category(_ identifier: String, actions: [UNNotificationAction]) -> UNNotificationCategory {
         UNNotificationCategory(
             identifier: identifier,
-            actions: !isItemCategory(identifier) ? answers : answers + [
-                UNNotificationAction(identifier: Action.acknowledge.rawValue, title: "Acknowledge", options: [], icon: .init(systemImageName: ItemButton.ack.systemImage)),
-                UNNotificationAction(identifier: Action.snooze.rawValue, title: "Snooze 1h", options: [], icon: .init(systemImageName: ItemButton.snooze.systemImage)),
-            ],
+            actions: actions,
             intentIdentifiers: [],
             options: [.customDismissAction]
         )

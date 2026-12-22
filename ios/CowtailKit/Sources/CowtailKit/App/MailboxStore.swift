@@ -63,7 +63,7 @@ final class MailboxStore {
     /// Counts the read and workload writes the server has answered. A read from the server notes it
     /// before it asks, so an answer taken before a write settled cannot bring the old flag, count or
     /// workload state back.
-    private var readsSettled = 0
+    private(set) var readsSettled = 0
     /// Two messages' writes overlapped, so their replies' totals may have arrived out of order.
     private var totalMayBeStale = false
     /// Each message's flag as its last write left it, with the count at which that write settled.

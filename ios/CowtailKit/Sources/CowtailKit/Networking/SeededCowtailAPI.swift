@@ -53,7 +53,10 @@ actor SeededCowtailAPI: CowtailAPIClient, AuthAPIClient, RoundupDataClient {
             items.filter { item in item.incident.map { seen.insert($0.id).inserted } ?? true }
         }
         let needsYou = oncePerIncident(byUpdate.filter { $0.state == .open && $0.needsOwner })
-        let withHermes = oncePerIncident(byUpdate.filter { ($0.state == .open || $0.state == .acked) && !$0.needsOwner })
+        let withHermes = oncePerIncident(byUpdate.filter {
+            // Like the server, a report the owner read is done; an alert stays until it recovers.
+            ($0.state == .open || $0.state == .acked) && !$0.needsOwner && ($0.standing != .read || $0.alertID != nil)
+        })
         let upcoming = oncePerIncident(
             seed.items
                 .filter { $0.state == .snoozed }
@@ -152,6 +155,7 @@ actor SeededCowtailAPI: CowtailAPIClient, AuthAPIClient, RoundupDataClient {
         case .ack: ["type": "ack"]
         case .snooze: ["type": "snooze"]
         case .unsnooze: ["type": "unsnooze"]
+        case .read: ["type": "read"]
         case .approve: ["type": "approve"]
         case .deny: ["type": "deny"]
         case .choose(let option): ["type": "choose", "option": option]
@@ -165,13 +169,13 @@ actor SeededCowtailAPI: CowtailAPIClient, AuthAPIClient, RoundupDataClient {
             if !item.needsOwner {
                 message.brief?.recommendation = nil
                 message.brief?.expiresAt = nil
-                message.brief?.summary = request.isAnswer ? "Answer sent" : item.state == .acked ? "Acknowledged" : "Snoozed"
+                message.brief?.summary = request.isAnswer ? "Answer sent" : item.state == .acked ? item.shownStanding.title : "Snoozed"
             }
             seed.items[index].brief = message.brief
             if request.isAnswer {
                 seed.items[index].standing = .open
             }
-            if item.state == .acked {
+            if item.state == .acked, request != .read {
                 seed.items[index].standing = .acked
             }
             if item.state == .snoozed {
