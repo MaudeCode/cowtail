@@ -105,6 +105,11 @@ struct ContentView: View {
                 Task { await mailbox.load(universalLinkRouter.messageFilter) }
             }
         }
+        // Reading a message can clear its item, which moves both in their lists.
+        .onChange(of: mailbox.readsSettled) {
+            Task { await store.refreshInbox() }
+            Task { await mailbox.load(universalLinkRouter.messageFilter) }
+        }
         .onReceive(NotificationCenter.default.publisher(for: .cowtailSenderMuted)) { _ in
             Task { await mailbox.loadSenders() }
         }

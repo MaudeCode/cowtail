@@ -91,6 +91,16 @@ export default function ItemActions({
                   onClick={() => send("ack", { type: "ack" })}
                 />
               );
+            case "read":
+              return (
+                <IconButton
+                  key="read"
+                  icon="check"
+                  label="Mark read"
+                  disabled={busy !== null}
+                  onClick={() => action.mutate({ type: "read" })}
+                />
+              );
             // The snoozed item comes back now; a list moves it at once to where it returns.
             case "unsnooze":
               return (

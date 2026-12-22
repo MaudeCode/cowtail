@@ -207,8 +207,8 @@ final class NotificationManager: NSObject, ObservableObject {
         await notificationCenter.post(notice)
     }
 
-    /// Clearing a notification reads exactly what it announced. It never answers a question,
-    /// acknowledges an item, or routes the app. A direct sender can supply custom fields, so
+    /// Clearing a notification reads exactly what it announced. It never answers a sender that
+    /// waits for a response, or routes the app. A direct sender can supply custom fields, so
     /// its server-assigned mailbox id always takes precedence over any batch metadata.
     private func readNotification(_ info: [String: String], action: String, thread: String) async {
         let mute = action == ItemNotifications.muteHour
@@ -240,22 +240,6 @@ final class NotificationManager: NSObject, ObservableObject {
                 threadIdentifier: thread,
                 userInfo: info.filter { ["mailboxMessageId", "type", "batchId"].contains($0.key) }
             ))
-        }
-    }
-
-    /// The owner opened the item's push, so it is handled. The item is on screen already: a
-    /// refusal, such as an item closed meanwhile, is only logged.
-    private func acknowledgeOpened(itemID: String) async {
-        guard let sessionToken = await appSessionManager.refreshSessionIfPossible() else { return }
-        do {
-            _ = try await api.performItemAction(
-                itemID: itemID,
-                request: .ack,
-                authenticated: nil,
-                sessionToken: sessionToken
-            )
-        } catch {
-            logger.error("acknowledging an opened push failed: \(error.localizedDescription, privacy: .public)")
         }
     }
 
@@ -902,13 +886,8 @@ extension NotificationManager: @MainActor UNUserNotificationCenterDelegate {
             return
         }
 
+        // The page it opens reads the message, and the server decides what that clears.
         didOpenNotification(payload)
-        if response.actionIdentifier == UNNotificationDefaultActionIdentifier,
-           ItemNotifications.isItemCategory(content.categoryIdentifier),
-           let itemID = payload.userInfo["itemId"] {
-            await acknowledgeOpened(itemID: itemID)
-            NotificationCenter.default.post(name: .cowtailPushReceived, object: nil)
-        }
     }
 }
 

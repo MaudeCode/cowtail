@@ -19,6 +19,7 @@ import {
   alertItemUrgency,
   alertOwnerActions,
   alertWorkflowState,
+  awaitsResponse,
   itemAvailableActions,
   itemIsLive,
   itemNeedsOwner,
@@ -44,6 +45,7 @@ import {
   accountFor,
   pendingItemBatches,
   followItem,
+  readItem,
   saveItemMessage,
   removeItemMessage,
 } from "./mailbox";
@@ -305,8 +307,8 @@ async function itemForAlert(ctx: QueryCtx, alertId: Id<"alerts">) {
 
 /**
  * Brings the alert's item in line with the alert: creates it on first sight, records
- * repeats, refreshes its content and moves its state. An owner's ack or snooze holds
- * while the alert stays open; a reopened alert reopens a closed item.
+ * repeats, refreshes its content and moves its state. An owner's snooze holds while the alert
+ * stays open; a reopened alert reopens a closed item.
  */
 export async function syncAlertItem(
   ctx: MutationCtx,
@@ -399,7 +401,7 @@ export async function recordAlertDispatch(
   await appendItemEvent(ctx, item._id, "dispatched", "cowtail", now, {
     investigationJobId: String(jobId),
   });
-  // A new investigation can take an acknowledged item out of handled.
+  // A new investigation reopens an item the owner had read.
   await followItem(ctx, item._id);
 }
 
@@ -530,7 +532,7 @@ export async function itemRecord(ctx: QueryCtx, item: Doc<"items">) {
     needsOwner,
     needsOwnerWhenOpen:
       item.state === "snoozed" ? itemNeedsOwner({ ...item, state: "open" }, workflow) : undefined,
-    availableActions: await withRunbookCalls(ctx, itemAvailableActions(item)),
+    availableActions: await withRunbookCalls(ctx, itemAvailableActions(item, workflow)),
     contextOrder: Object.keys(item.context).sort(),
     alertActions: jobs ? alertOwnerActions(jobs) : undefined,
     investigationResult: alert ? investigationResult(alert) : undefined,
@@ -695,6 +697,13 @@ export async function createItem(
         at: now,
         payload: { reason: "A later installation failed" },
       });
+      // The owner has read the last one, so this one is news: it gets its own message and push.
+    } else if (open?.state === "acked" && !awaitsResponse(open)) {
+      await transitionItem(ctx, open, "resolved", {
+        actor,
+        at: now,
+        payload: { reason: "Reported again after it was read" },
+      });
     } else if (open && (!deployment || open.kind === request.kind)) {
       const occurrenceCount = open.occurrenceCount + 1;
       const { urgency, critical } = await ownerDelivery(ctx, request);
@@ -837,6 +846,7 @@ export const applyAction = internalMutation({
       itemAnswerValidator,
       v.object({ type: v.literal("snooze"), until: v.number() }),
       v.object({ type: v.literal("unsnooze") }),
+      v.object({ type: v.literal("read") }),
     ),
     actor: v.string(),
     now: v.number(),
@@ -845,6 +855,12 @@ export const applyAction = internalMutation({
   handler: async (ctx, { id, action, actor, now, authenticated }) => {
     const item = await requireItem(ctx, id);
     requireOpenItem(item);
+
+    // Acknowledging an item whose sender does not wait for it is reading it.
+    if (action.type === "read" || (action.type === "ack" && !awaitsResponse(item))) {
+      await readItem(ctx, item, actor, now);
+      return;
+    }
 
     // The owner brings a snoozed item back now; they are looking at it, so nothing pushes.
     if (action.type === "unsnooze") {
@@ -1120,6 +1136,8 @@ export const inbox = internalQuery({
     const needsYou: ItemRecord[] = [];
     const withHermes: ItemRecord[] = [];
     for (const item of active) {
+      // A report the owner has read is done; an alert stays listed until it recovers.
+      if (item.state === "acked" && !item.alertId && !awaitsResponse(item)) continue;
       const record = await itemRecord(ctx, item);
       if (!record.needsOwner && (record.brief.kind === "deployment" || item.message)) continue;
       (record.needsOwner ? needsYou : withHermes).push(record);

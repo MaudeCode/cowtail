@@ -28,8 +28,8 @@ struct ItemRow: View {
                 let buttons = ItemButton.buttons(for: item)
                 let trailing = ItemButton.trailingSwipe(buttons)
                 link
-                    // Without Acknowledge a full swipe takes nothing, so it cannot snooze by accident.
-                    .swipeActions(edge: .trailing, allowsFullSwipe: trailing.first == .ack) {
+                    // A full swipe never snoozes, so it cannot by accident.
+                    .swipeActions(edge: .trailing, allowsFullSwipe: trailing.first != .snooze) {
                         ForEach(trailing) { swipeButton($0, run: run) }
                     }
                     .swipeActions(edge: .leading, allowsFullSwipe: false) {
@@ -186,7 +186,7 @@ struct ItemRow: View {
             if let outcome = item.outcome {
                 CowtailStatusBadge(title: outcome.label, tint: outcome.tint(palette))
             } else {
-                CowtailStatusBadge(title: item.state.rawValue, tint: item.state.tint(palette))
+                CowtailStatusBadge(title: item.stateLabel, tint: item.state.tint(palette))
             }
         }
     }
@@ -358,6 +358,8 @@ struct ItemActions<Content: View>: View {
             Task { await store.perform(.deny, on: item) }
         case .ack:
             Task { await store.perform(.ack, on: item) }
+        case .read:
+            Task { await store.perform(.read, on: item) }
         case .snooze:
             isSnoozing = true
         case .unsnooze:
@@ -398,7 +400,8 @@ struct ItemActionButtons: View {
     var body: some View {
         if let item {
             ItemActions(item: item) { run in
-                controls(ItemButton.buttons(for: item), run: run)
+                // Opening the page reads the item, so only its row offers it.
+                controls(ItemButton.buttons(for: item).filter { $0 != .read }, run: run)
             }
         } else {
             controls([], run: { _ in })

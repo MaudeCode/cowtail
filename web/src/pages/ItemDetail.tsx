@@ -1,16 +1,25 @@
 import { useQuery } from "@tanstack/react-query";
+import { useEffect, useRef } from "react";
 import { useParams } from "react-router-dom";
 
 import ItemDetailContent from "../components/items/ItemDetailContent";
 import { QuickMute } from "../components/items/SenderControls";
 import SenderTitle from "../components/items/SenderTitle";
 import { QueryError } from "../components/ui";
-import { itemQuery } from "../lib/queries";
+import { itemQuery, useItemAction } from "../lib/queries";
 
 // Answer first: sender, time, title and body, where the item stands, then the rest.
 export default function ItemDetail() {
   const { id = "" } = useParams();
-  const { data, error } = useQuery(itemQuery(id));
+  const { data, error, isFetchedAfterMount } = useQuery(itemQuery(id));
+  const { mutate, isError: readFailed } = useItemAction(id);
+  const opened = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    if (!data || !isFetchedAfterMount || opened.current === id) return;
+    opened.current = id;
+    // Opening the page reads the item, as opening its message does.
+    if (data.item.availableActions?.some(({ type }) => type === "read")) mutate({ type: "read" });
+  }, [id, data, isFetchedAfterMount, mutate]);
   if (error) return <QueryError error={error} />;
   if (!data) return null;
   const { item } = data;
@@ -29,7 +38,7 @@ export default function ItemDetail() {
           </p>
         )}
       </SenderTitle>
-      <ItemDetailContent detail={data} />
+      <ItemDetailContent detail={data} offersRead={readFailed} />
     </article>
   );
 }

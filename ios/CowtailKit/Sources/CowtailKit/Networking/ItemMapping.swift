@@ -154,6 +154,7 @@ extension CowtailAPI {
         switch action {
         case .ItemAction(let declared): makeAction(declared)
         case .case2: .unsnooze
+        case .case3: .read
         }
     }
 
@@ -314,6 +315,8 @@ extension CowtailAPI {
             .case6(.init(_type: .reply, text: text))
         case .unsnooze:
             .case7(.init(_type: .unsnooze))
+        case .read:
+            .case8(.init(_type: .read))
         }
     }
 

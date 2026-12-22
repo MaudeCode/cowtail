@@ -84,20 +84,20 @@ export const providersQuery = queryOptions({
 export const inboxQuery = queryOptions({
   queryKey: ["inbox"],
   queryFn: async ({ client }) =>
-    withPendingSnoozes(client, await api("/api/items/inbox", itemInboxResponseSchema)),
+    withPendingActions(client, await api("/api/items/inbox", itemInboxResponseSchema)),
   refetchInterval: LIVE_REFRESH_MS,
 });
 
-type SnoozeAction = Extract<ItemActionRequest, { type: "snooze" | "unsnooze" }>;
-type PendingSnooze = { itemId: string; action: SnoozeAction };
+type InboxAction = Extract<ItemActionRequest, { type: "read" | "snooze" | "unsnooze" }>;
+type PendingInboxAction = { itemId: string; action: InboxAction };
 
-// Snoozes and unsnoozes sent and not yet answered, per query client, oldest first.
-const pendingSnoozes = new WeakMap<QueryClient, Set<PendingSnooze>>();
+// Reads, snoozes and unsnoozes sent and not yet answered, per query client, oldest first.
+const pendingInboxActions = new WeakMap<QueryClient, Set<PendingInboxAction>>();
 
-function withPendingSnoozes(client: QueryClient, inbox: ItemInboxResponse) {
+function withPendingActions(client: QueryClient, inbox: ItemInboxResponse) {
   let shown = inbox;
-  for (const { itemId, action } of pendingSnoozes.get(client) ?? []) {
-    shown = showSnoozeInInbox(shown, itemId, action) ?? shown;
+  for (const { itemId, action } of pendingInboxActions.get(client) ?? []) {
+    shown = showActionInInbox(shown, itemId, action) ?? shown;
   }
   return shown;
 }
@@ -351,25 +351,40 @@ function sectionsWithout(inbox: ItemInboxResponse, itemId: string): Sections {
   };
 }
 
-// The owner's snooze or unsnooze, shown at once: the item moves into Upcoming at its return
-// time, or back to the section the server said it returns to. Undefined when the inbox does
-// not list the item, or already shows the write's result: a poll can read the server's result
-// before the reply, and that result keeps the server's own fields.
-export function showSnoozeInInbox(
+// The owner's read, snooze or unsnooze, shown at once: a read report leaves the inbox and a read
+// alert joins the open ones until it recovers, a snoozed item moves into Upcoming at its return
+// time, and an unsnoozed one goes back to the section the server said it returns to. Undefined
+// when the inbox does not list the item, or already shows the write's result: a poll can read the
+// server's result before the reply, and that result keeps the server's own fields.
+export function showActionInInbox(
   inbox: ItemInboxResponse,
   itemId: string,
-  action: SnoozeAction,
+  action: InboxAction,
 ): ItemInboxResponse | undefined {
   const item = inboxSections
     .flatMap((section) => inbox[section] ?? [])
     .find((entry) => entry.id === itemId);
   if (!item) return undefined;
   const applied =
-    action.type === "snooze"
-      ? item.state === "snoozed" && item.snoozedUntil === action.until
-      : item.state !== "snoozed";
+    action.type === "read"
+      ? item.state === "acked"
+      : action.type === "snooze"
+        ? item.state === "snoozed" && item.snoozedUntil === action.until
+        : item.state !== "snoozed";
   if (applied) return undefined;
   const sections = sectionsWithout(inbox, itemId);
+  if (action.type === "read") {
+    if (item.alertId) {
+      sections.withHermes.unshift({
+        ...item,
+        state: "acked",
+        standing: "read",
+        needsOwner: false,
+        availableActions: item.availableActions?.filter(({ type }) => type !== "read"),
+      });
+    }
+    return withSections(inbox, sections);
+  }
   // Snoozed, it offers Unsnooze until the server's own list replaces this one.
   const others = (item.availableActions ?? []).filter((offered) => offered.type !== "unsnooze");
   if (action.type === "snooze") {
@@ -414,7 +429,11 @@ export function restoreItemInInbox(
 }
 
 const itemActionKey = (itemId: string) => ["itemAction", itemId];
-const lists = [["inbox"], ["items"], ["stats"]];
+const lists = [["inbox"], ["items"], ["stats"], ["mailbox"]];
+
+// Reading a message can clear its item, and reading an item reads its message.
+export const refetchAfterRead = (client: QueryClient) =>
+  Promise.all([["item"], ...lists].map((queryKey) => client.invalidateQueries({ queryKey })));
 
 // Writes in flight, per query client and kind of write.
 const writesInFlight = new WeakMap<QueryClient, Map<string, number>>();
@@ -433,7 +452,7 @@ function lastWriteSettled(client: QueryClient, kind: string) {
   return left === 0;
 }
 
-// The owner acts on an item. A snooze or unsnooze shows its result at once; a refusal puts
+// The owner acts on an item. A read, snooze or unsnooze shows its result at once; a refusal puts
 // that item back, and any other failure waits for the reread to show what the server kept.
 // The lists are reread once the last item action in flight settles, so a reply cannot pull
 // back another item whose write is still on its way. Every other result (the item's new
@@ -453,21 +472,22 @@ export function useItemAction(itemId: string) {
       }),
     onMutate: async (action) => {
       startWrite(client, "itemAction");
-      if (action.type !== "snooze" && action.type !== "unsnooze") return undefined;
+      if (action.type !== "read" && action.type !== "snooze" && action.type !== "unsnooze")
+        return undefined;
       const pending = { itemId, action };
-      const sent = pendingSnoozes.get(client) ?? new Set<PendingSnooze>();
-      pendingSnoozes.set(client, sent.add(pending));
+      const sent = pendingInboxActions.get(client) ?? new Set<PendingInboxAction>();
+      pendingInboxActions.set(client, sent.add(pending));
       await client.cancelQueries({ queryKey: inboxQuery.queryKey });
       const before = client.getQueryData(inboxQuery.queryKey);
-      const shown = before && showSnoozeInInbox(before, itemId, action);
+      const shown = before && showActionInInbox(before, itemId, action);
       if (shown) client.setQueryData(inboxQuery.queryKey, shown);
       return { before, pending };
     },
     onSuccess: (_reply, _action, context) => {
-      if (context?.pending) pendingSnoozes.get(client)?.delete(context.pending);
+      if (context?.pending) pendingInboxActions.get(client)?.delete(context.pending);
     },
     onError: (error, _action, context) => {
-      if (context?.pending) pendingSnoozes.get(client)?.delete(context.pending);
+      if (context?.pending) pendingInboxActions.get(client)?.delete(context.pending);
       const refused = error instanceof ApiError && error.status >= 400 && error.status < 500;
       const before = context?.before;
       if (refused && before) {

@@ -17,7 +17,7 @@ import { internalAction, internalMutation } from "./_generated/server";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
 import { directPush, type ApnsDelivery, type ApsExtras } from "./apns";
 import { appendItemEvent, ownerBadgeCount, type ItemDeliveryReason } from "./items";
-import { itemIsLive, itemTitle, itemStandingOf, messageBrief } from "./itemModel";
+import { awaitsResponse, itemIsLive, itemTitle, itemStandingOf, messageBrief } from "./itemModel";
 import { coveringWindow } from "./maintenance";
 import {
   effectivePreferences,
@@ -43,11 +43,12 @@ const interruptionLevels = {
   whenever: "passive",
 } as const satisfies Record<ItemUrgency, ApsExtras["interruptionLevel"]>;
 
-// Every category offers Acknowledge and Snooze. Only a question its producer takes a reply to
-// gets Reply; any other question is acknowledged like a notice.
+// Every category offers Snooze. Only an item whose sender waits for a response offers
+// Acknowledge, and only a question its producer takes a reply to gets Reply.
 export function itemCategory(
-  item: Pick<PushItem, "kind" | "actions" | "approvalNeedsAuth">,
+  item: Pick<PushItem, "kind" | "actions" | "replyTo" | "approvalNeedsAuth">,
 ): ItemNotificationCategory {
+  if (!awaitsResponse(item)) return "ITEM_NOTICE";
   if (item.kind === "approval") {
     return item.approvalNeedsAuth ? "ITEM_APPROVAL_AUTH" : "ITEM_APPROVAL";
   }
@@ -77,6 +78,7 @@ type PushItem = Pick<
   | "message"
   | "mailboxId"
   | "actions"
+  | "replyTo"
 > & {
   sourceInfo: SourceInfo;
   approvalNeedsAuth?: boolean;

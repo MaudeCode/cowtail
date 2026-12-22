@@ -15,6 +15,7 @@ import { formatDuration, formatShortDate } from "../../lib/format";
 import {
   outcomeTone,
   standingPresentation,
+  stateLabel,
   stateTone,
   urgencyTone,
 } from "../../lib/itemPresentation";
@@ -56,9 +57,12 @@ function Finding({ label, text }: { label: string; text: string }) {
 
 // Where the item stands, in the server's word: what Hermes is doing or found and did, its
 // facts as chips, and what the owner can do now.
-function Standing({ item }: { item: ItemRecord }) {
+function Standing({ item, offersRead }: { item: ItemRecord; offersRead: boolean }) {
   const standing = item.standing && standingPresentation[item.standing];
   const result = item.investigationResult;
+  const availableActions = item.availableActions?.filter(
+    ({ type }) => offersRead || type !== "read",
+  );
   return (
     <section className="mt-5 grid gap-2.5 border-y border-line py-3">
       {standing && (
@@ -89,8 +93,8 @@ function Standing({ item }: { item: ItemRecord }) {
             </Badge>
           )}
           {/* The heading already says how a finished item ended. */}
-          {item.state !== "open" && !item.outcome && item.state !== item.standing && (
-            <Badge tone={stateTone[item.state]}>{item.state}</Badge>
+          {item.state !== "open" && !item.outcome && stateLabel(item) !== item.standing && (
+            <Badge tone={stateTone[item.state]}>{stateLabel(item)}</Badge>
           )}
           {item.occurrenceCount > 1 && <Badge>{`${item.occurrenceCount} times`}</Badge>}
           {item.incident && (
@@ -106,7 +110,7 @@ function Standing({ item }: { item: ItemRecord }) {
             </Link>
           )}
         </div>
-        <ItemActions item={item} />
+        <ItemActions item={{ ...item, availableActions }} />
       </div>
     </section>
   );
@@ -173,10 +177,13 @@ function MetricGraphSection({ id }: { id: string }) {
 export default function ItemDetailContent({
   detail,
   showsBody = true,
+  offersRead = false,
 }: {
   detail: ItemGetResponse;
   // The message page has already shown its own body.
   showsBody?: boolean;
+  // Opening the page reads the item, so it offers Read only when that failed.
+  offersRead?: boolean;
 }) {
   const { item, events, fixes = [], priorOccurrences = [] } = detail;
   const context = (item.contextOrder ?? Object.keys(item.context)).flatMap((key) =>
@@ -187,7 +194,7 @@ export default function ItemDetailContent({
       {showsBody && item.body && (
         <p className="my-4 whitespace-pre-wrap text-base [overflow-wrap:anywhere]">{item.body}</p>
       )}
-      <Standing item={item} />
+      <Standing item={item} offersRead={offersRead} />
       <LinkButtons links={item.links} />
       {context.length > 0 && (
         <Section label="Details">

@@ -21,7 +21,7 @@ This repo contains five projects:
 ## Features
 
 - **Signed-in web app** — the owner signs in with Pocket ID; without a session every page shows the login page, and item, alert and fix reads answer only the owner's session or a service token
-- **Home** — what needs the owner, with Approve, Deny, Reply, Acknowledge and Snooze, what Hermes is on, what is snoozed, and cluster health; handled items are in History, which opens on the last 24 hours
+- **Home** — what needs the owner, with Approve, Deny, Reply, Acknowledge, Mark read and Snooze, what Hermes is on, what is snoozed, and cluster health; handled items are in History, which opens on the last 24 hours
 - **Cluster** — the alert pipeline's Watchdog state, node CPU/memory and readiness, Ceph storage, firing alerts by namespace, 7-day volume and the noisiest alerts
 - **History** — outcome mix, time to resolve and noise rate over an item log grouped by day, with each item's fix; the filter lives in the address (`/history?q=&source=&kind=&outcome=&range=&from=&to=`) and opens on the last 24 hours
 - **Item detail** — the item's timeline, details, links and linked fix at `/items/:id`
@@ -193,7 +193,15 @@ Use a new key for each event and reuse it for retries. A successful response mea
 
 ### Clearing notifications
 
-The iPhone app icon and Inbox count unread messages across senders, including silent and muted messages. The number inside Activity counts pending work. Reading a request leaves its decision open. Acknowledge it in Activity to take it out of Needs you without answering it.
+The iPhone app icon and Inbox count unread messages across senders, including silent and muted messages. The number inside Activity counts pending work.
+
+What clears an item depends on whether its sender waits for you:
+
+- A sender that waits for a response, such as an approval, a question or a Hermes cron failure, keeps its item open until you respond. Reading it changes nothing. Acknowledge takes it out of Needs you without answering it.
+- Every other report is cleared by reading it: open it, mark it read, or dismiss its notification.
+- An alert stays open while Hermes works on it. Reading it clears it once Hermes escalates it or fails, and a recovery clears it at any time. A new investigation opens it again.
+
+Snooze is available on all of them, also after reading.
 
 Hold the app icon and choose **Mark All as Read** to clear the Inbox across senders. Open **Unread Messages** or **Needs You** to review a subset. In an expanded notification, **Mark Batch as Read** covers only the announced batch. **Mute Sender for 1h** honors the urgent exception and leaves longer mutes in place. iOS reports explicit dismissals but does not report a temporary banner being flicked away.
 

@@ -671,6 +671,66 @@ final class CowtailStoreTests: XCTestCase {
         XCTAssertEqual(store.actionErrors[soon.id], "The item is not snoozed")
     }
 
+    func testAReadItemLeavesTheInboxAtOnceAndARefusalPutsItBack() async {
+        var report = approval
+        report.availableActions = [.read, .snooze]
+        let api = FakeItemAPI(inbox: ItemInbox(needsYou: [report], withHermes: []))
+        let store = store(api: api)
+        await store.refresh()
+        await api.hold(itemID: report.id)
+
+        let read = Task { await store.perform(.read, on: report) }
+        await api.waitUntilHeld()
+        XCTAssertEqual(store.inbox?.counts, ItemInbox.Counts(needsYou: 0, withHermes: 0, upcoming: 0))
+        // A poll while the read is on its way keeps it gone.
+        await store.refresh()
+        XCTAssertEqual(store.inbox?.needsYou, [])
+        await api.releaseHeld(with: CowtailAPIError.refused("The item is closed"))
+        await read.value
+
+        XCTAssertEqual(store.inbox?.needsYou.map(\.id), [report.id])
+    }
+
+    func testReadingAnOpenedItemNeverHoldsBackTheOwnersSnooze() async {
+        var report = approval
+        report.availableActions = [.read, .snooze]
+        let api = FakeItemAPI(inbox: ItemInbox(needsYou: [report], withHermes: []))
+        let store = store(api: api)
+        await store.refresh()
+        await api.hold(itemID: report.id)
+
+        let read = Task { await store.readOpened(report) }
+        await api.waitUntilHeld()
+        await store.perform(.snooze(until: Date(timeIntervalSince1970: 1_800_003_600)), on: report)
+        await api.releaseHeld(with: URLError(.networkConnectionLost))
+
+        let sent = await api.sentActions.map(\.1)
+        XCTAssertEqual(sent, [.snooze(until: Date(timeIntervalSince1970: 1_800_003_600))])
+        // The page sends a failed read again with its next load, and shows no error for it.
+        let landed = await read.value
+        XCTAssertFalse(landed)
+        XCTAssertNil(store.actionErrors[report.id])
+    }
+
+    func testAReadAlertStaysListedUntilItRecovers() {
+        let alert = Item(
+            id: "alert-item",
+            source: "alertmanager",
+            kind: .alert,
+            urgency: .now,
+            needsOwner: true,
+            title: "PodCrashLooping",
+            availableActions: [.read, .snooze],
+            alertID: "alert-1",
+            createdAt: Date(timeIntervalSince1970: 1_800_000_000)
+        )
+
+        let shown = ItemInbox(needsYou: [alert], withHermes: []).showing(.read, on: alert)
+
+        XCTAssertEqual(shown.counts, ItemInbox.Counts(needsYou: 0, withHermes: 1, upcoming: 0))
+        XCTAssertEqual(shown.withHermes.first?.standing, .read)
+    }
+
     func testHistoryReadsPastPagesTheFiltersEmptied() async {
         let older = Item(
             id: "older",

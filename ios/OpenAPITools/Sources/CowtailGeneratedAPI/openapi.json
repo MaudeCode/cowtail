@@ -1349,6 +1349,7 @@
               "investigating",
               "investigation-failed",
               "needs-owner",
+              "read",
               "open",
               "acked",
               "snoozed",
@@ -1675,6 +1676,20 @@
             "required": [
               "type"
             ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "read"
+                ]
+              }
+            },
+            "required": [
+              "type"
+            ]
           }
         ]
       },
@@ -1839,6 +1854,20 @@
                 "type": "string",
                 "enum": [
                   "unsnooze"
+                ]
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "read"
                 ]
               }
             },

@@ -82,6 +82,7 @@ export const standingPresentation: Record<ItemStanding, { label: string; tone: T
   "needs-owner": { label: "Needs you", tone: "today" },
   open: { label: "Open", tone: "muted" },
   acked: { label: "Acknowledged", tone: "info" },
+  read: { label: "Read", tone: "muted" },
   snoozed: { label: "Snoozed", tone: "muted" },
   resolved: { label: "Resolved", tone: "ok" },
   expired: { label: "Expired", tone: "muted" },
@@ -166,11 +167,16 @@ export function answerResult(answer: HermesRecentAnswer["answer"]): { label: str
   }
 }
 
+// An item's state in a word. The server keeps an item that reading cleared as acked.
+export function stateLabel({ state, standing }: ItemRecord) {
+  return standing === "read" ? "read" : state;
+}
+
 // How a closed item ended: its outcome, or its state when it has none.
 export function itemResult(item: ItemRecord): { label: string; tone: Tone } {
   return item.outcome
     ? { label: item.outcome, tone: outcomeTone[item.outcome] }
-    : { label: item.state, tone: stateTone[item.state] };
+    : { label: stateLabel(item), tone: stateTone[item.state] };
 }
 
 function text(value: unknown) {

@@ -51,9 +51,11 @@ struct MessageDetailView: View {
             await senders
         }
         await item
-        // A message opened from a notification names its item only once it has loaded.
-        if listedItemID == nil {
-            await loadItem(mailbox.message(id)?.itemID)
+        // A message opened from a notification names its item only once it has loaded, and an item
+        // read beside its message can predate the write that cleared it.
+        let itemID = mailbox.message(id)?.itemID
+        if listedItemID == nil || itemID.flatMap({ store.details[$0] })?.item.availableActions.contains(.read) == true {
+            await loadItem(itemID)
         }
     }
 

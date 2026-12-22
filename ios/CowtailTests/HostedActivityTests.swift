@@ -35,8 +35,8 @@ final class HostedActivityTests: XCTestCase {
         screen.assertVisible(["text.inbox.error"])
     }
 
-    func testAcknowledgeMovesAlertToHermes() async throws {
-        try await assertAction(.ack, itemID: "alert-crashloop", startsIn: \.needsYou, endsIn: "Hermes is on it")
+    func testReadingAnEscalatedAlertMovesItToHermes() async throws {
+        try await assertAction(.read, itemID: "alert-crashloop", startsIn: \.needsYou, endsIn: "Hermes is on it")
     }
 
     func testApproveMovesApprovalToHermes() async throws {

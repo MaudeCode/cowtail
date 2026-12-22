@@ -21,6 +21,7 @@ import { insertAlert, patchAlert } from "./alerts";
 
 const NOW = Date.UTC(2026, 11, 3, 12, 0, 0);
 const SERVICE = "service-token";
+const WORKER = "worker-token";
 const OWNER = "owner-user";
 
 const createOrCoalesceForAlert = makeFunctionReference<
@@ -44,7 +45,11 @@ const readHandledMessages = makeFunctionReference<
 
 beforeEach(() => {
   vi.useFakeTimers({ now: NOW });
-  stubEnv({ PUSH_API_BEARER_TOKEN: SERVICE, COWTAIL_OWNER_USER_ID: OWNER });
+  stubEnv({
+    PUSH_API_BEARER_TOKEN: SERVICE,
+    COWTAIL_WORKER_TOKEN: WORKER,
+    COWTAIL_OWNER_USER_ID: OWNER,
+  });
 });
 
 afterEach(() => {
@@ -76,7 +81,7 @@ async function messageFor(t: Backend, itemId: string) {
   return (await inbox(t)).messages.find((message) => message.itemId === itemId)!;
 }
 
-async function ownerAction(t: Backend, itemId: string, type: "ack" | "snooze") {
+async function ownerAction(t: Backend, itemId: string, type: "ack" | "read" | "snooze") {
   const response = await request(t, `/api/me/items/${itemId}/actions`, {
     method: "POST",
     bearer: await owner(t),
@@ -249,18 +254,125 @@ describe("handled items", () => {
   });
 });
 
+describe("reading a message", () => {
+  const createWith = async (t: Backend, body: Record<string, unknown>) => {
+    const response = await request(t, "/api/items", {
+      method: "POST",
+      bearer: WORKER,
+      body: { source: "hermes", kind: "failure", urgency: "now", title: "Job failed", ...body },
+    });
+    return itemCreateResponseSchema.parse(response.json).id;
+  };
+  const item = async (t: Backend, id: string) => {
+    const response = await request(t, `/api/items/${id}`, { bearer: SERVICE });
+    return itemGetResponseSchema.parse(response.json).item;
+  };
+  const readAll = async (t: Backend) => {
+    const response = await request(t, "/api/me/messages/read", {
+      method: "PUT",
+      bearer: await owner(t),
+      body: { before: Date.now() },
+    });
+    expect(response.status).toBe(200);
+  };
+
+  test.each([
+    [
+      "one message",
+      async (t: Backend, id: string) => markRead(t, (await messageFor(t, id)).id, true),
+    ],
+    ["every message", (t: Backend) => readAll(t)],
+    ["its item", (t: Backend, id: string) => ownerAction(t, id, "read")],
+  ])("clears a report nobody waits on, read through %s", async (_, read) => {
+    const t = await newBackendWithSources("cron");
+    const id = await createWith(t, {});
+    expect(await item(t, id)).toMatchObject({ standing: "needs-owner", needsOwner: true });
+
+    await read(t, id);
+
+    expect(await item(t, id)).toMatchObject({
+      state: "acked",
+      standing: "read",
+      needsOwner: false,
+      availableActions: [{ type: "snooze" }],
+    });
+    const page = await inbox(t);
+    expect(page.badge).toBe(0);
+    expect(page.messages[0]).toMatchObject({ unread: false, itemStatus: "handled" });
+  });
+
+  test.each([
+    ["an approval", { kind: "approval", actions: [{ type: "approve" }, { type: "deny" }] }],
+    ["a failure its sender wants confirmed", { actions: [{ type: "ack" }], replyTo: { job: "1" } }],
+  ])("leaves %s open until the owner responds", async (_, body) => {
+    const t = await newBackendWithSources("cron");
+    const id = await createWith(t, body);
+
+    await markRead(t, (await messageFor(t, id)).id, true);
+
+    expect(await item(t, id)).toMatchObject({ state: "open", needsOwner: true });
+    expect((await item(t, id)).availableActions).toContainEqual({ type: "ack" });
+    expect(await messageFor(t, id)).toMatchObject({ unread: false, itemStatus: "needs_you" });
+  });
+
+  test("clears an alert only once Hermes needs the owner, and a new investigation reopens it", async () => {
+    const t = await newBackendWithSources("cron");
+    const writer = { actor: "test", now: NOW };
+    const alertId = await t.run((ctx) => insertAlert(ctx, alertFields(), writer));
+    const id = (await rows(t, "items"))[0]._id;
+    const readMessage = async () => markRead(t, (await messageFor(t, id)).id, true);
+
+    // Hermes is still on it: only the message is read.
+    await readMessage();
+    expect(await item(t, id)).toMatchObject({ state: "open", needsOwner: false });
+
+    // Its finding is news.
+    await t.run((ctx) => patchAlert(ctx, alertId, { outcome: "escalated" }, writer));
+    expect(await messageFor(t, id)).toMatchObject({ unread: true, itemStatus: "needs_you" });
+    await readMessage();
+    expect(await item(t, id)).toMatchObject({ state: "acked", standing: "read" });
+
+    await t.run((ctx) => patchAlert(ctx, alertId, { outcome: "recorded" }, writer));
+    expect(await item(t, id)).toMatchObject({ state: "open", needsOwner: false });
+    await t.run((ctx) => patchAlert(ctx, alertId, { outcome: "escalated" }, writer));
+    expect(await item(t, id)).toMatchObject({ state: "open", needsOwner: true });
+    expect((await inbox(t)).badge).toBe(1);
+  });
+
+  test("clears an item back from a snooze, which returns it unread", async () => {
+    const t = await newBackendWithSources("cron");
+    const id = await createWith(t, {});
+    await markRead(t, (await messageFor(t, id)).id, true);
+    await ownerAction(t, id, "snooze");
+    const unsnooze = await request(t, `/api/me/items/${id}/actions`, {
+      method: "POST",
+      bearer: await owner(t),
+      body: { type: "unsnooze" },
+    });
+    expect(unsnooze.status).toBe(200);
+    expect(await messageFor(t, id)).toMatchObject({ unread: true, itemStatus: "needs_you" });
+
+    await markRead(t, (await messageFor(t, id)).id, true);
+
+    expect((await item(t, id)).state).toBe("acked");
+  });
+});
+
 describe("the handled-message backfill", () => {
-  test("reads unread messages whose item was already handled, once", async () => {
+  test("reads messages whose item was handled and clears items whose message was read, once", async () => {
     const t = await newBackendWithSources("cron");
     const handled = await createItem(t, "Backup finished");
     const open = await createItem(t, "Disk filling");
+    const readOpen = await createItem(t, "Release finished");
     await ownerAction(t, handled, "ack");
     // The state from before items read their messages: handled, yet unread and counted.
     await t.run(async (ctx) => {
       const item = (await ctx.db.get(ctx.db.normalizeId("items", handled)!))!;
       await ctx.db.patch(item.mailboxId!, { read: false, itemHandled: undefined });
       const account = (await ctx.db.query("mailboxAccounts").first())!;
-      await ctx.db.patch(account._id, { unread: account.unread + 1 });
+      const read = (await ctx.db.get(ctx.db.normalizeId("items", readOpen)!))!;
+      await ctx.db.patch(read.mailboxId!, { read: true });
+      await ctx.db.patch(account._id, { unread: account.unread });
     });
     expect((await inbox(t)).badge).toBe(2);
 
@@ -268,7 +380,8 @@ describe("the handled-message backfill", () => {
     const page = await inbox(t);
     expect(page.badge).toBe(1);
     expect((await messageFor(t, handled)).unread).toBe(false);
-    expect((await messageFor(t, open)).unread).toBe(true);
+    expect(await messageFor(t, open)).toMatchObject({ unread: true, itemStatus: "in_progress" });
+    expect(await messageFor(t, readOpen)).toMatchObject({ itemStatus: "handled" });
 
     const before = await rows(t, "mailboxMessages");
     expect(await t.mutation(readHandledMessages, {})).toEqual({ read: 0, isDone: true });

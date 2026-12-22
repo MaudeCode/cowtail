@@ -113,6 +113,30 @@ describe("item ingest", () => {
     expect(second.id).not.toBe(first.id);
   });
 
+  test("a report repeated after the owner read it is news, and one still unread is a repeat", async () => {
+    const t = await newBackendWithSources("cron");
+    const body = {
+      source: "cron",
+      kind: "failure",
+      urgency: "now",
+      title: "Backup failed",
+      dedupeKey: "backup",
+    };
+    const first = await createItem(t, body);
+    expect(await createItem(t, body)).toMatchObject({ id: first.id, created: false });
+    await request(t, `/api/me/items/${first.id}/actions`, {
+      method: "POST",
+      bearer: await seedSession(t, OWNER),
+      body: { type: "read" },
+    });
+
+    const again = await createItem(t, body);
+
+    expect(again).toMatchObject({ created: true, occurrenceCount: 1 });
+    expect((await getItem(t, first.id)).item.state).toBe("resolved");
+    expect((await getItem(t, again.id)).item.needsOwner).toBe(true);
+  });
+
   test("a producer posts progress, then resolves its item", async () => {
     const t = await newBackendWithSources("cron");
     const { id } = await createItem(t, {
@@ -208,7 +232,7 @@ describe("owner actions", () => {
       request(t, `/api/me/items/${id}/actions`, { method: "POST", bearer, body });
   }
 
-  test("the owner acks, then snoozes, an item and both land on its timeline", async () => {
+  test("the owner reads, then snoozes, an item and both land on its timeline", async () => {
     const t = await newBackendWithSources("cron");
     const act = await ownerActions(t);
     const { id } = await createItem(t, {
@@ -218,11 +242,12 @@ describe("owner actions", () => {
       title: "KubePodCrashLooping",
     });
 
-    const acked = await act(id, { type: "ack" });
+    const read = await act(id, { type: "read" });
     const snoozed = await act(id, { type: "snooze", until: NOW + 3_600_000 });
 
-    expect(itemResponseSchema.parse(acked.json).item).toMatchObject({
+    expect(itemResponseSchema.parse(read.json).item).toMatchObject({
       state: "acked",
+      standing: "read",
       needsOwner: false,
     });
     expect(itemResponseSchema.parse(snoozed.json).item).toMatchObject({
@@ -233,7 +258,6 @@ describe("owner actions", () => {
     const timeline = await getItem(t, id);
     expect(timeline.events.map((event) => [event.type, event.actor])).toEqual([
       ["created", "alertmanager"],
-      ["action_taken", OWNER],
       ["state_changed", OWNER],
       ["action_taken", OWNER],
       ["state_changed", OWNER],
@@ -269,7 +293,7 @@ describe("owner actions", () => {
     expectTimelineReplaysState(timeline);
   });
 
-  test("an open item its producer gave no actions offers Acknowledge and Snooze in every response", async () => {
+  test("an open item its producer gave no actions offers Read and Snooze in every response", async () => {
     const t = await newBackendWithSources("cron");
     const bearer = await seedSession(t, OWNER);
     const { id } = await createItem(t, {
@@ -282,7 +306,7 @@ describe("owner actions", () => {
     const inbox = itemInboxResponseSchema.parse(
       (await request(t, "/api/items/inbox", { bearer })).json,
     );
-    const offered = [{ type: "ack" }, { type: "snooze" }];
+    const offered = [{ type: "read" }, { type: "snooze" }];
     expect((await getItem(t, id)).item.availableActions).toEqual(offered);
     expect((await listItems(t)).map((item) => item.availableActions)).toEqual([offered]);
     expect(inbox.needsYou.map((item) => item.availableActions)).toEqual([offered]);
@@ -582,12 +606,12 @@ describe("inbox", () => {
 
     const approval = await item("Restart ingress in edge?", "approval");
     const working = await item("Nightly backup verify failed", "failure");
-    const acked = await item("Disk at 90%", "failure", "now");
+    const read = await item("Disk at 90%", "failure", "now");
     vi.advanceTimersByTime(1_000);
-    await request(t, `/api/me/items/${acked.id}/actions`, {
+    await request(t, `/api/me/items/${read.id}/actions`, {
       method: "POST",
       bearer,
-      body: { type: "ack" },
+      body: { type: "read" },
     });
     const today = await item("Certificate renewed", "fyi");
     await resolve(today.id);
@@ -615,11 +639,11 @@ describe("inbox", () => {
       ["ok", "counts", "needsYou", "withHermes", "upcoming", "badge", "liveItemIds"].toSorted(),
     );
     const inbox = itemInboxResponseSchema.parse(response.json);
-    expect(inbox.counts).toEqual({ needsYou: 1, withHermes: 2, upcoming: 2 });
+    expect(inbox.counts).toEqual({ needsYou: 1, withHermes: 1, upcoming: 2 });
     const ids = (items: { id: string }[] = []) => items.map((entry) => entry.id);
     expect([ids(inbox.needsYou), ids(inbox.withHermes), ids(inbox.upcoming)]).toEqual([
       [approval.id],
-      [acked.id, working.id],
+      [working.id],
       [reminder.id, monday.id],
     ]);
     // The badge counts what needs the owner; every open item keeps its notification, the

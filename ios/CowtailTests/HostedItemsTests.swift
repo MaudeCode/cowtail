@@ -61,7 +61,7 @@ final class HostedItemsTests: XCTestCase {
             .environment(UITestScenario.fixtureMailbox(.inboxPopulated))
             .environmentObject(router))
         defer { screen.close() }
-        let actions = ["button.item.ack.alert-crashloop", "button.item.snooze.alert-crashloop", "button.reader.actions"]
+        let actions = ["button.item.snooze.alert-crashloop", "button.reader.actions"]
         screen.assertVisible(["area.item.actions"] + actions)
         // On cold launch the buttons appear before UIKit lays out the tab bar.
         var barFrame: CGRect?

@@ -39,7 +39,7 @@ final class AccessibilityAuditTests: XCTestCase {
         XCTAssertTrue(row.waitForExistence(timeout: 10))
         row.tap()
 
-        for action in ["button.item.ack.alert-crashloop", "button.item.snooze.alert-crashloop", "button.reader.actions"] {
+        for action in ["button.item.snooze.alert-crashloop", "button.reader.actions"] {
             let button = app.buttons[action]
             XCTAssertTrue(button.waitForExistence(timeout: 10), action)
             XCTAssertGreaterThanOrEqual(button.frame.width, 44, action)
