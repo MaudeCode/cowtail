@@ -72,8 +72,6 @@ struct HistoryFilter: Hashable, Sendable {
 struct ActionFeedback: Equatable {
     let id = UUID()
     let succeeded: Bool
-    /// The app sent it, not a control the owner pressed, so it plays nothing.
-    var isSilent = false
 }
 
 struct InboxSnapshot: Codable {
@@ -556,11 +554,28 @@ final class CowtailStore {
         await reloadInbox(sessionToken: token)
     }
 
+    /// Reads an item its page has opened. No control started it, so it plays no haptic and shows no
+    /// error, and it never holds back an action the owner takes meanwhile: that one rereads the
+    /// item and the inbox itself. False when the item may still be unread.
+    func readOpened(_ item: Item) async -> Bool {
+        guard let token = await sessionToken() else { return false }
+        do {
+            _ = try await api.performItemAction(itemID: item.id, request: .read, authenticated: nil, sessionToken: token)
+        } catch {
+            logger.error("reading an opened item failed: \(String(describing: error), privacy: .public)")
+            return false
+        }
+        guard !itemIDsInFlight.contains(item.id) else { return true }
+        await loadDetail(itemID: item.id)
+        await reloadInbox(sessionToken: token)
+        return true
+    }
+
     /// Shows the action's result at once, then keeps it or rolls it back on the server's word.
-    func perform(_ request: ItemActionRequest, on item: Item, silently: Bool = false) async {
+    func perform(_ request: ItemActionRequest, on item: Item) async {
         guard !unconfirmedItemIDs.contains(item.id) else {
             actionErrors[item.id] = Self.unconfirmedMessage
-            actionFeedback = ActionFeedback(succeeded: false, isSilent: silently)
+            actionFeedback = ActionFeedback(succeeded: false)
             return
         }
         // Held from before the first suspension, so a second tap cannot overtake this write.
@@ -568,7 +583,7 @@ final class CowtailStore {
         var succeeded = false
         defer {
             itemIDsInFlight.remove(item.id)
-            actionFeedback = ActionFeedback(succeeded: succeeded, isSilent: silently)
+            actionFeedback = ActionFeedback(succeeded: succeeded)
         }
         actionErrors[item.id] = nil
         // The server's word on the item and this device's setting both count; the server

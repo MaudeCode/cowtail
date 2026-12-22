@@ -93,7 +93,7 @@ struct ContentView: View {
         .toolbarBackground(.hidden, for: .navigationBar)
         // Every owner action ends in a success or an error haptic, wherever it started.
         .sensoryFeedback(trigger: store.actionFeedback) { _, feedback in
-            feedback.flatMap { $0.isSilent ? nil : $0.succeeded ? .success : .error }
+            feedback.map { $0.succeeded ? .success : .error }
         }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active {

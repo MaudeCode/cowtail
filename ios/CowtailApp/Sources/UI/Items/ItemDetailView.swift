@@ -57,7 +57,12 @@ struct ItemDestinationView: View {
               let item = store.details[itemID]?.item else { return }
         opened = itemID
         if item.availableActions.contains(.read) {
-            await store.perform(.read, on: item, silently: true)
+            // Leaving the page does not cancel it. One that failed is sent again by the next load.
+            Task {
+                if await !store.readOpened(item) {
+                    opened = nil
+                }
+            }
         }
     }
 }

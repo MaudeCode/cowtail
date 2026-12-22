@@ -7,10 +7,10 @@ import { item } from "../test/fixtures";
 import { renderWithProviders } from "../test/render";
 import ItemDetail from "./ItemDetail";
 
-const open = (record: ReturnType<typeof item>) => {
+const open = (record: ReturnType<typeof item>, reply: unknown = { ok: true, item: record }) => {
   const api = stubApi({
     "GET /actions/api/items/item-1": { ok: true, item: record, events: [] },
-    "POST /actions/api/me/items/item-1/actions": { ok: true, item: record },
+    "POST /actions/api/me/items/item-1/actions": reply,
   });
   renderWithProviders(
     <Routes>
@@ -33,6 +33,12 @@ test("opening an item that reading clears reads it once and offers no Mark read 
   await screen.findByRole("button", { name: "Snooze" });
   expect(screen.queryByRole("button", { name: "Mark read" })).toBeNull();
   expect(sent("POST")).toHaveLength(1);
+});
+
+test("a read that failed on opening leaves Mark read on the page", async () => {
+  open(item({ availableActions: [{ type: "read" }] }), { status: 503, body: { error: "Later" } });
+
+  await screen.findByRole("button", { name: "Mark read" });
 });
 
 test("opening an item whose sender waits for a response sends nothing and offers Acknowledge", async () => {

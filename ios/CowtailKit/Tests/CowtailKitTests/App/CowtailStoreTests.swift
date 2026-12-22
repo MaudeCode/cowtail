@@ -679,7 +679,7 @@ final class CowtailStoreTests: XCTestCase {
         await store.refresh()
         await api.hold(itemID: report.id)
 
-        let read = Task { await store.perform(.read, on: report, silently: true) }
+        let read = Task { await store.perform(.read, on: report) }
         await api.waitUntilHeld()
         XCTAssertEqual(store.inbox?.counts, ItemInbox.Counts(needsYou: 0, withHermes: 0, upcoming: 0))
         // A poll while the read is on its way keeps it gone.
@@ -689,7 +689,27 @@ final class CowtailStoreTests: XCTestCase {
         await read.value
 
         XCTAssertEqual(store.inbox?.needsYou.map(\.id), [report.id])
-        XCTAssertEqual(store.actionFeedback?.isSilent, true)
+    }
+
+    func testReadingAnOpenedItemNeverHoldsBackTheOwnersSnooze() async {
+        var report = approval
+        report.availableActions = [.read, .snooze]
+        let api = FakeItemAPI(inbox: ItemInbox(needsYou: [report], withHermes: []))
+        let store = store(api: api)
+        await store.refresh()
+        await api.hold(itemID: report.id)
+
+        let read = Task { await store.readOpened(report) }
+        await api.waitUntilHeld()
+        await store.perform(.snooze(until: Date(timeIntervalSince1970: 1_800_003_600)), on: report)
+        await api.releaseHeld(with: URLError(.networkConnectionLost))
+
+        let sent = await api.sentActions.map(\.1)
+        XCTAssertEqual(sent, [.snooze(until: Date(timeIntervalSince1970: 1_800_003_600))])
+        // The page sends a failed read again with its next load, and shows no error for it.
+        let landed = await read.value
+        XCTAssertFalse(landed)
+        XCTAssertNil(store.actionErrors[report.id])
     }
 
     func testAReadAlertStaysListedUntilItRecovers() {

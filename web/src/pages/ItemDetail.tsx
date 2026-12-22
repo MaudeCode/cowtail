@@ -12,7 +12,7 @@ import { itemQuery, useItemAction } from "../lib/queries";
 export default function ItemDetail() {
   const { id = "" } = useParams();
   const { data, error, isFetchedAfterMount } = useQuery(itemQuery(id));
-  const { mutate } = useItemAction(id);
+  const { mutate, isError: readFailed } = useItemAction(id);
   const opened = useRef<string | undefined>(undefined);
   useEffect(() => {
     if (!data || !isFetchedAfterMount || opened.current === id) return;
@@ -38,7 +38,7 @@ export default function ItemDetail() {
           </p>
         )}
       </SenderTitle>
-      <ItemDetailContent detail={data} />
+      <ItemDetailContent detail={data} offersRead={readFailed} />
     </article>
   );
 }
