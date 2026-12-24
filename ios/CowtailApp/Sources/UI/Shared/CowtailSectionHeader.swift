@@ -41,6 +41,7 @@ struct CowtailSectionHeader<Accessory: View>: View {
                 Text(detail)
                     .cowtailFont(13)
                     .foregroundStyle(palette.mutedInk)
+                    .accessibilityIdentifier("section.\(title).detail")
             }
             accessory
         }

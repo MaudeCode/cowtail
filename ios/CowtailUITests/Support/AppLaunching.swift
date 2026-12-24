@@ -1,11 +1,20 @@
 import XCTest
 
+/// The reader's text size, as the system names it.
+enum TextSize: String {
+    case accessibility3 = "UICTContentSizeCategoryAccessibilityXL"
+    case accessibility4 = "UICTContentSizeCategoryAccessibilityXXL"
+    /// The largest there is.
+    case accessibility5 = "UICTContentSizeCategoryAccessibilityXXXL"
+}
+
 enum AppLaunching {
     static func configuredApp(
         scenario: String,
         resetState: Bool = true,
         startTab: String? = nil,
-        deepLinkURL: String? = nil
+        deepLinkURL: String? = nil,
+        textSize: TextSize? = nil
     ) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchEnvironment["UI_TESTING"] = "1"
@@ -23,6 +32,10 @@ enum AppLaunching {
             app.launchEnvironment["UI_TEST_DEEP_LINK_URL"] = deepLinkURL
         }
 
+        if let textSize {
+            app.launchArguments += ["-UIPreferredContentSizeCategoryName", textSize.rawValue]
+        }
+
         return app
     }
 }
@@ -37,7 +50,8 @@ extension XCUIApplication {
     /// for the screen.
     func scrolledTo(_ identifier: String) -> XCUIElement {
         let target = element(identifier)
-        for _ in 0..<6 where !(target.exists && target.isHittable) {
+        for _ in 0..<6 {
+            guard !(target.exists && target.isHittable) else { break }
             swipeUp(velocity: .slow)
         }
         return target
