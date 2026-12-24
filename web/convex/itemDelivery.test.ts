@@ -39,7 +39,11 @@ const OWNER = "owner-user";
 
 beforeEach(() => {
   vi.useFakeTimers({ now: NOW });
-  stubEnv({ PUSH_API_BEARER_TOKEN: SERVICE, COWTAIL_OWNER_USER_ID: OWNER });
+  stubEnv({
+    PUSH_API_BEARER_TOKEN: SERVICE,
+    COWTAIL_ALERTMANAGER_WEBHOOK_TOKEN: "alertmanager-token",
+    COWTAIL_OWNER_USER_ID: OWNER,
+  });
   sendPushToUser.mockClear();
 });
 
@@ -108,6 +112,28 @@ async function setSenderSwitch(
   });
   expect(res.status).toBe(200);
   return res.json;
+}
+
+// One firing Alertmanager alert, titled by its alertname and critical unless its labels say otherwise.
+async function fire(t: Backend, alertname: string, labels: Record<string, string>) {
+  const response = await request(t, "/api/alerts/webhook", {
+    method: "POST",
+    bearer: "alertmanager-token",
+    body: {
+      status: "firing",
+      alerts: [
+        {
+          status: "firing",
+          fingerprint: `fp-${alertname}`,
+          startsAt: new Date(Date.now()).toISOString(),
+          labels: { alertname, severity: "critical", ...labels },
+          annotations: { description: alertname },
+        },
+      ],
+    },
+  });
+  expect(response.status).toBe(200);
+  await advance(t, 1);
 }
 
 async function backendWithUrgentRepeats() {
@@ -1065,7 +1091,6 @@ describe("maintenance windows", () => {
 
   test("an alert whose labels equal the window's matchers pushes nothing", async () => {
     const t = await newBackendWithSources("cron");
-    vi.stubEnv("COWTAIL_ALERTMANAGER_WEBHOOK_TOKEN", "alertmanager-token");
     vi.stubEnv("ALERTMANAGER_BASE_URL", "https://alertmanager.test");
     vi.stubGlobal(
       "fetch",
@@ -1231,30 +1256,6 @@ describe("service counts and Alert once", () => {
 describe("workload mutes", () => {
   const MEDIA = "/media/deployment/transcoder";
   const SERVICES = "/api/me/notification-preferences/services";
-
-  beforeEach(() => vi.stubEnv("COWTAIL_ALERTMANAGER_WEBHOOK_TOKEN", "alertmanager-token"));
-
-  // One firing critical alert, titled by its alertname, so it pushes at once.
-  async function fire(t: Backend, alertname: string, labels: Record<string, string>) {
-    const response = await request(t, "/api/alerts/webhook", {
-      method: "POST",
-      bearer: "alertmanager-token",
-      body: {
-        status: "firing",
-        alerts: [
-          {
-            status: "firing",
-            fingerprint: `fp-${alertname}`,
-            startsAt: new Date(Date.now()).toISOString(),
-            labels: { alertname, severity: "critical", ...labels },
-            annotations: { description: alertname },
-          },
-        ],
-      },
-    });
-    expect(response.status).toBe(200);
-    await advance(t, 1);
-  }
 
   async function setService(t: Backend, body: Record<string, unknown>, source = "alertmanager") {
     return await request(t, `${SERVICES}/${source}`, {
@@ -1686,6 +1687,34 @@ describe("critical delivery", () => {
       { interruptionLevel: "critical" },
       { interruptionLevel: "time-sensitive" },
       { interruptionLevel: "time-sensitive" },
+    ]);
+  });
+
+  test("a firing critical-severity alert pages and a warning does not", async () => {
+    const t = await newBackendWithSources("cron");
+    await fire(t, "CephLostQuorum", { namespace: "rook-ceph", severity: "Critical" });
+    await fire(t, "DiskFilling", { namespace: "media", severity: "warning" });
+    await advance(t, 5 * MINUTE);
+
+    expect(
+      (await rows(t, "items")).map(({ title, urgency, critical }) => [title, urgency, critical]),
+    ).toEqual([
+      ["CephLostQuorum", "now", true],
+      ["DiskFilling", "today", undefined],
+    ]);
+    expect(alertPushes()).toMatchObject([
+      { title: "CephLostQuorum", aps: { interruptionLevel: "critical" } },
+      { title: "DiskFilling", aps: { interruptionLevel: "active" } },
+    ]);
+  });
+
+  test("the owner's rule for Alertmanager wins over a critical severity", async () => {
+    const t = await newBackendWithSources("cron");
+    await setPreferences(t, { urgencyOverrides: { alertmanager: "now" }, criticalOverrides: [] });
+    await fire(t, "CephLostQuorum", { namespace: "rook-ceph" });
+
+    expect(alertPushes()).toMatchObject([
+      { title: "CephLostQuorum", aps: { interruptionLevel: "time-sensitive" } },
     ]);
   });
 });
