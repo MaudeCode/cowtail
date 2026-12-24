@@ -291,6 +291,8 @@ function alertItemContent(alert: Doc<"alerts">) {
     source: alert.source ?? "manual",
     kind: "alert" as const,
     urgency: alertItemUrgency(alert.severity),
+    // A critical severity is the sender asking for critical delivery, as `urgency: "critical"` is.
+    critical: alert.severity.toLowerCase() === "critical" || undefined,
     title: alert.alertname,
     body: alert.summary,
     links: sourceUrl ? [{ label: "Source", url: sourceUrl }] : [],
