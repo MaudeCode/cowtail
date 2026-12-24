@@ -287,7 +287,7 @@ export const list = internalQuery({
 
 const ALERTMANAGER_TIMEOUT_MS = 10_000;
 
-function alertmanagerBaseUrl() {
+export function alertmanagerBaseUrl() {
   return process.env.ALERTMANAGER_BASE_URL?.trim().replace(/\/+$/, "") || undefined;
 }
 
@@ -308,7 +308,7 @@ function silenceMatchers(record: MaintenanceWindowRecord) {
   ];
 }
 
-async function alertmanager(path: string, init: RequestInit) {
+export async function alertmanager(path: string, init: RequestInit) {
   const base = alertmanagerBaseUrl();
   if (!base) throw new Error("ALERTMANAGER_BASE_URL is not set");
   let response: Response;
