@@ -15,6 +15,8 @@ Every added or changed test passes the `test-audit` skill's authoring gate and i
 | oversized | One behaviour per test over a shared fixture. A test that walks several scenarios splits into one test per scenario. |
 | heavy | Prove a contract at the cheapest layer that sees it: a Convex function in memory before an HTTP route, a component before a page, a unit test before a UI test. |
 
+The Dynamic Type audit enlarges the running screen and looks for each label again, so it can report text that scales: a label pushed off screen, one the layout replaced, or one a slow app has not redrawn. `SizeCheckedLabel` (`ios/CowtailUITests/Accessibility/AccessibilityAuditTests.swift`) names those labels per screen. The audit lets only them through, and a size check measures every one at its two largest text sizes. Add a label there only after measuring that it scales. Text that does not scale is fixed in the app.
+
 In hosted History layout tests, preload the store in a task and wait for its completion with a synchronous XCTest expectation before mounting the window. The synchronous accessibility wait must be able to service window activation on the main queue. An async main-actor test can hold that queue while spinning a nested run loop.
 
 After a gesture moves a row, compare its position and the section heading from one app snapshot per observation. Separate live queries can span different layouts or take the entire wait just to locate the row.

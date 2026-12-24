@@ -164,6 +164,7 @@ struct MessagesView: View {
                         .font(.footnote.weight(.semibold))
                         .foregroundStyle(palette.mutedInk)
                         .textCase(nil)
+                        .accessibilityIdentifier("section.inbox.day")
                 }
             }
         }

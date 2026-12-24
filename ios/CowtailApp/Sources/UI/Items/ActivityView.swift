@@ -96,7 +96,9 @@ struct ActivityView: View {
                 // The same icon tile an item's source has, so the page rows line up with the items.
                 ItemSourceIcon(symbol: systemImage, name: title)
                     .accessibilityHidden(true)
-                Text(title).cowtailFont(16, weight: .medium)
+                Text(title)
+                    .cowtailFont(16, weight: .medium)
+                    .accessibilityIdentifier("text.activity.\(title.lowercased())")
                 Spacer()
                 status
             }
