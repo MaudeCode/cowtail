@@ -6,6 +6,7 @@ import {
   mkdtempSync,
   readFileSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -108,7 +109,27 @@ exit "\${CALLBACK_STATUS:-0}"
       COWTAIL_HERMES_PLUGIN_INSTALLER: callback,
       ...overrides,
     });
-  return { git, home, run, plugin };
+  // The real Node, reporting itself as `version` installed under its own version directory.
+  const nodes = join(root, "node");
+  const installNode = (version: string) => {
+    const nodeBin = join(nodes, version, "bin");
+    const node = join(nodeBin, "node");
+    const identity = join(nodes, version, "identity.cjs");
+    mkdirSync(nodeBin, { recursive: true });
+    writeFileSync(
+      identity,
+      `process.execPath = ${JSON.stringify(node)};
+Object.defineProperty(process, "versions", {
+  value: { ...process.versions, node: ${JSON.stringify(version)} },
+});
+`,
+    );
+    writeFileSync(node, `#!/bin/sh\nexec "${process.execPath}" --require "${identity}" "$@"\n`, {
+      mode: 0o755,
+    });
+    return { node, PATH: `${nodeBin}:${env.PATH}` };
+  };
+  return { git, home, nodes, installNode, run, plugin };
 }
 
 describe("install-release", () => {
@@ -155,6 +176,39 @@ describe("install-release", () => {
     expect(result.stderr).toContain("npm did not list @maudecode/cowtail-cli@1.2.3");
     expect(result.cliArgs).not.toContain("install");
     expect(result.cliArgs.filter((arg) => arg === "view")).toHaveLength(20);
+  });
+
+  test("keeps the installed CLI running after a Node patch upgrade removes the old version", () => {
+    const { home, nodes, installNode, run } = fixture();
+    const { PATH } = installNode("26.14.0");
+    const major = join(nodes, "26");
+    symlinkSync("26.14.0", major);
+    expect(run({ PATH }).status).toBe(0);
+
+    installNode("26.15.1");
+    rmSync(major);
+    symlinkSync("26.15.1", major);
+    rmSync(join(nodes, "26.14.0"), { recursive: true });
+    const cowtail = join(home, ".local/bin/cowtail");
+    expect(spawnSync(cowtail, ["--version"], { encoding: "utf8" })).toMatchObject({
+      status: 0,
+      stdout: `${tag}\n`,
+    });
+    expect(readFileSync(cowtail, "utf8")).toContain(`exec "${major}/bin/node" `);
+  });
+
+  test.each([
+    ["is missing", undefined],
+    ["runs another major", "24.22.2"],
+  ])("pins the exact Node when the major-version link %s", (_, linked) => {
+    const { home, nodes, installNode, run } = fixture();
+    const { node, PATH } = installNode("26.14.0");
+    if (linked) {
+      installNode(linked);
+      symlinkSync(linked, join(nodes, "26"));
+    }
+    expect(run({ PATH }).status).toBe(0);
+    expect(readFileSync(join(home, ".local/bin/cowtail"), "utf8")).toContain(`exec "${node}" `);
   });
 
   test("hands off the checked-out tag and full commit without installing the CLI", () => {

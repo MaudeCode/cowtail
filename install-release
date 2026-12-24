@@ -52,8 +52,14 @@ done
 npm install --global --prefix "$prefix" --prefer-online --no-audit --no-fund "$package"
 
 # `node` here is the version .node-version pins, which the CLI requires; the shell's default Node may be older.
-# ponytail: pins that Node's full path; if mise removes that version, rerun this script.
+# The wrapper follows the major-version link beside that Node's version directory when one exists.
 node=$(node -p process.execPath)
+major=$(node -p 'process.versions.node.split(".")[0]')
+major_node="$(dirname "$(dirname "$(dirname "$node")")")/$major/bin/node"
+if [ -x "$major_node" ] &&
+  [ "$("$major_node" -p 'process.versions.node.split(".")[0]')" = "$major" ]; then
+  node=$major_node
+fi
 mkdir -p "$(dirname "$bin")"
 # npm_config_prefix sends `cowtail update`'s `npm install --global` to this prefix, the copy the wrapper runs.
 printf '#!/bin/sh\nexport npm_config_prefix="%s"\nexec "%s" "%s" "$@"\n' \
