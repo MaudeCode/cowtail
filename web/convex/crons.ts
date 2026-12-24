@@ -74,4 +74,11 @@ crons.interval(
   {},
 );
 
+crons.interval(
+  "resolve firing alerts Alertmanager no longer holds",
+  { minutes: 1 },
+  (internal as any).alertReconciliation.reconcileFiringAlerts,
+  {},
+);
+
 export default crons;
