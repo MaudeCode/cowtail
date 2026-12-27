@@ -49,6 +49,11 @@ A test that failed intermittently, ran over budget or covered too much follows t
 
 1. Reproduce the failure: run the test alone, then repeated or under parallel load.
 2. Name the defect rule it broke in the pull request. If the test was right and caught a product race, fix the product and name no rule.
-3. Write the rule, on every fix, including one whose cause an existing rule already names: add the imperative clause that would have stopped this test being written to the test-audit skill's defect rules, in the same change or a skills commit the pull request links. If a diff can show the cause, add a pattern to `script/ci/test-rules.json` too.
+3. Use the first option below that can prevent another test from repeating the mistake.
+   - Change the shared helper so callers cannot make the mistake.
+   - Reject it with a type, a lint rule or a pattern in `script/ci/test-rules.json`.
+   - Write a lesson in the `test-audit` skill's matching lessons file.
+
+   If only this test could make the mistake, add nothing. In the pull request, name the option you chose and explain why each earlier one did not fit, or explain why the mistake was a one-off.
 
 Never retry, skip, loosen an assertion or raise a timeout to get green.
