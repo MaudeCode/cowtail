@@ -166,7 +166,7 @@ final class NotificationAnswerTests: XCTestCase {
 
     /// Delivers a response through the delegate's Objective-C entry point, as iOS does; true when
     /// the completion handler ran on the main thread.
-    private static func respond(_ notifications: NotificationManager, to response: UNNotificationResponse) async -> Bool {
+    static func respond(_ notifications: NotificationManager, to response: UNNotificationResponse) async -> Bool {
         await withCheckedContinuation { continuation in
             typealias DidReceive = @convention(c) (
                 NSObject, Selector, NSObject, UNNotificationResponse, @convention(block) () -> Void
@@ -206,7 +206,7 @@ final class NotificationAnswerTests: XCTestCase {
 
     /// item-1's push as iOS delivers it. UserNotifications offers no public initializer, so these
     /// use the class methods it builds delivered notifications with.
-    private static func notification(
+    static func notification(
         categoryIdentifier: String,
         userInfo: [String: String] = ["itemId": "item-1", "mailboxMessageId": "msg-1"]
     ) throws -> UNNotification {
@@ -221,7 +221,7 @@ final class NotificationAnswerTests: XCTestCase {
             .takeUnretainedValue() as? UNNotification)
     }
 
-    private static func response(to notification: UNNotification, action: String) throws -> UNNotificationResponse {
+    static func response(to notification: UNNotification, action: String) throws -> UNNotificationResponse {
         try XCTUnwrap((UNNotificationResponse.self as AnyObject)
             .perform(NSSelectorFromString("responseWithNotification:actionIdentifier:"), with: notification, with: action)
             .takeUnretainedValue() as? UNNotificationResponse)

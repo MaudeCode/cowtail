@@ -115,6 +115,8 @@ async function pushItem(ctx: QueryCtx, item: Doc<"items">): Promise<PushItem> {
 const TITLE_BYTES = 400;
 const BODY_BYTES = 2000;
 const THREAD_BYTES = 400;
+// A longer URL is left out, never cut.
+const OPEN_URL_BYTES = 500;
 // A batch lists its item ids only while they fit beside its body.
 const BATCH_IDS_BYTES = 1500;
 
@@ -144,6 +146,9 @@ export function itemPush(item: PushItem, badge: number): Push {
   const data: ItemPushData = { itemId: String(item._id), source: item.sourceInfo };
   if (item.mailboxId) data.mailboxMessageId = String(item.mailboxId);
   if (item.alertId) data.alertId = String(item.alertId);
+  const open = item.actions.find((action) => action.type === "open");
+  if (open && !awaitsResponse(item) && jsonBytes(open.url) <= OPEN_URL_BYTES)
+    data.openUrl = open.url;
   return {
     title: fit(item.title, TITLE_BYTES),
     body: fit(item.body, BODY_BYTES),

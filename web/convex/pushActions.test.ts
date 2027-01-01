@@ -165,6 +165,27 @@ describe("item push payloads", () => {
     expect(payload(itemPush(confirmed, 0)).aps.category).toBe("ITEM_ACK");
   });
 
+  test("an open action is the tap's destination unless the sender waits for a response", () => {
+    const url = "https://forge.example.com/epics/7";
+    const open: ItemAction[] = [
+      { type: "open", url },
+      { type: "open", url: "https://forge.example.com/runs/1" },
+    ];
+    const notice = { ...item("done", "now"), actions: open };
+    const openUrl = (pushed: ReturnType<typeof itemPush>) => payload(pushed).openUrl;
+
+    expect(openUrl(itemPush(notice, 0))).toBe(url);
+    expect(openUrl(batchPush([notice], 0, cowtail))).toBe(url);
+
+    for (const kind of ["approval", "question"] as const) {
+      const waiting = { ...item(kind, "now"), actions: [...open, ...answers[kind]!] };
+      expect(payload(itemPush(waiting, 0))).not.toHaveProperty("openUrl");
+    }
+    const linked = { ...item("done", "now"), links: [{ label: "Pull request", url }] };
+    expect(payload(itemPush(linked, 0))).not.toHaveProperty("openUrl");
+    expect(payload(batchPush([notice, notice], 0, cowtail))).not.toHaveProperty("openUrl");
+  });
+
   test("a push for the longest item a producer may send stays inside APNs' 4 KB", () => {
     const source = {
       slug: "s".repeat(32),
@@ -185,6 +206,27 @@ describe("item push payloads", () => {
       expect(bytes).toBeLessThanOrEqual(4096);
       expect(pushed.body).toContain("…");
     }
+
+    // The URL's limit is in JSON-encoded bytes, where a quote takes two.
+    const linked = (length: number) =>
+      itemPush(
+        {
+          ...longest,
+          // Convex ids are 32 characters.
+          _id: "i".repeat(32) as Id<"items">,
+          mailboxId: "m".repeat(32) as Id<"mailboxMessages">,
+          alertId: "a".repeat(32) as Id<"alerts">,
+          critical: true,
+          actions: [
+            { type: "open", url: 'https://forge.example.com/?q="'.padEnd(length - 1, "q") },
+          ],
+        },
+        9_999,
+      );
+    const fits = buildApnsPayload({ deviceToken: "device-token", ...linked(500) });
+    expect(JSON.parse(fits).openUrl).toHaveLength(499);
+    expect(Buffer.byteLength(fits)).toBeLessThanOrEqual(4096);
+    expect(linked(501).data).not.toHaveProperty("openUrl");
   });
 
   test("a batch lists its item ids while they fit, and stays inside APNs' 4 KB", () => {

@@ -520,12 +520,14 @@ describe("item delivery", () => {
 
   test("direct sends retain an account-owned message and a keyed retry reuses its delivery", async () => {
     const t = await newBackendWithSources("cron");
+    const data = { messageId: "sender-message", url: "https://reports.example/one" };
     const body = {
       userId: "reader",
       source: "hermes",
       title: "Ready",
       body: "Report is ready",
-      data: { messageId: "sender-message", url: "https://reports.example/one" },
+      // Only an item's `open` action sets where a tap goes.
+      data: { ...data, openUrl: "https://reports.example/two" },
       idempotencyKey: "report-1",
     };
     const send = () => request(t, "/api/push/send", { method: "POST", bearer: SERVICE, body });
@@ -538,8 +540,9 @@ describe("item delivery", () => {
     expect(alertPushes()[0]).toMatchObject({
       userId: "reader",
       aps: { category: "MAILBOX", mutableContent: 1, threadId: "source:hermes" },
-      data: { ...body.data, mailboxMessageId: accepted.messageId },
+      data: { ...data, mailboxMessageId: accepted.messageId },
     });
+    expect(alertPushes()[0].data?.openUrl).toBeUndefined();
     const url = `/api/me/messages/${accepted.messageId}`;
     const own = await request(t, url, { bearer: await seedSession(t, "reader") });
     expect(own.json).toMatchObject({

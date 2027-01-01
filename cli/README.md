@@ -19,6 +19,13 @@ The message and direct push endpoints accept `"priority":"critical"`. The items 
 then the sender's requested level. Muting still applies. Critical sound requires permission on
 the receiving device. Other devices get a time-sensitive alert.
 
+A tap on an item's notification opens its message in Cowtail. To send the tap to a page of
+yours instead, declare an `open` action on `POST /api/items`, which `cowtail notify` has no
+option for: `"actions":[{"type":"open","url":"https://app.example/runs/42"}]`. The phone opens
+the first such URL in the app that claims it, or in Safari, and marks the message read. The
+message shows it as Open link. Plain `links` never change the tap, and neither does an item
+that waits for an answer, a group of items, or a URL over 500 bytes.
+
 For a direct send to a specific account, `cowtail push send --user-id … --title … --body …`
 uses the service credential. Its JSON result includes the durable `messageId` and the APNs
 delivery counts. With no eligible device, the recipient can still retrieve the message at

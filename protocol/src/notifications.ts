@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { itemSourceSchema, itemUrgencySchema } from "./items.ts";
+import { itemSourceSchema, itemUrgencySchema, webUrlSchema } from "./items.ts";
 import { sourceInfoSchema } from "./sources.ts";
 import {
   dateOnlyStringSchema,
@@ -153,11 +153,14 @@ export const itemNotificationCategories = [
 export const itemNotificationCategorySchema = z.enum(itemNotificationCategories);
 
 // The custom data of a push for one item. The app opens the alert when there is one. Item
-// pushes set `mutable-content`, and the Notification Service Extension shows `source`.
+// pushes set `mutable-content`, and the Notification Service Extension shows `source`. With
+// `openUrl`, the item's first `open` action, a tap marks the message read and opens that page.
+// It is absent when the sender waits for a response or the URL would not fit in the push.
 export const itemPushDataSchema = z.object({
   itemId: nonEmptyStringSchema,
   mailboxMessageId: nonEmptyStringSchema.optional(),
   alertId: nonEmptyStringSchema.optional(),
+  openUrl: webUrlSchema.optional(),
   source: sourceInfoSchema,
 });
 

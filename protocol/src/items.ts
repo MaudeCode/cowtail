@@ -43,7 +43,7 @@ export const itemSourceSchema = z
   .max(64)
   .regex(/^[a-z0-9][a-z0-9:_-]*$/, "Expected a lowercase source name");
 
-const webUrlSchema = z.url({ protocol: /^https?$/ });
+export const webUrlSchema = z.url({ protocol: /^https?$/ });
 // Convex refuses empty keys and keys that start with `$` or `_`.
 export const fieldNameSchema = z
   .string()

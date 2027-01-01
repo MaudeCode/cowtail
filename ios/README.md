@@ -35,6 +35,18 @@ Then open `ios/Cowtail.xcodeproj` in Xcode.
 The project generation step also refreshes `OpenAPITools/Sources/CowtailGeneratedAPI/openapi.json` from the shared protocol package.
 When building in Xcode, a pre-build script refreshes the OpenAPI spec from the shared protocol package and then regenerates Swift client/types into `OpenAPITools/Sources/CowtailGeneratedAPI/GeneratedSources` automatically.
 
+## Cowtail Dev
+Every phone build for a check is Cowtail Dev, a separate app that installs beside the real one and shares none of its
+data. `Config/Dev.xcconfig` gives it its own bundle ID, name and icon. Pass it to any build or archive:
+
+```bash
+xcodebuild -project Cowtail.xcodeproj -scheme Cowtail -xcconfig Config/Dev.xcconfig ...
+```
+
+Its bundle ID is the one in `Config/project.env` with `.dev` added. It has no entitlements, so it gets no pushes from
+the server, cannot use Sign in with Apple, and leaves Cowtail's universal links to the real app. Sign in through the
+server's OIDC provider instead.
+
 ## Tests
 The app's logic and its tests live in the `CowtailKit` package, which builds and tests on macOS with no simulator:
 
