@@ -406,11 +406,7 @@ final class NotificationManager: NSObject, ObservableObject {
     /// Opens the page the push's sender marked, over the message already routed to. Cowtail may
     /// leave the screen before the message's page can read it, so the tap reads it too.
     private func openMarkedPage(_ info: [String: String], action: String, thread: String) async {
-        guard let url = info["openUrl"].flatMap(URL.init(string:)),
-              ["http", "https"].contains(url.scheme?.lowercased())
-        else {
-            return
-        }
+        guard let url = info["openUrl"].flatMap(URL.init(string:)), UniversalLinkRouter.isWebPage(url) else { return }
         async let read: Void = readNotification(info, action: action, thread: thread)
         // iOS opens an app's own universal links in Safari.
         if UniversalLinkRouter.isOwnSite(url) {

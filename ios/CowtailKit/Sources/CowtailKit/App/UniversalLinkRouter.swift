@@ -57,13 +57,17 @@ final class UniversalLinkRouter: ObservableObject {
         return router
     }
 
+    static func isWebPage(_ url: URL) -> Bool {
+        ["http", "https"].contains(url.scheme?.lowercased())
+    }
+
     static func isOwnSite(_ url: URL) -> Bool {
-        url.host?.lowercased() == AppConfig.publicSiteHost
+        isWebPage(url) && url.host?.lowercased() == AppConfig.publicSiteHost
     }
 
     @discardableResult
     func handle(_ url: URL) -> Bool {
-        guard url.scheme?.lowercased() == "https", Self.isOwnSite(url) else {
+        guard Self.isOwnSite(url) else {
             return false
         }
 

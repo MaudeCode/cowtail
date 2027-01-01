@@ -132,12 +132,14 @@ final class ItemNotificationsTests: XCTestCase {
 
     @MainActor
     func testAPageOnCowtailsOwnSiteOpensInTheAppAndReadsTheMessage() async throws {
-        let tap = try await respond(openURL: "https://cowtail.example.com/incidents/incident-1")
+        for scheme in ["https", "http"] {
+            let tap = try await respond(openURL: "\(scheme)://cowtail.example.com/incidents/incident-1")
 
-        XCTAssertEqual(tap.opened, [])
-        XCTAssertEqual(UniversalLinkRouter.shared.selectedTab, .activity)
-        XCTAssertEqual(UniversalLinkRouter.shared.activityPath, [.incident("incident-1")])
-        XCTAssertEqual(tap.reads, 1)
+            XCTAssertEqual(tap.opened, [], scheme)
+            XCTAssertEqual(UniversalLinkRouter.shared.selectedTab, .activity, scheme)
+            XCTAssertEqual(UniversalLinkRouter.shared.activityPath, [.incident("incident-1")], scheme)
+            XCTAssertEqual(tap.reads, 1, scheme)
+        }
     }
 
     @MainActor
