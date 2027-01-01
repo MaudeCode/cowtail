@@ -1,0 +1,15 @@
+// Cowtail Dev: the side-by-side development app. It installs beside the App Store or TestFlight app and shares
+// none of its data. DevApps phone builds use it; the release workflow does not.
+//
+// Use with:
+// xcodebuild ... -xcconfig Config/Dev.xcconfig
+//
+// The bundle IDs are the configured one plus .dev, and that plus .NotificationService.
+
+APP_IDENTIFIER_SUFFIX = .dev
+APP_DISPLAY_NAME = Cowtail Dev
+ASSETCATALOG_COMPILER_APPICON_NAME = AppIconDev
+// Without entitlements it leaves Cowtail's universal links to the real app and never registers for the server's
+// pushes, which are addressed to the real app's bundle ID.
+// An empty value here would leave the real app's file in place when Xcode picks a profile.
+APP_ENTITLEMENTS_FILE = Config/Dev.entitlements

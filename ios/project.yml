@@ -5,6 +5,9 @@ options:
     iOS: "26.0"
 settings:
   base:
+    # The app's identity. Config/Dev.xcconfig overrides these for Cowtail Dev, the side-by-side development app.
+    APP_IDENTIFIER_SUFFIX: ""
+    APP_DISPLAY_NAME: Cowtail
     DEVELOPMENT_TEAM: ${COWTAIL_DEVELOPMENT_TEAM}
     ENABLE_USER_SCRIPT_SANDBOXING: YES
     STRING_CATALOG_GENERATE_SYMBOLS: YES
@@ -34,7 +37,7 @@ targets:
     info:
       path: CowtailApp/Resources/Info.plist
       properties:
-        CFBundleDisplayName: Cowtail
+        CFBundleDisplayName: $(APP_DISPLAY_NAME)
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         CowtailPublicSiteURL: $(COWTAIL_PUBLIC_SITE_URL)
@@ -97,7 +100,7 @@ targets:
     settings:
       base:
         PRODUCT_NAME: Cowtail
-        PRODUCT_BUNDLE_IDENTIFIER: ${COWTAIL_PRODUCT_BUNDLE_IDENTIFIER}
+        PRODUCT_BUNDLE_IDENTIFIER: ${COWTAIL_PRODUCT_BUNDLE_IDENTIFIER}$(APP_IDENTIFIER_SUFFIX)
         SWIFT_VERSION: 6.0
         IPHONEOS_DEPLOYMENT_TARGET: 26.0
         TARGETED_DEVICE_FAMILY: "1,2"
@@ -105,6 +108,7 @@ targets:
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
         ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS: YES
         CODE_SIGN_STYLE: Automatic
+        CODE_SIGN_ENTITLEMENTS: $(APP_ENTITLEMENTS_FILE)
         CURRENT_PROJECT_VERSION: 1
         MARKETING_VERSION: 0.1.0
         DEVELOPMENT_ASSET_PATHS: '"CowtailApp/Preview Content"'
@@ -112,10 +116,10 @@ targets:
       configs:
         Debug:
           COWTAIL_ASSOCIATED_DOMAIN: ${COWTAIL_ASSOCIATED_DOMAIN_DEBUG}
-          CODE_SIGN_ENTITLEMENTS: CowtailApp/Resources/CowtailDebug.entitlements
+          APP_ENTITLEMENTS_FILE: CowtailApp/Resources/CowtailDebug.entitlements
         Release:
           COWTAIL_ASSOCIATED_DOMAIN: ${COWTAIL_ASSOCIATED_DOMAIN_RELEASE}
-          CODE_SIGN_ENTITLEMENTS: CowtailApp/Resources/CowtailRelease.entitlements
+          APP_ENTITLEMENTS_FILE: CowtailApp/Resources/CowtailRelease.entitlements
           # The release archive names each target's App Store profile; empty signs automatically.
           PROVISIONING_PROFILE_SPECIFIER: $(COWTAIL_APP_PROFILE)
     scheme:
@@ -129,7 +133,7 @@ targets:
     info:
       path: CowtailNotificationService/Info.plist
       properties:
-        CFBundleDisplayName: Cowtail
+        CFBundleDisplayName: $(APP_DISPLAY_NAME)
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         NSExtension:
@@ -141,7 +145,7 @@ targets:
     settings:
       base:
         PRODUCT_NAME: CowtailNotificationService
-        PRODUCT_BUNDLE_IDENTIFIER: ${COWTAIL_PRODUCT_BUNDLE_IDENTIFIER}.NotificationService
+        PRODUCT_BUNDLE_IDENTIFIER: ${COWTAIL_PRODUCT_BUNDLE_IDENTIFIER}$(APP_IDENTIFIER_SUFFIX).NotificationService
         SWIFT_VERSION: 6.0
         IPHONEOS_DEPLOYMENT_TARGET: 26.0
         TARGETED_DEVICE_FAMILY: "1,2"

@@ -104,6 +104,8 @@ Use these checks when changing shared chat, push, protocol, or iOS surfaces:
 
 The owner declined the physical-phone validation gate, in advance, for every ticket of the item rewrite epic (decision of 2026-11-23). For those tickets, record the device result as `declined`, offer no phone build, and merge on the iOS unit tests in CI. The owner tries the finished app on a phone once, after the epic. A ticket outside that epic follows the usual gate.
 
+A phone build is always Cowtail Dev ([`ios/README.md`](./ios/README.md#cowtail-dev)), never the released app's bundle ID, which would replace the owner's installed app and its data.
+
 ## CI
 
 CI follows `CI.md` in the organization's public `.github` repository: a change runs only the suites it reaches.
