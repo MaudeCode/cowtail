@@ -92,10 +92,11 @@ final class NotificationManager: NSObject, ObservableObject {
     private var isUITesting = false
     private let readAuthorizationStatus: @MainActor () async -> UNAuthorizationStatus
     private let registerWithAPNs: @MainActor () -> Void
+    private let openURL: @MainActor (URL) async -> Bool
     private let notificationCenter: any DeliveredNotificationCenter
 
     /// Unit tests make their own manager against a recording server, with the system's
-    /// notification center, notification permission and APNs registration faked.
+    /// notification center, notification permission, APNs registration and URL opener faked.
     init(
         api: CowtailAPI = CowtailAPI(),
         notificationCenter: any DeliveredNotificationCenter = SystemNotificationCenter(),
@@ -107,6 +108,13 @@ final class NotificationManager: NSObject, ObservableObject {
             #if canImport(UIKit)
                 UIApplication.shared.registerForRemoteNotifications()
             #endif
+        },
+        openURL: @escaping @MainActor (URL) async -> Bool = { url in
+            #if canImport(UIKit)
+                await UIApplication.shared.open(url)
+            #else
+                false
+            #endif
         }
     ) {
         self.api = api
@@ -114,6 +122,7 @@ final class NotificationManager: NSObject, ObservableObject {
         self.deviceToken = deviceToken
         self.readAuthorizationStatus = authorizationStatus
         self.registerWithAPNs = registerWithAPNs
+        self.openURL = openURL
         super.init()
     }
 
@@ -207,12 +216,13 @@ final class NotificationManager: NSObject, ObservableObject {
         await notificationCenter.post(notice)
     }
 
-    /// Clearing a notification reads exactly what it announced. It never answers a sender that
+    /// Clearing a notification, or opening its sender's page, reads exactly what it announced.
+    /// Only the notification's own buttons report a failure. It never answers a sender that
     /// waits for a response, or routes the app. A direct sender can supply custom fields, so
     /// its server-assigned mailbox id always takes precedence over any batch metadata.
     private func readNotification(_ info: [String: String], action: String, thread: String) async {
         let mute = action == ItemNotifications.muteHour
-        let explicit = action != UNNotificationDismissActionIdentifier
+        let explicit = [ItemNotifications.read, ItemNotifications.muteHour].contains(action)
         do {
             guard let token = await appSessionManager.refreshSessionIfPossible() else {
                 throw CowtailAPIError.refused(MailboxStore.signInMessage)
@@ -386,9 +396,29 @@ final class NotificationManager: NSObject, ObservableObject {
         )
     }
 
+    /// Opens what the push announced. Its page reads the message, and the server decides what
+    /// that clears.
     private func didOpenNotification(_ payload: NotificationOpenPayload) {
         lastNotificationResponse = payload.title
         _ = UniversalLinkRouter.shared.handleNotification(userInfo: payload.userInfo)
+    }
+
+    /// Opens the page the push's sender marked, over the message already routed to. Cowtail may
+    /// leave the screen before the message's page can read it, so the tap reads it too.
+    private func openMarkedPage(_ info: [String: String], action: String, thread: String) async {
+        guard let url = info["openUrl"].flatMap(URL.init(string:)),
+              ["http", "https"].contains(url.scheme?.lowercased())
+        else {
+            return
+        }
+        async let read: Void = readNotification(info, action: action, thread: thread)
+        // iOS opens an app's own universal links in Safari.
+        if UniversalLinkRouter.isOwnSite(url) {
+            UniversalLinkRouter.shared.handle(url)
+        } else if await !openURL(url) {
+            logger.error("The system could not open a notification's page")
+        }
+        await read
     }
 
     var authorizationLabel: String {
@@ -886,8 +916,10 @@ extension NotificationManager: @MainActor UNUserNotificationCenterDelegate {
             return
         }
 
-        // The page it opens reads the message, and the server decides what that clears.
         didOpenNotification(payload)
+        if response.actionIdentifier == UNNotificationDefaultActionIdentifier {
+            await openMarkedPage(payload.userInfo, action: response.actionIdentifier, thread: content.threadIdentifier)
+        }
     }
 }
 

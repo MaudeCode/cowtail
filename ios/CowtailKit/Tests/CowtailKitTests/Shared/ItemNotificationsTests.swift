@@ -109,6 +109,56 @@ final class ItemNotificationsTests: XCTestCase {
         }
     }
 
+    @MainActor
+    func testTappingAPushOpensThePageItsSenderMarkedAndReadsItsMessage() async throws {
+        let page = "https://forge.example.com/epics/7?tab=runs"
+        let tap = try await respond(openURL: page)
+
+        XCTAssertEqual(tap.opened, [page])
+        // Returning to Cowtail shows the message.
+        XCTAssertEqual(UniversalLinkRouter.shared.selectedTab, .inbox)
+        XCTAssertEqual(UniversalLinkRouter.shared.inboxPath, [.message("msg-1")])
+        XCTAssertEqual(tap.reads, 1)
+    }
+
+    @MainActor
+    func testAPageTheSystemCannotOpenLeavesTheMessageOnScreenWithNoNotice() async throws {
+        let tap = try await respond(openURL: "https://forge.example.com/epics/7", systemOpens: false)
+
+        XCTAssertEqual(tap.opened.count, 1)
+        XCTAssertEqual(UniversalLinkRouter.shared.inboxPath, [.message("msg-1")])
+        XCTAssertEqual(tap.posted, [])
+    }
+
+    @MainActor
+    func testAPageOnCowtailsOwnSiteOpensInTheAppAndReadsTheMessage() async throws {
+        let tap = try await respond(openURL: "https://cowtail.example.com/incidents/incident-1")
+
+        XCTAssertEqual(tap.opened, [])
+        XCTAssertEqual(UniversalLinkRouter.shared.selectedTab, .activity)
+        XCTAssertEqual(UniversalLinkRouter.shared.activityPath, [.incident("incident-1")])
+        XCTAssertEqual(tap.reads, 1)
+    }
+
+    @MainActor
+    func testAPageThatIsNotAWebPageOpensOnlyTheMessage() async throws {
+        let tap = try await respond(openURL: "forge://epics/7")
+
+        XCTAssertEqual(tap.opened, [])
+        XCTAssertEqual(UniversalLinkRouter.shared.inboxPath, [.message("msg-1")])
+    }
+
+    @MainActor
+    func testDismissingAPushOrItsReadButtonNeverOpensItsPage() async throws {
+        for action in [UNNotificationDismissActionIdentifier, ItemNotifications.read] {
+            let response = try await respond(openURL: "https://forge.example.com/epics/7", action: action)
+
+            XCTAssertEqual(response.reads, 1, action)
+            XCTAssertEqual(response.opened, [], action)
+            XCTAssertEqual(UniversalLinkRouter.shared.inboxPath, [], action)
+        }
+    }
+
     func testATapAnEmptyReplyOrAnotherActionSendsNothing() {
         let now = Date()
         XCTAssertNil(ItemNotifications.request(actionIdentifier: UNNotificationDefaultActionIdentifier, replyText: nil, now: now))
@@ -117,6 +167,55 @@ final class ItemNotificationsTests: XCTestCase {
 }
 
 private extension ItemNotificationsTests {
+    /// What a response had done by the time the app told iOS it was finished with it.
+    struct Handled {
+        /// The URLs the system was asked to open.
+        let opened: [String]
+        /// How many requests marked the message read.
+        let reads: Int
+        let posted: [LocalNotification]
+    }
+
+    /// Answers a push that names a page, as iOS delivers the answer, while the server is out of
+    /// reach.
+    @MainActor
+    func respond(
+        openURL: String,
+        action: String = UNNotificationDefaultActionIdentifier,
+        systemOpens: Bool = true
+    ) async throws -> Handled {
+        AppSessionManager.shared.store(
+            AppAuthSession(token: "session", userID: "owner", expiresAt: .distantFuture),
+            provider: "Pocket ID"
+        )
+        UniversalLinkRouter.shared.applyUITestStartupSelection(startScreen: nil, deepLinkURL: nil)
+        addTeardownBlock { @MainActor in
+            AppSessionManager.shared.resetForUITesting()
+            UniversalLinkRouter.shared.applyUITestStartupSelection(startScreen: nil, deepLinkURL: nil)
+        }
+        let read = "PUT /api/me/messages/msg-1/read"
+        let transport = RecordingTransport(routes: [read: .init(failure: URLError(.notConnectedToInternet))])
+        let center = FakeNotificationCenter()
+        var opened: [String] = []
+        let notifications = NotificationManager(
+            api: CowtailAPI(transport: transport),
+            notificationCenter: center,
+            openURL: { url in
+                opened.append(url.absoluteString)
+                return systemOpens
+            }
+        )
+        let push = try NotificationAnswerTests.notification(
+            categoryIdentifier: ItemNotifications.Category.notice,
+            userInfo: ["itemId": "item-1", "mailboxMessageId": "msg-1", "openUrl": openURL]
+        )
+
+        let response = try NotificationAnswerTests.response(to: push, action: action)
+        _ = await NotificationAnswerTests.respond(notifications, to: response)
+
+        return await Handled(opened: opened, reads: transport.requests(read).count, posted: center.posted)
+    }
+
     /// The server's answer to a successful item action.
     static let actedItem = """
     {"ok":true,"item":{"id":"item-1","source":"hermes",\

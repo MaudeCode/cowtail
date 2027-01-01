@@ -74,6 +74,7 @@ export function directPush(message: {
     body: message.body,
     data: {
       ...message.data,
+      openUrl: undefined, // Only an item's `open` action sets where a tap goes.
       source: message.source,
       ...mailboxPushRoutingSchema.parse({ mailboxMessageId: message.id }),
     },
